@@ -26,7 +26,7 @@
   <parent>
     <groupId>io.meeds.app-center</groupId>
     <artifactId>app-center</artifactId>
-    <version>8.0.x-SNAPSHOT</version>
+    <version>8.0.x-security-fix-SNAPSHOT</version>
   </parent>
   <artifactId>app-center-services</artifactId>
   <name>Add-on:: Application Center - Services</name>
