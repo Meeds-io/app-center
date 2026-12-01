@@ -107,6 +107,10 @@ public class MyApplicationsPortlet extends CMSPortlet {
                                              getCurrentUsername(),
                                              Boolean.parseBoolean(parameters.get(MyApplicationsSettingsService.ALLOW_HIDE)));
       }
+      if (Boolean.parseBoolean(parameters.get(MyApplicationsSettingsService.SHOW_AGAIN))) {
+        // After the hiding option, which this write may have turned off
+        getSettingsService().showAgain(settingName, getCurrentUsername());
+      }
     } catch (IllegalAccessException e) {
       throw new PortletException("User is not allowed to edit settings", e);
     } catch (IllegalArgumentException e) {
@@ -207,6 +211,8 @@ public class MyApplicationsPortlet extends CMSPortlet {
     boolean allowHide = getSettingsService().isHideAllowed(name);
     request.setAttribute(MyApplicationsSettingsService.ALLOW_HIDE, allowHide);
     request.setAttribute("hidden", allowHide && getSettingsService().isHidden(name, request.getRemoteUser()));
+    request.setAttribute("hiddenByUsers",
+                         allowHide && !isDraftSite() && getSettingsService().isHiddenByUsers(name, request.getRemoteUser()));
     PortletPreferences preferences = request.getPreferences();
     String legacyApplicationId = preferences.getValue(APPLICATION_ID, null);
     if (StringUtils.isNotBlank(legacyApplicationId)) {

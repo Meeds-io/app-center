@@ -80,6 +80,8 @@ public class MyApplicationsSettingsService {
   /** Parameter of a settings write telling whether each user may hide the window */
   public static final String  ALLOW_HIDE                = "allowHide";
 
+  public static final String  SHOW_AGAIN                = "showAgain";
+
   public static final String  HEADER_TITLE_FIELD        = "headerTitle";
 
   public static final String  MAX_APPS_TO_LIST          = "maxAppsToList";
@@ -293,6 +295,36 @@ public class MyApplicationsSettingsService {
       throw new IllegalAccessException(String.format("User %s is not allowed to edit settings %s", username, settingName));
     }
     hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, settingName, allowed);
+  }
+
+  /**
+   * Shows the window again to every user who hid it, while it allows hiding:
+   * turning the option off already shows it again to them.
+   *
+   * @param settingName the window's CMS setting name
+   * @param username user saving the window's settings
+   * @throws IllegalAccessException when the user may not edit the window's
+   *           settings
+   */
+  public void showAgain(String settingName, String username) throws IllegalAccessException {
+    if (!canEditSettings(settingName, username)) {
+      throw new IllegalAccessException(String.format("User %s is not allowed to edit settings %s", username, settingName));
+    }
+    if (isHideAllowed(settingName)) {
+      hiddenApplicationService.clearHiddenChoices(APPLICATION_TYPE, settingName);
+    }
+  }
+
+  /**
+   * @param settingName the window's CMS setting name
+   * @param username user reading the window
+   * @return true when the window allows hiding, the user may edit its
+   *         settings and at least one user hid it
+   */
+  public boolean isHiddenByUsers(String settingName, String username) {
+    return isHideAllowed(settingName)
+           && canEditSettings(settingName, username)
+           && hiddenApplicationService.isHiddenByUsers(APPLICATION_TYPE, settingName);
   }
 
   /**

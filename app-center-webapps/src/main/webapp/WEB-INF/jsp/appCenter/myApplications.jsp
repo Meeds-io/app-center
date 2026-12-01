@@ -23,6 +23,7 @@
   boolean canEdit = Boolean.TRUE.equals(request.getAttribute("canEdit"));
   boolean allowHide = Boolean.TRUE.equals(request.getAttribute("allowHide"));
   boolean hidden = Boolean.TRUE.equals(request.getAttribute("hidden"));
+  boolean hiddenByUsers = Boolean.TRUE.equals(request.getAttribute("hiddenByUsers"));
 
   PortletPreferences preferences = renderRequest.getPreferences();
   int maxAppsToList = Integer.parseInt(preferences.getValue("maxAppsToList", "4"));
@@ -75,6 +76,7 @@
         canEdit: <%=canEdit%>,
         allowHide: <%=allowHide%>,
         hidden: <%=hidden%>,
+        hiddenByUsers: <%=hiddenByUsers%>,
         saveSettingsUrl: <%=scriptString(saveSettingsUrl)%>
       }));
     </script>
