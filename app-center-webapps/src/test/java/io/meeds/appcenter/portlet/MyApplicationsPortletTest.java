@@ -765,6 +765,41 @@ class MyApplicationsPortletTest {
   }
 
   @Test
+  void processActionShowsTheWindowAgainWhenAsked() throws Exception {
+    Map<String, String> parameters = Map.of(MyApplicationsSettingsService.SHOW_AGAIN, "true");
+    ActionRequest request = actionRequest(parameters);
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+
+    portlet.processAction(request, mock(ActionResponse.class));
+
+    verify(settingsService).showAgain("Untitled-12-name", USERNAME);
+    verify(request.getPreferences()).store();
+  }
+
+  @Test
+  void processActionDoesNotShowTheWindowAgainUnlessAsked() throws Exception {
+    Map<String, String> parameters = Map.of(MyApplicationsSettingsService.SHOW_AGAIN, "false");
+    ActionRequest request = actionRequest(parameters);
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+
+    portlet.processAction(request, mock(ActionResponse.class));
+
+    verify(settingsService, never()).showAgain(any(), any());
+  }
+
+  @Test
+  void processActionStagesNoSettingWhenShowingAgainIsRefused() throws Exception {
+    Map<String, String> parameters = Map.of(MyApplicationsSettingsService.SHOW_AGAIN, "true");
+    ActionRequest request = actionRequest(parameters);
+    PortletPreferences actionPreferences = request.getPreferences();
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+    doThrow(new IllegalAccessException("not allowed")).when(settingsService).showAgain(any(), any());
+
+    assertThrows(PortletException.class, () -> portlet.processAction(request, mock(ActionResponse.class)));
+    verify(actionPreferences, never()).store();
+  }
+
+  @Test
   void processActionStagesNoSettingWhenTheHidingOptionIsRefused() throws Exception {
     Map<String, String> parameters = Map.of(MyApplicationsSettingsService.ALLOW_HIDE, "true");
     ActionRequest request = actionRequest(parameters);
