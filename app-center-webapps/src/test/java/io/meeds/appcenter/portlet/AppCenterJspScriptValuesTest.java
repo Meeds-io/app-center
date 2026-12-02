@@ -51,7 +51,9 @@ class AppCenterJspScriptValuesTest {
                                                            "iconSize",
                                                            "showName",
                                                            "outlined",
-                                                           "canEdit");
+                                                           "canEdit",
+                                                           "allowHide",
+                                                           "hidden");
 
   private static final Pattern     SCRIPT         = Pattern.compile("<script[^>]*>(.*?)</script>", Pattern.DOTALL);
 
