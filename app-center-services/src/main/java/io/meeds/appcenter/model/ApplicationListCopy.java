@@ -41,8 +41,9 @@ public class ApplicationListCopy {
   private List<ApplicationCopy> applications;
 
   /**
-   * The user who made the copy, null when no user did. Signed: read only once
-   * {@link #signature} verifies.
+   * The user who made the copy, whose rights the first render applies, null
+   * when the copy carries none. Signed again for each user who copies a copy
+   * not rendered yet: read only once {@link #signature} verifies.
    */
   private String                creator;
 

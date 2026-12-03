@@ -1476,7 +1476,7 @@ public class ApplicationCenterService {
    * one is dropped, the application being created without it.
    * <p>
    * The rights are those of the user who made the copy, which a signed copy
-   * names: a portlet instance and the categories of the copy are bound as that
+   * names, and which each user who copies a copy not rendered yet becomes: a portlet instance and the categories of the copy are bound as that
    * user may access and link them, as on {@link #createContextApplication}. A
    * copy that carries no user, made with no user as at startup or in a job, needs a portlet
    * instance only to exist and links the categories it names that exist. A

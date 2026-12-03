@@ -41,6 +41,7 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
+import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationForm;
@@ -117,8 +118,11 @@ public class MyApplicationsCopyService {
    * user copies the window, they are those the window's settings drawer lists
    * to that user: those the user may access, and for a user who may edit the
    * window's settings, those the window manages whatever their audience. A
-   * data.init the window did not consume yet is carried as it is, whatever
-   * its setting name. A draft of the window, which the editor publishes back
+   * data.init the window did not consume yet is carried whatever its setting
+   * name, signed again for the user making the copy when it verifies, so
+   * that a copy is bound to the rights of the user who makes it; one that
+   * does not verify, or a copy made with no user, is carried with no creator
+   * and no signature, and one that cannot be read is carried as it is. A draft of the window, which the editor publishes back
    * over it, keeps its preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
@@ -144,7 +148,7 @@ public class MyApplicationsCopyService {
     String payload = preferences.get(DATA_INIT_PREFERENCE);
     String settingName = preferences.get(NAME_PREFERENCE);
     if (StringUtils.isNotBlank(payload)) {
-      copyPreferences.put(DATA_INIT_PREFERENCE, payload);
+      copyPreferences.put(DATA_INIT_PREFERENCE, carryPayload(payload, username));
     } else if (StringUtils.isNotBlank(settingName)) {
       ApplicationListCopy listCopy = getListCopy(settingName,
                                                  preferences.get(APPLICATION_ID_PREFERENCE),
@@ -480,6 +484,15 @@ public class MyApplicationsCopyService {
     // this platform signed names one: anything else is created with no portlet
     // instance and no category
     boolean signed = copySigner.isValid(listCopy);
+    if (!signed && listCopy != null && listCopy.getApplications() != null
+        && listCopy.getApplications()
+                   .stream()
+                   .filter(Objects::nonNull)
+                   .anyMatch(application -> application.getType() == ApplicationType.PORTLET
+                                            || CollectionUtils.isNotEmpty(application.getCategoryIds()))) {
+      LOG.info("The copy carried by {} is not signed by this platform: its portlet shortcuts and category links are not created",
+               settingName);
+    }
     String creator = signed && listCopy != null ? listCopy.getCreator() : null;
     if (listCopy != null && listCopy.getApplications() != null) {
       listCopy.getApplications()
@@ -613,6 +626,32 @@ public class MyApplicationsCopyService {
                MyApplicationsSettingsService.HEADER_TITLE_FIELD,
                headerTitles,
                false);
+  }
+
+  /**
+   * @return the payload of a window not consumed yet, as the copy carries
+   *         it: signed for the user making the copy when it verifies, with no
+   *         creator and no signature otherwise, as it is when it cannot be
+   *         read
+   */
+  private String carryPayload(String payload, String username) {
+    ApplicationListCopy carried;
+    try {
+      carried = JsonUtils.fromJsonString(payload, ApplicationListCopy.class);
+    } catch (Exception e) { // NOSONAR the parser throws its checked exceptions unchecked
+      LOG.debug("Unreadable copy carried as it is", e);
+      return payload;
+    }
+    if (carried == null) {
+      return payload;
+    }
+    if (StringUtils.isNotBlank(username) && copySigner.isValid(carried)) {
+      copySigner.sign(carried, username);
+    } else {
+      carried.setCreator(null);
+      carried.setSignature(null);
+    }
+    return JsonUtils.toJsonString(carried);
   }
 
   private ApplicationListCopy parseListCopy(String settingName, String payload) {

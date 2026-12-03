@@ -289,13 +289,122 @@ class MyApplicationsCopyServiceTest {
    */
   @Test
   void getCopyPreferencesPassesAnUnconsumedPayloadThroughWhateverTheName() {
-    Map<String, String> preferences = preferences(SETTING_NAME, "1", "{\"applications\":[]}");
+    Map<String, String> preferences = preferences(SETTING_NAME, "1", carriedPayload("alice", "sig"));
 
     Map<String, String> copyPreferences = copyService.getCopyPreferences(preferences, false, USERNAME);
 
-    assertEquals("{\"applications\":[]}", copyPreferences.get(DATA_INIT_PREFERENCE));
+    assertEquals(1, listCopy(copyPreferences).getApplications().size());
     assertFalse(copyPreferences.containsKey(NAME_PREFERENCE));
     verifyNoInteractions(applicationCenterService);
+  }
+
+  /**
+   * A carried copy that verifies is signed again for the user making the
+   * copy: fails the mutant carrying the earlier signer's creator and signature
+   */
+  @Test
+  void getCopyPreferencesSignsAgainForTheUserACarriedCopyThatVerifies() {
+    when(copySigner.isValid(any())).thenReturn(true);
+
+    copyService.getCopyPreferences(preferences(SETTING_NAME, "1", carriedPayload("alice", "sig")), false, USERNAME);
+
+    verify(copySigner).sign(any(ApplicationListCopy.class), eq(USERNAME));
+  }
+
+  /**
+   * A carried copy that does not verify, or a copy made with no user, is
+   * carried with no creator and no signature: fails the mutant keeping them
+   */
+  @Test
+  void getCopyPreferencesCarriesAnUnverifiedCopyWithNoCreatorAndNoSignature() {
+    when(copySigner.isValid(any())).thenReturn(false);
+
+    ApplicationListCopy carried = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                      "1",
+                                                                                      carriedPayload("alice", "forged")),
+                                                                          false,
+                                                                          USERNAME));
+
+    assertNull(carried.getCreator());
+    assertNull(carried.getSignature());
+    verify(copySigner, never()).sign(any(), anyString());
+  }
+
+  @Test
+  void getCopyPreferencesWithNoUserCarriesAVerifiedCopyWithNoCreatorAndNoSignature() {
+    when(copySigner.isValid(any())).thenReturn(true);
+
+    ApplicationListCopy carried = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                      "1",
+                                                                                      carriedPayload("alice", "sig")),
+                                                                          false,
+                                                                          null));
+
+    assertNull(carried.getCreator());
+    assertNull(carried.getSignature());
+    verify(copySigner, never()).sign(any(), any());
+  }
+
+  @Test
+  void getCopyPreferencesCarriesAnUnreadablePayloadAsItIs() {
+    Map<String, String> copyPreferences = copyService.getCopyPreferences(preferences(SETTING_NAME, "1", "not json"), false, USERNAME);
+
+    assertEquals("not json", copyPreferences.get(DATA_INIT_PREFERENCE));
+  }
+
+  /**
+   * A copy made by a user and carried by another is consumed under the second
+   * user's rights, through the signer itself
+   */
+  @Test
+  void aCopyCarriedByAnotherUserIsConsumedBoundToThatUser() throws Exception {
+    MyApplicationsCopyService realCopyService = realSignerCopyService();
+    Application owned = contextApplication(1L, SETTING_NAME);
+    owned.setType(ApplicationType.PORTLET);
+    owned.setUrl("35");
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+    String byAlice = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1", null), false, "alice")
+                                    .get(DATA_INIT_PREFERENCE);
+
+    Map<String, String> byBob = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1", byAlice), false, "bob");
+    realCopyService.consumeCopy(COPY_NAME, byBob.get(DATA_INIT_PREFERENCE), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), eq("bob"), eq(true));
+    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), eq("alice"), anyBoolean());
+  }
+
+  /** A copy carried with no user is consumed as one that is not signed */
+  @Test
+  void aCopyCarriedWithNoUserIsConsumedAsNotSigned() throws Exception {
+    MyApplicationsCopyService realCopyService = realSignerCopyService();
+    Application owned = contextApplication(1L, SETTING_NAME);
+    owned.setType(ApplicationType.PORTLET);
+    owned.setUrl("35");
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+    String byAlice = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1", null), false, "alice")
+                                    .get(DATA_INIT_PREFERENCE);
+
+    Map<String, String> carried = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1", byAlice), false, null);
+    realCopyService.consumeCopy(COPY_NAME, carried.get(DATA_INIT_PREFERENCE), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), isNull(), eq(false));
+  }
+
+  private String carriedPayload(String creator, String signature) {
+    ApplicationListCopy carried = new ApplicationListCopy(Map.of(), List.of(copy(1L)));
+    carried.setCreator(creator);
+    carried.setSignature(signature);
+    return JsonUtils.toJsonString(carried);
+  }
+
+  private MyApplicationsCopyService realSignerCopyService() throws Exception {
+    MyApplicationsCopyService realCopyService = new MyApplicationsCopyService();
+    ReflectionTestUtils.setField(realCopyService, "applicationCenterService", applicationCenterService);
+    ReflectionTestUtils.setField(realCopyService, "myApplicationsSettingsService", myApplicationsSettingsService);
+    ReflectionTestUtils.setField(realCopyService, "translationService", translationService);
+    ReflectionTestUtils.setField(realCopyService, "windowStorage", windowStorage);
+    ReflectionTestUtils.setField(realCopyService, "copySigner", MyApplicationsCopySignerTest.signerWithKey("0123456789abcdef"));
+    return realCopyService;
   }
 
   @Test
