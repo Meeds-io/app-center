@@ -40,4 +40,21 @@ public class ApplicationListCopy {
 
   private List<ApplicationCopy> applications;
 
+  /**
+   * The user who made the copy, null when no user did. Signed: read only once
+   * {@link #signature} verifies.
+   */
+  private String                creator;
+
+  /**
+   * The signature of the creator, and of the type, portlet instance and
+   * categories of each application, null when the copy is not signed.
+   */
+  private String                signature;
+
+  public ApplicationListCopy(Map<String, String> headerTitles, List<ApplicationCopy> applications) {
+    this.headerTitles = headerTitles;
+    this.applications = applications;
+  }
+
 }

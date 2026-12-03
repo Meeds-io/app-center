@@ -2481,7 +2481,7 @@ public class ApplicationCenterServiceTest {
     when(metadataService.getMetadataById(3L)).thenThrow(new IllegalStateException("database unreachable"));
     when(metadataService.getMetadataById(4L)).thenReturn(metadata(4L, "category"));
 
-    assertEquals(List.of(4L), applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME).getCategoryIds());
+    assertEquals(List.of(4L), applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true).getCategoryIds());
     verify(categoryLinkService, never()).link(eq(3L), any(CategoryObject.class));
   }
 
@@ -2613,7 +2613,7 @@ public class ApplicationCenterServiceTest {
   void createCopiedContextApplicationChecksNoRightAndGivesTheCopyContextAudience() throws Exception {
     mockContext(SPACE_ID);
 
-    Application created = applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME);
+    Application created = applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME, null, true);
 
     verify(appCenterStorage).createContextApplication(argThat(application -> List.of("*:" + SPACE_GROUP)
                                                                                  .equals(application.getPermissions())),
@@ -2636,7 +2636,7 @@ public class ApplicationCenterServiceTest {
     form.setPermissions(List.of("*:/platform/administrators"));
     form.setCategoryIds(List.of(3L));
 
-    applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME);
+    applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true);
 
     Application created = lastCreatedContextApplication();
     assertFalse(created.isMandatory());
@@ -2668,7 +2668,7 @@ public class ApplicationCenterServiceTest {
     when(metadataService.getMetadataById(5L)).thenReturn(metadata(5L, "tags"));
     doThrow(new IllegalStateException("category 4 not found")).when(categoryLinkService).link(eq(4L), any(CategoryObject.class));
 
-    Application created = applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME);
+    Application created = applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true);
 
     assertEquals(List.of(3L), created.getCategoryIds());
     verify(categoryLinkService).link(eq(3L), argThat((CategoryObject object) -> String.valueOf(CREATED_ID).equals(object.getId())));
@@ -2698,7 +2698,7 @@ public class ApplicationCenterServiceTest {
     byte[] png = png(100);
     when(appCenterStorage.saveIllustration(png, "image/png")).thenReturn(IMAGE_FILE_ID);
 
-    applicationCenterService.createCopiedContextApplication(contextForm(), png, SETTING_NAME);
+    applicationCenterService.createCopiedContextApplication(contextForm(), png, SETTING_NAME, null, true);
 
     assertEquals(IMAGE_FILE_ID, lastCreatedContextApplication().getImageFileId());
   }
@@ -2714,10 +2714,14 @@ public class ApplicationCenterServiceTest {
 
     applicationCenterService.createCopiedContextApplication(contextForm(),
                                                             "<svg onload=\"alert(1)\"/>".getBytes(StandardCharsets.UTF_8),
-                                                            SETTING_NAME);
+                                                            SETTING_NAME,
+                                                            null,
+                                                            true);
     applicationCenterService.createCopiedContextApplication(contextForm(),
                                                             png(ApplicationCenterService.MAX_ILLUSTRATION_SIZE + 1),
-                                                            SETTING_NAME);
+                                                            SETTING_NAME,
+                                                            null,
+                                                            true);
 
     verify(appCenterStorage, never()).saveIllustration(any(), any());
     verify(appCenterStorage, times(2)).createContextApplication(argThat(application -> application.getImageFileId() == null),
@@ -2734,7 +2738,7 @@ public class ApplicationCenterServiceTest {
                                                                .createContextApplication(any(), eq(SETTING_NAME), anyLong());
 
     assertThrows(IllegalStateException.class,
-                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), png, SETTING_NAME));
+                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), png, SETTING_NAME, null, true));
     verify(appCenterStorage).deleteIllustration(IMAGE_FILE_ID);
   }
 
@@ -2752,18 +2756,90 @@ public class ApplicationCenterServiceTest {
 
     assertEquals(ApplicationCenterService.INVALID_URL_MESSAGE,
                  assertThrows(IllegalArgumentException.class,
-                              () -> applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME)).getMessage());
+                              () -> applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true)).getMessage());
     when(portletInstanceService.getPortletInstance(35L)).thenReturn(new PortletInstance());
-    applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME);
+    applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true);
 
     assertEquals("35", lastCreatedContextApplication().getUrl());
     verify(portletInstanceService, never()).getPortletInstance(anyLong(), any(), any(), anyBoolean());
   }
 
+  /**
+   * A signed copy is bound to its creator's rights: fails the mutant checking
+   * only that the instance exists, and the mutant skipping the creator's right
+   * on a category, which would let a copy name what its creator cannot reach
+   */
+  @Test
+  void createCopiedContextApplicationOfASignedCreatorChecksTheCreatorsRights() throws Exception {
+    mockContext(0L);
+    ApplicationForm form = contextForm();
+    form.setType(ApplicationType.PORTLET);
+    form.setUrl("35");
+    form.setCategoryIds(List.of(3L, 4L));
+    when(portletInstanceService.getPortletInstance(35L, TEST_USER, null, false)).thenReturn(new PortletInstance());
+    doThrow(new IllegalAccessException("denied")).when(categoryLinkService).link(eq(4L), any(CategoryObject.class), eq(TEST_USER));
+
+    Application created = applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, TEST_USER, true);
+
+    assertEquals("35", lastCreatedContextApplication().getUrl());
+    assertEquals(List.of(3L), created.getCategoryIds());
+    verify(portletInstanceService, never()).getPortletInstance(anyLong());
+    verify(categoryLinkService, never()).link(anyLong(), any(CategoryObject.class));
+  }
+
+  @Test
+  void createCopiedContextApplicationOfASignedCreatorWithNoAccessToTheInstanceIsRefused() throws Exception {
+    mockContext(0L);
+    ApplicationForm form = contextForm();
+    form.setType(ApplicationType.PORTLET);
+    form.setUrl("35");
+    when(portletInstanceService.getPortletInstance(35L, TEST_USER, null, false)).thenThrow(new IllegalAccessException("denied"));
+
+    assertEquals(ApplicationCenterService.INVALID_URL_MESSAGE,
+                 assertThrows(IllegalArgumentException.class,
+                              () -> applicationCenterService.createCopiedContextApplication(form,
+                                                                                            null,
+                                                                                            SETTING_NAME,
+                                                                                            TEST_USER,
+                                                                                            true)).getMessage());
+    verify(appCenterStorage, never()).createContextApplication(any(), any(), anyLong());
+  }
+
+  /**
+   * A copy this platform did not sign binds nothing: fails the mutant
+   * trusting the fields of an unsigned payload, which any editor of the page
+   * can write
+   */
+  @Test
+  void createCopiedContextApplicationOfAnUnsignedCopyLinksNoCategoryAndRefusesAPortletInstance() throws Exception {
+    mockContext(0L);
+    ApplicationForm portlet = contextForm();
+    portlet.setType(ApplicationType.PORTLET);
+    portlet.setUrl("35");
+    lenient().when(portletInstanceService.getPortletInstance(35L)).thenReturn(new PortletInstance());
+
+    assertEquals(ApplicationCenterService.INVALID_URL_MESSAGE,
+                 assertThrows(IllegalArgumentException.class,
+                              () -> applicationCenterService.createCopiedContextApplication(portlet,
+                                                                                            null,
+                                                                                            SETTING_NAME,
+                                                                                            TEST_USER,
+                                                                                            false)).getMessage());
+    ApplicationForm link = contextForm();
+    link.setCategoryIds(List.of(3L));
+    lenient().when(metadataService.getMetadataById(3L)).thenReturn(metadata(3L, "category"));
+
+    Application created = applicationCenterService.createCopiedContextApplication(link, null, SETTING_NAME, "admin", false);
+
+    assertTrue(created.getCategoryIds().isEmpty());
+    verify(categoryLinkService, never()).link(anyLong(), any(CategoryObject.class));
+    verify(categoryLinkService, never()).link(anyLong(), any(CategoryObject.class), any());
+  }
+
   @Test
   void createCopiedContextApplicationRefusesAnUnknownSetting() {
     assertThrows(ObjectNotFoundException.class,
-                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME));
+                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME, null, true));
   }
 
   @Test
@@ -2772,7 +2848,7 @@ public class ApplicationCenterServiceTest {
     when(myApplicationsSettingsService.isContextDeleted(SETTING_NAME, PAGE_REFERENCE)).thenReturn(true);
 
     assertThrows(ObjectNotFoundException.class,
-                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME));
+                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME, null, true));
     verifyNoContextApplicationCreated();
   }
 
@@ -2782,7 +2858,7 @@ public class ApplicationCenterServiceTest {
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(null);
 
     assertThrows(ObjectNotFoundException.class,
-                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME));
+                 () -> applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME, null, true));
     verifyNoContextApplicationCreated();
   }
 
@@ -3221,7 +3297,7 @@ public class ApplicationCenterServiceTest {
     formChange.accept(form);
     assertEquals(messageCode,
                  assertThrows(IllegalArgumentException.class,
-                              () -> applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME)).getMessage());
+                              () -> applicationCenterService.createCopiedContextApplication(form, null, SETTING_NAME, null, true)).getMessage());
   }
 
   private void givenSectionTemplateApplications(Map<Long, String> owners) {

@@ -105,6 +105,9 @@ public class MyApplicationsCopyService {
   @Autowired
   private PortletWindowStorage          windowStorage;
 
+  @Autowired
+  private MyApplicationsCopySigner      copySigner;
+
   /**
    * Computes the preferences of a copy of a Shortcuts portlet window: every
    * preference but its setting name, the legacy header key and data.init,
@@ -360,7 +363,12 @@ public class MyApplicationsCopyService {
     List<ApplicationCopy> copies = applications.stream()
                                                .map(application -> toCopy(application, categoryIds.get(application.getId())))
                                                .toList();
-    return headerTitles.isEmpty() && copies.isEmpty() ? null : new ApplicationListCopy(headerTitles, copies);
+    if (headerTitles.isEmpty() && copies.isEmpty()) {
+      return null;
+    }
+    ApplicationListCopy listCopy = new ApplicationListCopy(headerTitles, copies);
+    copySigner.sign(listCopy, username);
+    return listCopy;
   }
 
   /**
@@ -467,6 +475,11 @@ public class MyApplicationsCopyService {
    */
   private Map<Long, Long> createCopiedApplications(String settingName, ApplicationListCopy listCopy, String applicationIds) {
     Map<Long, ApplicationCopy> copiedApplications = new HashMap<>();
+    // What the first render acts on is the copier's, and only a copy that
+    // this platform signed names one: anything else is created with no portlet
+    // instance and no category
+    boolean signed = copySigner.isValid(listCopy);
+    String creator = signed && listCopy != null ? listCopy.getCreator() : null;
     if (listCopy != null && listCopy.getApplications() != null) {
       listCopy.getApplications()
               .stream()
@@ -478,13 +491,13 @@ public class MyApplicationsCopyService {
     for (Long id : MyApplicationsSettingsService.getApplicationIds(applicationIds)) {
       ApplicationCopy copiedApplication = copiedApplications.get(id);
       if (copiedApplication != null) {
-        created.put(id, createCopiedApplication(settingName, copiedApplication));
+        created.put(id, createCopiedApplication(settingName, copiedApplication, creator, signed));
       }
     }
     return created;
   }
 
-  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication) {
+  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication, String creator, boolean signed) {
     ApplicationForm form = new ApplicationForm();
     form.setTitle(copiedApplication.getTitle());
     form.setDescription(copiedApplication.getDescription());
@@ -505,7 +518,9 @@ public class MyApplicationsCopyService {
     try {
       createdApplication = applicationCenterService.createCopiedContextApplication(form,
                                                                                    decodeIllustration(copiedApplication.getIllustration()),
-                                                                                   settingName);
+                                                                                   settingName,
+                                                                                   creator,
+                                                                                   signed);
     } catch (ObjectNotFoundException | IllegalArgumentException e) {
       LOG.debug("Application {} not copied for {}", copiedApplication.getId(), settingName, e);
       return null;

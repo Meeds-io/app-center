@@ -125,6 +125,9 @@ class MyApplicationsCopyServiceTest {
   @MockitoBean
   private PortletWindowStorage          windowStorage;
 
+  @MockitoBean
+  private MyApplicationsCopySigner      copySigner;
+
   /** The window's preferences as committed, which the storage reads and writes */
   private final Map<String, String> committed = new HashMap<>();
 
@@ -142,6 +145,7 @@ class MyApplicationsCopyServiceTest {
     lenient().when(translationService.getTranslationField(anyString(), anyString(), anyString()))
              .thenThrow(new ObjectNotFoundException("no labels"));
     lenient().when(applicationCenterService.canAccess(any(), anyString())).thenReturn(true);
+    lenient().when(copySigner.isValid(any())).thenReturn(true);
     // The rule itself, which reads the application only
     lenient().when(applicationCenterService.isShown(any(), any(), any(), anyBoolean())).thenCallRealMethod();
     // The service is the Spring context's, shared by the tests: no claim
@@ -379,7 +383,7 @@ class MyApplicationsCopyServiceTest {
     copiedApplication.setIllustration(Base64.getEncoder().encodeToString(PNG));
     appCenterApplication(2L);
     contextApplication(3L, OTHER_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     String applicationIds = copyService.consumeCopy(COPY_NAME,
                                                     payload(Map.of("en", "Shortcuts"), copiedApplication),
@@ -388,7 +392,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals("41,2", applicationIds);
     ArgumentCaptor<ApplicationForm> form = ArgumentCaptor.forClass(ApplicationForm.class);
     ArgumentCaptor<byte[]> illustration = ArgumentCaptor.forClass(byte[].class);
-    verify(applicationCenterService).createCopiedContextApplication(form.capture(), illustration.capture(), eq(COPY_NAME));
+    verify(applicationCenterService).createCopiedContextApplication(form.capture(), illustration.capture(), eq(COPY_NAME), any(), anyBoolean());
     assertEquals("Wiki 1", form.getValue().getTitle());
     assertEquals(ApplicationType.LINK, form.getValue().getType());
     assertEquals("https://wiki.example.org/1", form.getValue().getUrl());
@@ -406,15 +410,15 @@ class MyApplicationsCopyServiceTest {
    */
   @Test
   void consumeCopyCreatesOnlyTheCarriedApplicationsTheListNames() throws Exception {
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     assertEquals("41", copyService.consumeCopy(COPY_NAME, payload(null, copy(1L), copy(9L)), "1"));
-    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
   }
 
   @Test
   void consumeCopyDropsACarriedApplicationWhoseFieldsAreRefused() throws Exception {
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME)))
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean()))
                                                                                          .thenThrow(new IllegalArgumentException("appCenter.contextual.invalidUrl"))
                                                                                          .thenReturn(created(42L));
 
@@ -427,11 +431,11 @@ class MyApplicationsCopyServiceTest {
     notBase64.setIllustration("not base64 !");
     ApplicationCopy tooLong = copy(2L);
     tooLong.setIllustration("A".repeat(4 * ((ApplicationCenterService.MAX_ILLUSTRATION_SIZE + 2) / 3) + 4));
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L),
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L),
                                                                                                          created(42L));
 
     assertEquals("41,42", copyService.consumeCopy(COPY_NAME, payload(null, notBase64, tooLong), "1,2"));
-    verify(applicationCenterService, times(2)).createCopiedContextApplication(any(), isNull(), eq(COPY_NAME));
+    verify(applicationCenterService, times(2)).createCopiedContextApplication(any(), isNull(), eq(COPY_NAME), any(), anyBoolean());
   }
 
   @Test
@@ -441,7 +445,7 @@ class MyApplicationsCopyServiceTest {
     contextApplication(5L, COPY_NAME);
 
     assertEquals("2,5", copyService.consumeCopy(COPY_NAME, "not json", "1,2,3,5"));
-    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), any(), anyBoolean());
   }
 
@@ -467,13 +471,13 @@ class MyApplicationsCopyServiceTest {
     appCenterApplication(2L);
     contextApplication(3L, OTHER_NAME);
     givenLabels(HEADER_TYPE, SETTING_NAME, HEADER_FIELD, Map.of(Locale.ENGLISH, "Shortcuts"));
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     Map<Long, Long> created = copyService.copyListToSetting(preferences(SETTING_NAME, "1,2,3", null), COPY_NAME, USERNAME);
 
     assertEquals(Map.of(1L, 41L), created);
     ArgumentCaptor<ApplicationForm> form = ArgumentCaptor.forClass(ApplicationForm.class);
-    verify(applicationCenterService).createCopiedContextApplication(form.capture(), isNull(), eq(COPY_NAME));
+    verify(applicationCenterService).createCopiedContextApplication(form.capture(), isNull(), eq(COPY_NAME), any(), anyBoolean());
     assertEquals("Wiki 1", form.getValue().getTitle());
     verify(translationService).saveTranslationLabels(HEADER_TYPE, COPY_NAME, HEADER_FIELD, Map.of(Locale.ENGLISH, "Shortcuts"), false);
   }
@@ -484,14 +488,14 @@ class MyApplicationsCopyServiceTest {
    */
   @Test
   void copyListToSettingUsesTheCarriedPayloadAsItIs() throws Exception {
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     Map<Long, Long> created = copyService.copyListToSetting(preferences(null, "1,2", payload(Map.of("fr", "Raccourcis"), copy(1L), copy(9L))),
                                                             COPY_NAME,
                                                             USERNAME);
 
     assertEquals(Map.of(1L, 41L), created);
-    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(applicationCenterService, never()).getApplication(anyLong());
     verify(translationService).saveTranslationLabels(HEADER_TYPE, COPY_NAME, HEADER_FIELD, Map.of(Locale.FRENCH, "Raccourcis"), false);
   }
@@ -500,7 +504,7 @@ class MyApplicationsCopyServiceTest {
   void copyListToSettingMapsARefusedCopyToNull() throws Exception {
     contextApplication(1L, SETTING_NAME);
     contextApplication(2L, SETTING_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME)))
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean()))
                                                                                          .thenThrow(new IllegalArgumentException("appCenter.contextual.invalidUrl"))
                                                                                          .thenReturn(created(42L));
 
@@ -518,7 +522,7 @@ class MyApplicationsCopyServiceTest {
 
     assertEquals(Map.of(), copyService.copyListToSetting(preferences(SETTING_NAME, "2", null), COPY_NAME, USERNAME));
     assertEquals(Map.of(), copyService.copyListToSetting(preferences(null, "2", null), COPY_NAME, USERNAME));
-    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), any(), anyBoolean());
   }
 
@@ -544,7 +548,7 @@ class MyApplicationsCopyServiceTest {
   @Test
   void consumeWindowCopyCreatesTheCarriedApplicationsAndStoresTheList() throws Exception {
     givenACommittedCopy(COPY_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     Map<String, String> window = copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME);
 
@@ -563,7 +567,7 @@ class MyApplicationsCopyServiceTest {
     givenACommittedCopy(OTHER_NAME);
 
     assertEquals(OTHER_NAME, copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME).get(NAME_PREFERENCE));
-    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(window, never()).savePreferences(any());
   }
 
@@ -578,7 +582,7 @@ class MyApplicationsCopyServiceTest {
     committed.put(DATA_INIT_PREFERENCE, "");
 
     assertEquals("1", copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME).get(MyApplicationsSettingsService.APPLICATION_IDS));
-    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(windowStorage).savePreferences(STORAGE_ID, Map.of(DATA_INIT_PREFERENCE, ""));
   }
 
@@ -591,7 +595,7 @@ class MyApplicationsCopyServiceTest {
   @Test
   void consumeWindowCopyOfAWindowChangedMeanwhileDeletesWhatItCreated() throws Exception {
     givenACommittedCopy(COPY_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenAnswer(invocation -> {
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenAnswer(invocation -> {
       committed.put(DATA_INIT_PREFERENCE, "");
       committed.put(MyApplicationsSettingsService.APPLICATION_IDS, "2");
       return created(41L);
@@ -611,7 +615,7 @@ class MyApplicationsCopyServiceTest {
   @Test
   void consumeWindowCopyDeletesWhatItCreatedWhenTheWindowCannotBeReadAgain() throws Exception {
     givenACommittedCopy(COPY_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
     when(window.getPreferences()).thenThrow(new IllegalStateException("database unreachable"));
 
     assertThrows(IllegalStateException.class, () -> copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME));
@@ -627,7 +631,7 @@ class MyApplicationsCopyServiceTest {
   @Test
   void consumeWindowCopyThatARenderStoppedWaitingForKeepsItsClaimUntilItEnds() throws Exception {
     givenACommittedCopy(COPY_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
     AtomicReference<Runnable> runningTaskEnd = new AtomicReference<>();
     when(windowStorage.callOnWindow(eq(STORAGE_ID), any(), any())).thenAnswer(invocation -> {
       runningTaskEnd.set(invocation.getArgument(2));
@@ -650,7 +654,7 @@ class MyApplicationsCopyServiceTest {
    */
   @Test
   void consumeCopyGoesOnWhenAListedApplicationOrTheHeaderTitleCannotBeRead() throws Exception {
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
     when(applicationCenterService.getApplication(7L)).thenThrow(new IllegalStateException("database unreachable"));
     doThrow(new IllegalStateException("database unreachable")).when(translationService)
                                                                .getTranslationField(HEADER_TYPE, COPY_NAME, HEADER_FIELD);
@@ -664,7 +668,7 @@ class MyApplicationsCopyServiceTest {
    */
   @Test
   void consumeCopyGoesOnWhenACopiedApplicationFails() throws Exception {
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME)))
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean()))
                                                                                          .thenReturn(created(41L))
                                                                                          .thenThrow(new IllegalStateException("database unreachable"))
                                                                                          .thenReturn(created(43L));
@@ -685,7 +689,7 @@ class MyApplicationsCopyServiceTest {
   void consumeWindowCopyMeetingAnotherConsumptionOfTheWindowConsumesNothing() throws Exception {
     givenACommittedCopy(COPY_NAME);
     AtomicReference<Map<String, String>> concurrentRender = new AtomicReference<>(Map.of());
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenAnswer(invocation -> {
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenAnswer(invocation -> {
       concurrentRender.set(copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME));
       return created(41L);
     });
@@ -693,7 +697,7 @@ class MyApplicationsCopyServiceTest {
     copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME);
 
     assertNull(concurrentRender.get());
-    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
   }
 
   @Test
@@ -701,7 +705,7 @@ class MyApplicationsCopyServiceTest {
     givenACommittedCopy(COPY_NAME);
     CountDownLatch creating = new CountDownLatch(1);
     CountDownLatch otherRenderDone = new CountDownLatch(1);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenAnswer(invocation -> {
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenAnswer(invocation -> {
       creating.countDown();
       otherRenderDone.await(10, TimeUnit.SECONDS);
       return created(41L);
@@ -717,7 +721,7 @@ class MyApplicationsCopyServiceTest {
     } finally {
       renders.shutdownNow();
     }
-    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
   }
 
   /**
@@ -728,7 +732,7 @@ class MyApplicationsCopyServiceTest {
   @Test
   void consumeWindowCopyDeletesWhatItCreatedWhenItsListCannotBeStored() throws Exception {
     givenACommittedCopy(COPY_NAME);
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
     doThrow(new IllegalStateException("database unreachable")).when(window).savePreferences(any());
 
     assertThrows(IllegalStateException.class, () -> copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME));
@@ -741,7 +745,7 @@ class MyApplicationsCopyServiceTest {
       return null;
     }).when(window).savePreferences(any());
     copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME);
-    verify(applicationCenterService, times(2)).createCopiedContextApplication(any(), any(), eq(COPY_NAME));
+    verify(applicationCenterService, times(2)).createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean());
   }
 
   /**
@@ -754,7 +758,7 @@ class MyApplicationsCopyServiceTest {
   void twoFirstRendersOfACopyCreateOneSetOwnedByTheNameItKeeps() throws Exception {
     committed.put(DATA_INIT_PREFERENCE, payload(null, copy(1L)));
     committed.put(MyApplicationsSettingsService.APPLICATION_IDS, "1");
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), any())).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), any(), any(), anyBoolean())).thenReturn(created(41L));
 
     String firstName = copyService.getOrStoreSettingName(STORAGE_ID, () -> COPY_NAME);
     String secondName = copyService.getOrStoreSettingName(STORAGE_ID, () -> OTHER_NAME);
@@ -764,7 +768,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals(COPY_NAME, secondName);
     assertEquals(COPY_NAME, committed.get(NAME_PREFERENCE));
     assertEquals("41", committed.get(MyApplicationsSettingsService.APPLICATION_IDS));
-    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any());
+    verify(applicationCenterService, times(1)).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
   }
 
   private void givenACommittedCopy(String name) {
@@ -786,10 +790,10 @@ class MyApplicationsCopyServiceTest {
                                                                                                                       .get(0);
     assertEquals(List.of(3L, 4L), copy.getCategoryIds());
 
-    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME))).thenReturn(created(41L));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
     copyService.consumeCopy(COPY_NAME, payload(null, copy), "1");
     ArgumentCaptor<ApplicationForm> form = ArgumentCaptor.forClass(ApplicationForm.class);
-    verify(applicationCenterService).createCopiedContextApplication(form.capture(), any(), eq(COPY_NAME));
+    verify(applicationCenterService).createCopiedContextApplication(form.capture(), any(), eq(COPY_NAME), any(), anyBoolean());
     assertEquals(List.of(3L, 4L), form.getValue().getCategoryIds());
   }
 
@@ -809,6 +813,59 @@ class MyApplicationsCopyServiceTest {
     assertNull(copies.get(0).getCategoryIds());
     assertEquals(List.of(5L), copies.get(1).getCategoryIds());
     verify(applicationCenterService, times(1)).getApplicationCategoryIds(any());
+  }
+
+  /**
+   * A copy made for a user is signed for that user: fails the mutant signing
+   * for another user or leaving the copy unsigned
+   */
+  @Test
+  void getCopyPreferencesSignsTheCopyForTheUserWhoMakesIt() {
+    contextApplication(1L, SETTING_NAME);
+
+    copyService.getCopyPreferences(preferences(SETTING_NAME, "1", null), false, USERNAME);
+
+    verify(copySigner).sign(any(ApplicationListCopy.class), eq(USERNAME));
+  }
+
+  @Test
+  void getCopyPreferencesWithNoUserSignsTheCopyForNoCreator() {
+    contextApplication(1L, SETTING_NAME);
+
+    copyService.getCopyPreferences(preferences(SETTING_NAME, "1", null), false, null);
+
+    verify(copySigner).sign(any(ApplicationListCopy.class), isNull());
+  }
+
+  /**
+   * The rights checked at the first render are the signed creator's: fails
+   * the mutant passing the creator of an unsigned payload, which any editor of
+   * the page can write
+   */
+  @Test
+  void consumeCopyBindsTheCopyToItsSignedCreator() throws Exception {
+    ApplicationListCopy listCopy = new ApplicationListCopy(Map.of(), List.of(copy(1L)));
+    listCopy.setCreator(USERNAME);
+    listCopy.setSignature("signed");
+    when(copySigner.isValid(any())).thenReturn(true);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(listCopy), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), eq(USERNAME), eq(true));
+  }
+
+  @Test
+  void consumeCopyOfAnUnverifiedPayloadNamesNoCreatorAndIsNotSigned() throws Exception {
+    ApplicationListCopy listCopy = new ApplicationListCopy(Map.of(), List.of(copy(1L)));
+    listCopy.setCreator("admin");
+    listCopy.setSignature("forged");
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(listCopy), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), isNull(), eq(false));
   }
 
   private Map<String, String> preferences(String name, String applicationIds, String payload) {
