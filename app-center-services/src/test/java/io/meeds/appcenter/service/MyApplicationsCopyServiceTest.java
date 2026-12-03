@@ -390,6 +390,32 @@ class MyApplicationsCopyServiceTest {
     verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), isNull(), eq(false));
   }
 
+  /**
+   * A copy signed with no creator, as a converted template carries it, is
+   * signed again for the user who instantiates it and consumed under that
+   * user's rights
+   */
+  @Test
+  void aCopySignedWithNoCreatorIsConsumedBoundToTheUserWhoCarriesIt() throws Exception {
+    MyApplicationsCopyService realCopyService = realSignerCopyService();
+    MyApplicationsCopySigner templateSigner = MyApplicationsCopySignerTest.signerWithKey("0123456789abcdef");
+    ApplicationCopy portlet = copy(1L);
+    portlet.setType(ApplicationType.PORTLET);
+    portlet.setUrl("35");
+    ApplicationListCopy templateCopy = new ApplicationListCopy(Map.of(), List.of(portlet));
+    templateSigner.sign(templateCopy, null);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    Map<String, String> carried = realCopyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                 "1",
+                                                                                 JsonUtils.toJsonString(templateCopy)),
+                                                                     false,
+                                                                     "bob");
+    realCopyService.consumeCopy(COPY_NAME, carried.get(DATA_INIT_PREFERENCE), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), eq("bob"), eq(true));
+  }
+
   private String carriedPayload(String creator, String signature) {
     ApplicationListCopy carried = new ApplicationListCopy(Map.of(), List.of(copy(1L)));
     carried.setCreator(creator);

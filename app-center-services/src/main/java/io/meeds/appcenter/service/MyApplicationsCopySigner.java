@@ -32,7 +32,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
@@ -51,7 +51,7 @@ import io.meeds.appcenter.model.ApplicationListCopy;
  * restart keeps, so that a signature made by one node is verified by another.
  * Nothing is signed, and nothing verifies, when the codec is unavailable.
  */
-@Component
+@Service
 public class MyApplicationsCopySigner {
 
   private static final Log    LOG            = ExoLogger.getLogger(MyApplicationsCopySigner.class);

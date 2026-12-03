@@ -44,7 +44,7 @@ import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
 import io.meeds.social.util.JsonUtils;
 
-class MyApplicationsCopySignerTest {
+public class MyApplicationsCopySignerTest {
 
   private MyApplicationsCopySigner signer;
 
@@ -59,6 +59,22 @@ class MyApplicationsCopySignerTest {
 
     assertNotNull(listCopy.getSignature());
     assertTrue(signer.isValid(JsonUtils.fromJsonString(JsonUtils.toJsonString(listCopy), ApplicationListCopy.class)));
+  }
+
+  /**
+   * A copy signed with no creator verifies, as stored and read back: the
+   * signature of the templates' converted copies
+   */
+  @Test
+  void aCopySignedWithNoCreatorIsValidAfterAJsonRoundTrip() {
+    ApplicationListCopy listCopy = signed(null, portlet(1L, "35", List.of(3L)));
+
+    ApplicationListCopy readBack = JsonUtils.fromJsonString(JsonUtils.toJsonString(listCopy), ApplicationListCopy.class);
+
+    assertNull(readBack.getCreator());
+    assertTrue(signer.isValid(readBack));
+    readBack.setCreator("john");
+    assertFalse(signer.isValid(readBack));
   }
 
   @Test
@@ -185,7 +201,7 @@ class MyApplicationsCopySignerTest {
   }
 
   /** A codec encrypting as the platform's does, under the given key */
-  static MyApplicationsCopySigner signerWithKey(String key) throws Exception {
+  public static MyApplicationsCopySigner signerWithKey(String key) throws Exception {
     Cipher cipher = Cipher.getInstance("AES");
     cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getBytes(), "AES"));
     AbstractCodec codec = new AbstractCodec() {
