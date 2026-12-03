@@ -185,7 +185,7 @@ class MyApplicationsCopySignerTest {
   }
 
   /** A codec encrypting as the platform's does, under the given key */
-  private MyApplicationsCopySigner signerWithKey(String key) throws Exception {
+  static MyApplicationsCopySigner signerWithKey(String key) throws Exception {
     Cipher cipher = Cipher.getInstance("AES");
     cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getBytes(), "AES"));
     AbstractCodec codec = new AbstractCodec() {

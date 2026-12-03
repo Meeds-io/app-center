@@ -24,6 +24,7 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import javax.crypto.Mac;
@@ -64,6 +65,11 @@ public class MyApplicationsCopySigner {
   @Autowired(required = false)
   private CodecInitializer    codecInitializer;
 
+  /** The key, derived on first use; the codec's key does not change while the platform runs. */
+  private volatile byte[]     key;
+
+  private final AtomicBoolean codecMissingLogged = new AtomicBoolean();
+
   /**
    * Signs a copy for the user who makes it
    *
@@ -76,7 +82,7 @@ public class MyApplicationsCopySigner {
     try {
       listCopy.setSignature(computeSignature(listCopy));
     } catch (GeneralSecurityException | RuntimeException e) {
-      LOG.warn("The copy of a Shortcuts window is not signed: the platform key is unavailable", e);
+      logKeyUnavailable(e);
     }
   }
 
@@ -111,10 +117,27 @@ public class MyApplicationsCopySigner {
                  .encodeToString(mac.doFinal(toSignedText(listCopy).getBytes(StandardCharsets.UTF_8)));
   }
 
+  private void logKeyUnavailable(Exception e) {
+    if (codecMissingLogged.compareAndSet(false, true)) {
+      LOG.warn("The copies of Shortcuts windows are not signed: the platform key is unavailable", e);
+    } else {
+      LOG.debug("Copy of a Shortcuts window not signed: the platform key is unavailable", e);
+    }
+  }
+
   /**
-   * @return a key derived from the platform's codec, never held in memory
+   * @return a key derived from the platform's codec, once
    */
   private byte[] getKey() throws GeneralSecurityException {
+    byte[] derivedKey = key;
+    if (derivedKey == null) {
+      derivedKey = deriveKey();
+      key = derivedKey;
+    }
+    return derivedKey;
+  }
+
+  private byte[] deriveKey() throws GeneralSecurityException {
     if (codecInitializer == null) {
       throw new IllegalStateException("No codec to derive the signature key from");
     }

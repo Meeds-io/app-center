@@ -2765,9 +2765,10 @@ public class ApplicationCenterServiceTest {
   }
 
   /**
-   * A signed copy is bound to its creator's rights: fails the mutant checking
-   * only that the instance exists, and the mutant skipping the creator's right
-   * on a category, which would let a copy name what its creator cannot reach
+   * A signed copy is bound to its creator's rights: the portlet instance is
+   * read as the creator and a category is linked as the creator. Fails the
+   * mutant checking only that the instance exists, and the mutant skipping
+   * the creator's right on a category
    */
   @Test
   void createCopiedContextApplicationOfASignedCreatorChecksTheCreatorsRights() throws Exception {
@@ -2806,9 +2807,9 @@ public class ApplicationCenterServiceTest {
   }
 
   /**
-   * A copy this platform did not sign binds nothing: fails the mutant
-   * trusting the fields of an unsigned payload, which any editor of the page
-   * can write
+   * A copy not signed by this platform binds no portlet instance and no
+   * category: fails the mutant creating its portlet application and the one
+   * linking its categories
    */
   @Test
   void createCopiedContextApplicationOfAnUnsignedCopyLinksNoCategoryAndRefusesAPortletInstance() throws Exception {

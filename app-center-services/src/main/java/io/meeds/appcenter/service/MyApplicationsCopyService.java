@@ -160,8 +160,9 @@ public class MyApplicationsCopyService {
   /**
    * Consumes what a copy of a Shortcuts portlet window carries, at its first
    * render: creates, owned by the copy, one application per application it
-   * carries that its list names, with no right checked and every field
-   * validated again, and gives the copy the header title it carries when it
+   * carries that its list names, every field
+   * validated again, bound to the rights of the user a signed copy names (see
+   * {@link ApplicationCenterService#createCopiedContextApplication}), and gives the copy the header title it carries when it
    * has none. A carried application whose fields are refused is not created.
    *
    * @param settingName the copy's CMS setting name
@@ -468,7 +469,7 @@ public class MyApplicationsCopyService {
 
   /**
    * Creates, owned by the setting, one application per carried application
-   * the list names, with no right checked and every field validated again
+   * the list names, every field validated again
    *
    * @return the created application's id by the id the list names, null for
    *         a carried application that is not created

@@ -1471,17 +1471,14 @@ public class ApplicationCenterService {
    * Creates, in the context of a copy of a Shortcuts portlet window, the copy
    * of an application the source window created, when the copy is first
    * rendered: owned by the copy, with the audience of the context the copy's
-   * setting recorded. No right applies, as the first viewer of the copy can be
-   * anyone: the payload was written by the copy step or by an editor of the
-   * page, and the application is created in the copy's own context only.
-   * Every field is validated as on {@link #createContextApplication}. The
+   * setting recorded, in the copy's own context only. Every field is validated as on {@link #createContextApplication}. The
    * illustration's type is decided from its content; an invalid or too large
    * one is dropped, the application being created without it.
    * <p>
    * The rights are those of the user who made the copy, which a signed copy
    * names: a portlet instance and the categories of the copy are bound as that
    * user may access and link them, as on {@link #createContextApplication}. A
-   * copy that carries no user, made by no user as at an import, needs a portlet
+   * copy that carries no user, made with no user as at startup or in a job, needs a portlet
    * instance only to exist and links the categories it names that exist. A
    * copy that is not signed by this platform binds no portlet instance and no
    * category: its portlet application is refused.
@@ -1936,7 +1933,8 @@ public class ApplicationCenterService {
    * @param storedApplication the application an update changes, null on
    *          creation
    * @param copied whether the application is the copy of another, whose
-   *          portlet instance needs only to exist, no user binding it
+   *          portlet instance needs only to exist, which holds for a copy
+   *          signed by this platform that names no user only
    */
   private Application toContextApplication(ApplicationForm form,
                                            List<String> audience,
@@ -2019,7 +2017,7 @@ public class ApplicationCenterService {
     if (portletInstanceId <= 0) {
       throw new IllegalArgumentException(INVALID_URL_MESSAGE);
     } else if (copied) {
-      // The copy's first viewer can be anyone: the instance has only to exist
+      // A copy that names no creator: the instance has only to exist
       if (portletInstanceService.getPortletInstance(portletInstanceId) == null) {
         throw new IllegalArgumentException(INVALID_URL_MESSAGE);
       }
@@ -2103,8 +2101,8 @@ public class ApplicationCenterService {
   }
 
   /**
-   * Links a copied application to its source's categories with no right
-   * checked: a category that does not exist on this deployment, or that fails
+   * Links a copied application that names no creator to its source's
+   * categories, no user's right applying: a category that does not exist on this deployment, or that fails
    * to link, is skipped, never created. The link takes any metadata id, so an
    * id is linked only once read as a category: one that names other
    * metadata, a tag or a favorite for instance, is skipped, nothing being

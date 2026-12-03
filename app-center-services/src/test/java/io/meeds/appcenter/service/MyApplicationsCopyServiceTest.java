@@ -838,9 +838,9 @@ class MyApplicationsCopyServiceTest {
   }
 
   /**
-   * The rights checked at the first render are the signed creator's: fails
-   * the mutant passing the creator of an unsigned payload, which any editor of
-   * the page can write
+   * The rights checked at the first render are those of the creator a
+   * verified copy names, and a copy that does not verify names none: fails
+   * the mutant passing the creator of an unverified copy
    */
   @Test
   void consumeCopyBindsTheCopyToItsSignedCreator() throws Exception {
@@ -866,6 +866,36 @@ class MyApplicationsCopyServiceTest {
     copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(listCopy), "1");
 
     verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), isNull(), eq(false));
+  }
+
+  /**
+   * The copy a user makes is consumed under that user's rights, through the
+   * signer itself and the serialization between the two steps: fails a
+   * change that signs another object than the one carried, or that drops the
+   * creator from the carried copy
+   */
+  @Test
+  void aCopyMadeByAUserIsConsumedBoundToThatUserThroughTheRealSigner() throws Exception {
+    MyApplicationsCopyService realCopyService = new MyApplicationsCopyService();
+    ReflectionTestUtils.setField(realCopyService, "applicationCenterService", applicationCenterService);
+    ReflectionTestUtils.setField(realCopyService, "myApplicationsSettingsService", myApplicationsSettingsService);
+    ReflectionTestUtils.setField(realCopyService, "translationService", translationService);
+    ReflectionTestUtils.setField(realCopyService, "windowStorage", windowStorage);
+    ReflectionTestUtils.setField(realCopyService, "copySigner", MyApplicationsCopySignerTest.signerWithKey("0123456789abcdef"));
+    Application owned = contextApplication(1L, SETTING_NAME);
+    owned.setType(ApplicationType.PORTLET);
+    owned.setUrl("35");
+    when(applicationCenterService.getApplicationCategoryIds(List.of(1L))).thenReturn(Map.of(1L, List.of(3L)));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    Map<String, String> copyPreferences = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1", null), false, USERNAME);
+    String applicationIds = realCopyService.consumeCopy(COPY_NAME, copyPreferences.get(DATA_INIT_PREFERENCE), "1");
+
+    assertEquals("41", applicationIds);
+    ArgumentCaptor<ApplicationForm> form = ArgumentCaptor.forClass(ApplicationForm.class);
+    verify(applicationCenterService).createCopiedContextApplication(form.capture(), any(), eq(COPY_NAME), eq(USERNAME), eq(true));
+    assertEquals("35", form.getValue().getUrl());
+    assertEquals(List.of(3L), form.getValue().getCategoryIds());
   }
 
   private Map<String, String> preferences(String name, String applicationIds, String payload) {
