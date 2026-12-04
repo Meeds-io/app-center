@@ -241,6 +241,81 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
     assertTrue(signer.isValid(JsonUtils.fromJsonString(value, ApplicationListCopy.class)));
   }
 
+  /**
+   * A template edited after the templates were listed is converted from what
+   * is stored when its turn comes, and keeps the edit: fails the mutant
+   * converting the listed template, which saves its earlier content and
+   * category over the edit
+   */
+  @Test
+  void aSectionTemplateEditedAfterTheListingKeepsItsEdit() throws Exception {
+    long id = createSection(layout(unsignedPayload()), false);
+    List<SectionTemplate> listed = sectionTemplateService.getSectionTemplates();
+    SectionTemplate edited = sectionTemplateService.getSectionTemplate(id);
+    edited.setCategory("edited");
+    edited.setContent(layout(JsonUtils.toJsonString(copy("Edited"))));
+    sectionTemplateService.updateSectionTemplate(edited);
+    SectionTemplateService staleListing = spy(sectionTemplateService);
+    doReturn(listed).when(staleListing).getSectionTemplates();
+
+    assertEquals(1, plugin.convertSectionTemplates(staleListing, signer));
+
+    SectionTemplate stored = sectionTemplateService.getSectionTemplate(id);
+    assertEquals("edited", stored.getCategory());
+    ApplicationListCopy copy = storedCopy(stored.getContent());
+    assertEquals("Edited", copy.getApplications().get(0).getTitle());
+    assertTrue(signer.isValid(copy));
+  }
+
+  @Test
+  void aPageTemplateEditedAfterTheListingKeepsItsEdit() throws Exception {
+    long id = createPage(layout(unsignedPayload()), false);
+    List<PageTemplate> listed = pageTemplateService.getPageTemplates();
+    PageTemplate edited = pageTemplateService.getPageTemplate(id);
+    edited.setCategory("edited");
+    edited.setContent(layout(JsonUtils.toJsonString(copy("Edited"))));
+    pageTemplateService.updatePageTemplate(edited);
+    PageTemplateService staleListing = spy(pageTemplateService);
+    doReturn(listed).when(staleListing).getPageTemplates();
+
+    assertEquals(1, plugin.convertPageTemplates(staleListing, signer));
+
+    PageTemplate stored = pageTemplateService.getPageTemplate(id);
+    assertEquals("edited", stored.getCategory());
+    ApplicationListCopy copy = storedCopy(stored.getContent());
+    assertEquals("Edited", copy.getApplications().get(0).getTitle());
+    assertTrue(signer.isValid(copy));
+  }
+
+  /**
+   * A template deleted after the templates were listed is skipped and the
+   * others are converted: fails the mutant converting a template the re-read
+   * does not find
+   */
+  @Test
+  void aTemplateDeletedAfterTheListingIsSkipped() {
+    long deletedSection = createSection(layout(unsignedPayload()), false);
+    long keptSection = createSection(layout(unsignedPayload()), false);
+    long deletedPage = createPage(layout(unsignedPayload()), false);
+    long keptPage = createPage(layout(unsignedPayload()), false);
+    List<SectionTemplate> listedSections = sectionTemplateService.getSectionTemplates();
+    List<PageTemplate> listedPages = pageTemplateService.getPageTemplates();
+    deleteSection(deletedSection);
+    deletePage(deletedPage);
+    SectionTemplateService staleSections = spy(sectionTemplateService);
+    doReturn(listedSections).when(staleSections).getSectionTemplates();
+    PageTemplateService stalePages = spy(pageTemplateService);
+    doReturn(listedPages).when(stalePages).getPageTemplates();
+
+    assertEquals(1, plugin.convertSectionTemplates(staleSections, signer));
+    assertEquals(1, plugin.convertPageTemplates(stalePages, signer));
+
+    assertTrue(signer.isValid(storedCopy(sectionTemplateService.getSectionTemplate(keptSection).getContent())));
+    assertTrue(signer.isValid(storedCopy(pageTemplateService.getPageTemplate(keptPage).getContent())));
+    assertNull(sectionTemplateService.getSectionTemplate(deletedSection));
+    assertNull(pageTemplateService.getPageTemplate(deletedPage));
+  }
+
   private ApplicationListCopy storedCopy(String content) {
     Map<?, ?> window = (Map<?, ?>) ((List<?>) JsonUtils.fromJsonString(content, Map.class).get("children")).get(0);
     String value = (String) ((Map<?, ?>) ((List<?>) window.get("preferences")).get(0)).get("value");
@@ -248,9 +323,13 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
   }
 
   private ApplicationListCopy copy() {
+    return copy("Portlet");
+  }
+
+  private ApplicationListCopy copy(String title) {
     ApplicationCopy application = new ApplicationCopy();
     application.setId(1L);
-    application.setTitle("Portlet");
+    application.setTitle(title);
     application.setType(ApplicationType.PORTLET);
     application.setUrl("35");
     application.setCategoryIds(List.of(3L));

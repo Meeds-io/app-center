@@ -117,13 +117,15 @@ public class MyApplicationsCopyService {
    * administrator emptied is never copied, whoever makes the copy. When a
    * user copies the window, they are those the window's settings drawer lists
    * to that user: those the user may access, and for a user who may edit the
-   * window's settings, those the window manages whatever their audience. A
-   * data.init the window did not consume yet is carried whatever its setting
-   * name, signed again for the user making the copy when it verifies, so
-   * that a copy is bound to the rights of the user who makes it; one that
-   * does not verify, or a copy made with no user, is carried with no creator
-   * and no signature, and one that cannot be read is carried as it is. A draft of the window, which the editor publishes back
-   * over it, keeps its preferences unchanged.
+   * window's settings, those the window manages whatever their audience. The
+   * copy is signed for the user making it, with no creator when no user does.
+   * A data.init the window did not consume yet is carried whatever its
+   * setting name, signed again for the user making the copy when it verifies,
+   * so that a copy is bound to the rights of the user who makes it. One that
+   * does not verify, or one carried while no user makes the copy, is carried
+   * with no creator and no signature, and one that cannot be read is carried
+   * as it is. A draft of the window, which the editor publishes back over it,
+   * keeps its preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
    * @param draft whether the preferences are those of a draft of the same
@@ -164,10 +166,11 @@ public class MyApplicationsCopyService {
   /**
    * Consumes what a copy of a Shortcuts portlet window carries, at its first
    * render: creates, owned by the copy, one application per application it
-   * carries that its list names, every field
-   * validated again, bound to the rights of the user a signed copy names (see
-   * {@link ApplicationCenterService#createCopiedContextApplication}), and gives the copy the header title it carries when it
-   * has none. A carried application whose fields are refused is not created.
+   * carries that its list names, every field validated again, bound to the
+   * rights of the user a signed copy names (see
+   * {@link ApplicationCenterService#createCopiedContextApplication}), and
+   * gives the copy the header title it carries when it has none. A carried
+   * application whose fields are refused is not created.
    *
    * @param settingName the copy's CMS setting name
    * @param payload the copy's data.init preference
@@ -203,9 +206,10 @@ public class MyApplicationsCopyService {
    * created, each created again as the new setting's, every field validated
    * again, as a copy of the window carries them for the user
    * ({@link #getCopyPreferences(Map, boolean, String)}: the copy a window
-   * carries in its data.init preference, not consumed yet, is used as it
-   * is). The layout tools call it when a window that does not own its
-   * setting is given a new one.
+   * carries in its data.init preference, not consumed yet, is signed again
+   * for the user, or carried with no creator and no signature when it does
+   * not verify). The layout tools call it when a window that does not own
+   * its setting is given a new one.
    *
    * @param preferences the window's preferences, null when it has none
    * @param settingName the new setting's name, which exists already

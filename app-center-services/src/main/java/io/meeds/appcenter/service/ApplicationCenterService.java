@@ -1471,17 +1471,20 @@ public class ApplicationCenterService {
    * Creates, in the context of a copy of a Shortcuts portlet window, the copy
    * of an application the source window created, when the copy is first
    * rendered: owned by the copy, with the audience of the context the copy's
-   * setting recorded, in the copy's own context only. Every field is validated as on {@link #createContextApplication}. The
-   * illustration's type is decided from its content; an invalid or too large
-   * one is dropped, the application being created without it.
+   * setting recorded, in the copy's own context only. Every field is
+   * validated as on {@link #createContextApplication}. The illustration's
+   * type is decided from its content; an invalid or too large one is
+   * dropped, the application being created without it.
    * <p>
-   * The rights are those of the user who made the copy, which a signed copy
-   * names, and which each user who copies a copy not rendered yet becomes: a portlet instance and the categories of the copy are bound as that
-   * user may access and link them, as on {@link #createContextApplication}. A
-   * copy that carries no user, made with no user as at startup or in a job, needs a portlet
-   * instance only to exist and links the categories it names that exist. A
-   * copy that is not signed by this platform binds no portlet instance and no
-   * category: its portlet application is refused.
+   * The rights are those of the user a signed copy names, who is the user
+   * that made the copy, or the user that copied it again before it was
+   * rendered: a portlet instance and the categories of the copy are bound as
+   * that user may access and link them, as on {@link #createContextApplication}.
+   * A copy signed with no creator, such as one made with no user as at
+   * startup or in a job, needs a portlet instance only to exist and links the
+   * categories it names that exist. A copy that is not signed by this
+   * platform binds no portlet instance and no category: its portlet
+   * application is refused.
    *
    * @param application the copied application's fields and categories
    * @param illustration the copied illustration's content, null when none
@@ -2102,11 +2105,11 @@ public class ApplicationCenterService {
 
   /**
    * Links a copied application that names no creator to its source's
-   * categories, no user's right applying: a category that does not exist on this deployment, or that fails
-   * to link, is skipped, never created. The link takes any metadata id, so an
-   * id is linked only once read as a category: one that names other
-   * metadata, a tag or a favorite for instance, is skipped, nothing being
-   * written for it.
+   * categories, no user's right applying: a category that does not exist on
+   * this deployment, or that fails to link, is skipped, never created. The
+   * link takes any metadata id, so an id is linked only once read as a
+   * category: one that names other metadata, a tag or a favorite for
+   * instance, is skipped, nothing being written for it.
    *
    * @return the ids of the linked categories
    */

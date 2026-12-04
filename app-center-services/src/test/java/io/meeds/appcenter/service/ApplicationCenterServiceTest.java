@@ -2605,12 +2605,12 @@ public class ApplicationCenterServiceTest {
   }
 
   /**
-   * The copy's first viewer can be anyone: fails the mutant checking the
-   * right to manage the window's applications, where a viewer who may not
-   * edit the page would leave the copy without its applications
+   * A copy signed with no creator checks no viewer's right: fails the mutant
+   * checking the right to manage the window's applications, where a viewer
+   * who may not edit the page would leave the copy without its applications
    */
   @Test
-  void createCopiedContextApplicationChecksNoRightAndGivesTheCopyContextAudience() throws Exception {
+  void createCopiedContextApplicationWithNoCreatorChecksNoRightAndGivesTheCopyContextAudience() throws Exception {
     mockContext(SPACE_ID);
 
     Application created = applicationCenterService.createCopiedContextApplication(contextForm(), null, SETTING_NAME, null, true);
@@ -2650,8 +2650,8 @@ public class ApplicationCenterServiceTest {
   }
 
   /**
-   * A copied app keeps its source's categories, linked with no right as the
-   * first viewer can be anyone: fails the mutant linking none, the mutant
+   * A copy signed with no creator keeps its source's categories, linked with
+   * no user's right: fails the mutant linking none, the mutant
    * letting a category that fails to link refuse the application, and the
    * mutants linking a metadata id that names no category or no metadata,
    * which an imported template or a rewritten payload can carry: the link
@@ -2743,12 +2743,12 @@ public class ApplicationCenterServiceTest {
   }
 
   /**
-   * Fails the mutant checking the first viewer's access to the portlet
-   * instance, which would drop the copy for most viewers, and the mutant
-   * checking nothing
+   * A copy signed with no creator needs only an existing portlet instance:
+   * fails the mutant checking a user's access to the instance, which would
+   * refuse the copy, and the mutant checking nothing
    */
   @Test
-  void createCopiedContextApplicationNeedsOnlyAnExistingPortletInstance() throws Exception {
+  void createCopiedContextApplicationWithNoCreatorNeedsOnlyAnExistingPortletInstance() throws Exception {
     mockContext(0L);
     ApplicationForm form = contextForm();
     form.setType(ApplicationType.PORTLET);

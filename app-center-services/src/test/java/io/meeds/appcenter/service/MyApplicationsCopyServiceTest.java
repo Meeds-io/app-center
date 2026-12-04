@@ -284,8 +284,8 @@ class MyApplicationsCopyServiceTest {
 
   /**
    * A copy not rendered yet is copied again with the payload it carries:
-   * fails the mutant reading the window's applications again, a section
-   * template being saved, then instantiated, before any render
+   * fails the mutant reading the window's applications again, which a window
+   * not rendered yet has none of
    */
   @Test
   void getCopyPreferencesPassesAnUnconsumedPayloadThroughWhateverTheName() {
@@ -391,9 +391,9 @@ class MyApplicationsCopyServiceTest {
   }
 
   /**
-   * A copy signed with no creator, as a converted template carries it, is
-   * signed again for the user who instantiates it and consumed under that
-   * user's rights
+   * A copy signed with no creator, which the copy step carries for a user
+   * before the window displays it, is signed again for that user and consumed
+   * under that user's rights
    */
   @Test
   void aCopySignedWithNoCreatorIsConsumedBoundToTheUserWhoCarriesIt() throws Exception {
@@ -619,10 +619,11 @@ class MyApplicationsCopyServiceTest {
 
   /**
    * An unconsumed copy names the source's applications, which the window's
-   * setting never created: the carried payload is the source, read as it is
+   * setting never created: the payload the copy step carries for the user is
+   * the source, not the window's setting
    */
   @Test
-  void copyListToSettingUsesTheCarriedPayloadAsItIs() throws Exception {
+  void copyListToSettingReadsThePayloadTheCopyStepCarries() throws Exception {
     when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
 
     Map<Long, Long> created = copyService.copyListToSetting(preferences(null, "1,2", payload(Map.of("fr", "Raccourcis"), copy(1L), copy(9L))),

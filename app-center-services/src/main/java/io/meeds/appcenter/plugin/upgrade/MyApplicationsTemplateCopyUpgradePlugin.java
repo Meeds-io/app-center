@@ -50,15 +50,18 @@ import io.meeds.social.util.JsonUtils;
  * shortcuts and the category links of its Shortcuts windows. A copy already
  * signed, a copy that cannot be read and a template with no such window are
  * left as they are, so that a second run changes nothing. Each template is
- * read through the layout services and saved on its own: a run interrupted
- * midway leaves the templates saved so far converted and converts the others
- * when it runs again. The services are Spring beans resolved when the plugin
- * runs, after the server has finished starting, and the plugin is
- * asynchronous, as the upgrade framework requires of one that waits for that
- * startup. A failure is thrown back to the framework, which records no
- * execution. Copies waiting in the windows of ordinary pages and the content
- * of imported archives are not converted, nor are the site and space
- * templates, which are stored as layouts.
+ * read again by its id when its turn comes, so that a change committed since
+ * the templates were listed is kept, and saved on its own: a template deleted
+ * meanwhile is skipped, and a run interrupted midway leaves the templates
+ * saved so far converted and converts the others when it runs again. The
+ * services are Spring beans resolved when the plugin runs, after the server
+ * has finished starting, and the plugin is asynchronous, as the upgrade
+ * framework requires of one that waits for that startup. A failure is thrown
+ * back to the framework, which records no execution. Only the copies held by
+ * the section templates and the page templates that are not system templates
+ * are converted: those waiting in the windows of ordinary pages, of the site
+ * templates, of the space templates and of the system templates, and the
+ * content of imported archives, are not.
  */
 public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugin {
 
@@ -105,8 +108,9 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
 
   int convertSectionTemplates(SectionTemplateService sectionTemplateService, MyApplicationsCopySigner signer) {
     int converted = 0;
-    for (SectionTemplate template : sectionTemplateService.getSectionTemplates()) {
-      String content = template.isSystem() ? null : signCopies(template.getContent(), signer);
+    for (SectionTemplate listed : sectionTemplateService.getSectionTemplates()) {
+      SectionTemplate template = listed.isSystem() ? null : sectionTemplateService.getSectionTemplate(listed.getId());
+      String content = template == null ? null : signCopies(template.getContent(), signer);
       if (content != null) {
         template.setContent(content);
         try {
@@ -122,8 +126,9 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
 
   int convertPageTemplates(PageTemplateService pageTemplateService, MyApplicationsCopySigner signer) {
     int converted = 0;
-    for (PageTemplate template : pageTemplateService.getPageTemplates()) {
-      String content = template.isSystem() ? null : signCopies(template.getContent(), signer);
+    for (PageTemplate listed : pageTemplateService.getPageTemplates()) {
+      PageTemplate template = listed.isSystem() ? null : pageTemplateService.getPageTemplate(listed.getId());
+      String content = template == null ? null : signCopies(template.getContent(), signer);
       if (content != null) {
         template.setContent(content);
         try {
