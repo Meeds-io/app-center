@@ -1575,6 +1575,48 @@ class MyApplicationsSettingsServiceTest {
   }
 
   @Test
+  void showAgainClearsTheChoicesForAnEditorWhileTheWindowAllowsHiding() throws Exception {
+    String type = MyApplicationsSettingsService.APPLICATION_TYPE;
+    mockUser(true);
+    when(cmsService.getSetting(SETTING_TYPE, PAGE_NAME)).thenReturn(setting(PAGE_NAME, PAGE_REFERENCE, 0));
+    when(cmsService.hasEditPermission(any(Identity.class), anyString(), anyLong())).thenReturn(true);
+
+    settingsService.showAgain(PAGE_NAME, USERNAME);
+    verify(hiddenApplicationService, never()).clearHiddenChoices(anyString(), anyString());
+
+    when(hiddenApplicationService.isHideAllowed(type, PAGE_NAME)).thenReturn(true);
+    settingsService.showAgain(PAGE_NAME, USERNAME);
+    verify(hiddenApplicationService).clearHiddenChoices(type, PAGE_NAME);
+  }
+
+  @Test
+  void showAgainByANonEditorIsRefused() {
+    mockUser(true);
+    when(cmsService.getSetting(SETTING_TYPE, PAGE_NAME)).thenReturn(setting(PAGE_NAME, PAGE_REFERENCE, 0));
+    lenient().when(hiddenApplicationService.isHideAllowed(MyApplicationsSettingsService.APPLICATION_TYPE, PAGE_NAME))
+             .thenReturn(true);
+
+    assertThrows(IllegalAccessException.class, () -> settingsService.showAgain(PAGE_NAME, USERNAME));
+    verify(hiddenApplicationService, never()).clearHiddenChoices(anyString(), anyString());
+  }
+
+  @Test
+  void isHiddenByUsersIsToldOnlyToAnEditorOfAWindowAllowingHiding() {
+    String type = MyApplicationsSettingsService.APPLICATION_TYPE;
+    mockUser(true);
+    when(cmsService.getSetting(SETTING_TYPE, PAGE_NAME)).thenReturn(setting(PAGE_NAME, PAGE_REFERENCE, 0));
+    lenient().when(hiddenApplicationService.isHiddenByUsers(type, PAGE_NAME)).thenReturn(true);
+
+    assertFalse(settingsService.isHiddenByUsers(PAGE_NAME, USERNAME), "The window doesn't allow hiding");
+    when(hiddenApplicationService.isHideAllowed(type, PAGE_NAME)).thenReturn(true);
+    assertFalse(settingsService.isHiddenByUsers(PAGE_NAME, USERNAME), "The user can't edit the window");
+    when(cmsService.hasEditPermission(any(Identity.class), anyString(), anyLong())).thenReturn(true);
+    assertTrue(settingsService.isHiddenByUsers(PAGE_NAME, USERNAME));
+    when(hiddenApplicationService.isHiddenByUsers(type, PAGE_NAME)).thenReturn(false);
+    assertFalse(settingsService.isHiddenByUsers(PAGE_NAME, USERNAME), "Nobody hid it");
+  }
+
+  @Test
   void isHiddenNeedsTheOptionOn() {
     String type = MyApplicationsSettingsService.APPLICATION_TYPE;
     when(hiddenApplicationService.isHidden(type, PAGE_NAME, USERNAME)).thenReturn(true);

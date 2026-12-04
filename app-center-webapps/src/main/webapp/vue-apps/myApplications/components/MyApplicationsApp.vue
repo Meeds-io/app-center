@@ -238,6 +238,7 @@ export default {
         // Turned off, the option shows the portlet again to every user
         this.$root.settings.hidden = settings.allowHide && this.$root.settings.hidden;
         this.$root.settings.allowHide = settings.allowHide;
+        this.$root.settings.hiddenByUsers = settings.allowHide && !settings.showAgain && this.$root.settings.hiddenByUsers;
       }
       DISPLAY_KEYS.filter(key => key in settings).forEach(key => this.$root.settings[key] = settings[key]);
       this.$root.settings.headerTitle = headerTitle;
