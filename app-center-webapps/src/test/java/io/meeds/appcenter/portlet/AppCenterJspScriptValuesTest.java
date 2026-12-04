@@ -54,7 +54,8 @@ class AppCenterJspScriptValuesTest {
                                                            "outlined",
                                                            "canEdit",
                                                            "allowHide",
-                                                           "hidden");
+                                                           "hidden",
+                                                           "hiddenByUsers");
 
   private static final Pattern     SCRIPT         = Pattern.compile("<script[^>]*>(.*?)</script>", Pattern.DOTALL);
 
