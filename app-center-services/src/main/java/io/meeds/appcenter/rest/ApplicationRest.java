@@ -549,7 +549,7 @@ public class ApplicationRest {
                                                                         @Parameter(description = "The token of the illustration URL, which authorizes a user who may not see the application, anonymous included")
                                                                         @RequestParam(name = "r", required = false)
                                                                         String token,
-                                                                        @Parameter(description = "Dimensions of size")
+                                                                        @Parameter(description = "Dimensions of the illustration as WxH: only 192x192 is accepted, any other WxH is refused with a 400. Without it, the illustration is served as stored")
                                                                         @RequestParam(name = "sizes", required = false)
                                                                         String dimensions,
                                                                         @Parameter(description = "Last modified parameter", required = false)

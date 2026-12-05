@@ -75,6 +75,8 @@ import org.springframework.data.domain.Pageable;
 import org.exoplatform.commons.api.settings.SettingService;
 import org.exoplatform.commons.api.settings.SettingValue;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.commons.file.model.FileInfo;
+import org.exoplatform.commons.file.model.FileItem;
 import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.container.PortalContainer;
 import org.exoplatform.container.configuration.ConfigurationManager;
@@ -584,6 +586,83 @@ public class ApplicationCenterServiceTest {
 
     application.setImageFileId(null);
     assertNull(applicationCenterService.getApplicationImageInputStream(application.getId()));
+  }
+
+  /**
+   * Each size resized stores a copy of the image: a size other than the
+   * shortcut icon's is refused before the image is read, so that no copy is
+   * made for it. Fails the mutant that hands the asked size to the thumbnail
+   * service.
+   */
+  @Test
+  @SneakyThrows
+  void getImageStreamRefusesASizeOtherThanTheShortcutIcon() {
+    Application application = application();
+    when(appCenterStorage.getApplication(ID)).thenReturn(application);
+    // The resize is stubbed as if it were reached, so that a size it lets through is a missing refusal, not an unstubbed null
+    FileItem fileItem = mock(FileItem.class);
+    lenient().when(fileService.getFile(IMAGE_FILE_ID)).thenReturn(fileItem);
+    FileItem thumbnail = mock(FileItem.class);
+    FileInfo thumbnailInfo = mock(FileInfo.class);
+    lenient().when(thumbnailInfo.getId()).thenReturn(IMAGE_FILE_ID + 1);
+    lenient().when(thumbnail.getFileInfo()).thenReturn(thumbnailInfo);
+    lenient().when(imageThumbnailService.getOrCreateThumbnail(any(FileItem.class), anyInt(), anyInt())).thenReturn(thumbnail);
+    lenient().when(appCenterStorage.getApplicationImageInputStream(IMAGE_FILE_ID + 1)).thenReturn(mock(InputStream.class));
+
+    for (String dimensions : List.of("101x101", "192x193", "193x192", "0x0", "0x192", "192x0", "1x1", "-192x-192",
+                                     "192x192x192", "x", "ax1", "99999999999x1", "192x192 ", " 192x192")) {
+      IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                      () -> applicationCenterService.getApplicationImageInputStream(ID,
+                                                                                                                    dimensions),
+                                                      dimensions);
+      assertEquals(ApplicationCenterService.INVALID_DIMENSIONS_MESSAGE, refusal.getMessage(), dimensions);
+    }
+
+    verify(fileService, never()).getFile(anyLong());
+    verify(imageThumbnailService, never()).getOrCreateThumbnail(any(FileItem.class), anyInt(), anyInt());
+    verify(appCenterStorage, never()).getApplicationImageInputStream(anyLong());
+  }
+
+  /**
+   * The shortcut icon of the PWA manifest keeps being resized: the other branch
+   * of the guard that refuses the other sizes
+   */
+  @Test
+  @SneakyThrows
+  void getImageStreamResizesToTheShortcutIcon() {
+    Application application = application();
+    when(appCenterStorage.getApplication(ID)).thenReturn(application);
+    FileItem fileItem = mock(FileItem.class);
+    when(fileService.getFile(IMAGE_FILE_ID)).thenReturn(fileItem);
+    FileItem thumbnail = mock(FileItem.class);
+    FileInfo thumbnailInfo = mock(FileInfo.class);
+    when(thumbnailInfo.getId()).thenReturn(IMAGE_FILE_ID + 1);
+    when(thumbnail.getFileInfo()).thenReturn(thumbnailInfo);
+    when(imageThumbnailService.getOrCreateThumbnail(fileItem, 192, 192)).thenReturn(thumbnail);
+    InputStream thumbnailStream = mock(InputStream.class);
+    when(appCenterStorage.getApplicationImageInputStream(IMAGE_FILE_ID + 1)).thenReturn(thumbnailStream);
+
+    assertEquals("192x192", ApplicationCenterService.ILLUSTRATION_DIMENSIONS);
+    assertEquals(thumbnailStream, applicationCenterService.getApplicationImageInputStream(ID, "192x192"));
+    verify(imageThumbnailService).getOrCreateThumbnail(fileItem, 192, 192);
+  }
+
+  /**
+   * A value without an {@code x} is no size: the stored image is served, with
+   * no copy, as before
+   */
+  @Test
+  @SneakyThrows
+  void getImageStreamServesTheStoredImageForAValueThatIsNoSize() {
+    Application application = application();
+    when(appCenterStorage.getApplication(ID)).thenReturn(application);
+    InputStream stream = mock(InputStream.class);
+    when(appCenterStorage.getApplicationImageInputStream(IMAGE_FILE_ID)).thenReturn(stream);
+
+    assertEquals(stream, applicationCenterService.getApplicationImageInputStream(ID, "192"));
+    assertEquals(stream, applicationCenterService.getApplicationImageInputStream(ID, ""));
+    assertEquals(stream, applicationCenterService.getApplicationImageInputStream(ID, null));
+    verify(imageThumbnailService, never()).getOrCreateThumbnail(any(FileItem.class), anyInt(), anyInt());
   }
 
   @Test
