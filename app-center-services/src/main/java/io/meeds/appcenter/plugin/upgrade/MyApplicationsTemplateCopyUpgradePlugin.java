@@ -21,6 +21,7 @@ package io.meeds.appcenter.plugin.upgrade;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -31,6 +32,15 @@ import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.container.PortalContainer;
 import org.exoplatform.container.monitor.jvm.ServerStartupWaiter;
 import org.exoplatform.container.xml.InitParams;
+import org.exoplatform.portal.config.model.Application;
+import org.exoplatform.portal.config.model.Container;
+import org.exoplatform.portal.config.model.ModelObject;
+import org.exoplatform.portal.config.model.Page;
+import org.exoplatform.portal.config.model.PortalConfig;
+import org.exoplatform.portal.mop.SiteFilter;
+import org.exoplatform.portal.mop.SiteType;
+import org.exoplatform.portal.mop.page.PageContext;
+import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
@@ -45,23 +55,29 @@ import io.meeds.social.util.JsonUtils;
 
 /**
  * Signs, with no creator, the copies of a Shortcuts window that the section
- * templates and the page templates of an existing database hold, so that a
- * template saved before copies were signed keeps carrying the portlet
- * shortcuts and the category links of its Shortcuts windows. A copy already
- * signed, a copy that cannot be read and a template with no such window are
- * left as they are, so that a second run changes nothing. Each template is
- * read again by its id when its turn comes, so that a change committed since
- * the templates were listed is kept, and saved on its own: a template deleted
- * meanwhile is skipped, and a run interrupted midway leaves the templates
- * saved so far converted and converts the others when it runs again. The
- * services are Spring beans resolved when the plugin runs, after the server
- * has finished starting, and the plugin is asynchronous, as the upgrade
- * framework requires of one that waits for that startup. A failure is thrown
- * back to the framework, which records no execution. Only the copies held by
- * the section templates and the page templates that are not system templates
- * are converted: those waiting in the windows of ordinary pages, of the site
- * templates, of the space templates and of the system templates, and the
- * content of imported archives, are not.
+ * templates, the page templates, the site templates and the space templates of
+ * an existing database hold, so that a template saved before copies were
+ * signed keeps carrying the portlet shortcuts and the category links of its
+ * Shortcuts windows. A section template or a page template holds its copies in
+ * the content of its layout, which is read and saved through its service. A
+ * site template or a space template is a site: its copies sit in the
+ * preferences of the Shortcuts windows of its pages and of its own layout,
+ * which are read and written through the window store, one window at a time.
+ * The system templates are converted as the others, since an administrator
+ * may have edited one. A copy already signed, a copy that cannot be read and a
+ * template or a window with no copy are left as they are, so that a second run
+ * changes nothing. Each section template and page template is read again by
+ * its id when its turn comes, so that a change committed since the templates
+ * were listed is kept, and saved on its own: a template deleted meanwhile is
+ * skipped, and a run interrupted midway leaves the templates saved so far
+ * converted and converts the others when it runs again. A window is read again
+ * under its own lock when its turn comes, and only its copy is written. The
+ * services are resolved when the plugin runs, after the server has finished
+ * starting, and the plugin is asynchronous, as the upgrade framework requires
+ * of one that waits for that startup. A failure is thrown back to the
+ * framework, which records no execution. The copies waiting in the windows of
+ * the sites, the spaces and the pages that are not templates, and the content
+ * of imported archives, are not converted.
  */
 public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugin {
 
@@ -93,10 +109,17 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
       MyApplicationsCopySigner signer = copySigner();
       int sections = convertSectionTemplates(sectionTemplateService(), signer);
       int pages = convertPageTemplates(pageTemplateService(), signer);
-      LOG.info("{}: {} section template(s) and {} page template(s) converted in {} ms",
+      LayoutService layoutService = layoutService();
+      MyApplicationsCopyService copyService = copyService();
+      int sites = convertSiteTemplates(layoutService, copyService, signer);
+      int spaces = convertSpaceTemplates(layoutService, copyService, signer);
+      LOG.info("{}: {} section template(s), {} page template(s), {} window(s) of site templates"
+               + " and {} window(s) of space templates converted in {} ms",
                DESCRIPTION,
                sections,
                pages,
+               sites,
+               spaces,
                System.currentTimeMillis() - start);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -109,7 +132,7 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
   int convertSectionTemplates(SectionTemplateService sectionTemplateService, MyApplicationsCopySigner signer) {
     int converted = 0;
     for (SectionTemplate listed : sectionTemplateService.getSectionTemplates()) {
-      SectionTemplate template = listed.isSystem() ? null : sectionTemplateService.getSectionTemplate(listed.getId());
+      SectionTemplate template = sectionTemplateService.getSectionTemplate(listed.getId());
       String content = template == null ? null : signCopies(template.getContent(), signer);
       if (content != null) {
         template.setContent(content);
@@ -127,7 +150,7 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
   int convertPageTemplates(PageTemplateService pageTemplateService, MyApplicationsCopySigner signer) {
     int converted = 0;
     for (PageTemplate listed : pageTemplateService.getPageTemplates()) {
-      PageTemplate template = listed.isSystem() ? null : pageTemplateService.getPageTemplate(listed.getId());
+      PageTemplate template = pageTemplateService.getPageTemplate(listed.getId());
       String content = template == null ? null : signCopies(template.getContent(), signer);
       if (content != null) {
         template.setContent(content);
@@ -138,6 +161,73 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
           LOG.debug("{}: page template {} deleted before being converted", DESCRIPTION, template.getId(), e);
         }
       }
+    }
+    return converted;
+  }
+
+  /**
+   * @param layoutService the layout service, which lists the sites and reads
+   *          their pages
+   * @param copyService the service replacing the copy a window holds
+   * @param signer the signer of the copies
+   * @return the number of Shortcuts windows of the site templates whose
+   *         unsigned copy was signed
+   */
+  int convertSiteTemplates(LayoutService layoutService,
+                           MyApplicationsCopyService copyService,
+                           MyApplicationsCopySigner signer) {
+    return convertTemplateSites(SiteType.PORTAL_TEMPLATE, layoutService, copyService, signer);
+  }
+
+  /**
+   * @param layoutService the layout service, which lists the sites and reads
+   *          their pages
+   * @param copyService the service replacing the copy a window holds
+   * @param signer the signer of the copies
+   * @return the number of Shortcuts windows of the space templates whose
+   *         unsigned copy was signed
+   */
+  int convertSpaceTemplates(LayoutService layoutService,
+                            MyApplicationsCopyService copyService,
+                            MyApplicationsCopySigner signer) {
+    return convertTemplateSites(SiteType.GROUP_TEMPLATE, layoutService, copyService, signer);
+  }
+
+  private int convertTemplateSites(SiteType templateType,
+                                   LayoutService layoutService,
+                                   MyApplicationsCopyService copyService,
+                                   MyApplicationsCopySigner signer) {
+    SiteFilter siteFilter = new SiteFilter();
+    siteFilter.setSiteType(templateType);
+    UnaryOperator<String> converter = payload -> sign(payload, signer);
+    int converted = 0;
+    for (PortalConfig site : layoutService.getSites(siteFilter)) {
+      converted += convertWindows(site.getPortalLayout(), layoutService, copyService, converter);
+      List<PageContext> pages = layoutService.findPages(templateType.key(site.getName()));
+      for (PageContext pageContext : pages == null ? List.<PageContext> of() : pages) {
+        Page page = layoutService.getPage(pageContext.getKey());
+        converted += convertWindows(page, layoutService, copyService, converter);
+      }
+    }
+    return converted;
+  }
+
+  private int convertWindows(ModelObject object,
+                             LayoutService layoutService,
+                             MyApplicationsCopyService copyService,
+                             UnaryOperator<String> converter) {
+    int converted = 0;
+    if (object instanceof Container container) {
+      List<ModelObject> children = container.getChildren();
+      for (ModelObject child : children == null ? List.<ModelObject> of() : children) {
+        converted += convertWindows(child, layoutService, copyService, converter);
+      }
+    } else if (object instanceof Application application
+               && StringUtils.isNotBlank(application.getStorageId())
+               && application.getState() != null
+               && StringUtils.endsWith(layoutService.getId(application.getState()), "/" + PORTLET_NAME)
+               && copyService.replaceWindowCopy(application.getStorageId(), converter)) {
+      converted++;
     }
     return converted;
   }
@@ -221,6 +311,14 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
 
   PageTemplateService pageTemplateService() {
     return Objects.requireNonNull(ExoContainerContext.getService(PageTemplateService.class));
+  }
+
+  LayoutService layoutService() {
+    return Objects.requireNonNull(ExoContainerContext.getService(LayoutService.class));
+  }
+
+  MyApplicationsCopyService copyService() {
+    return Objects.requireNonNull(ExoContainerContext.getService(MyApplicationsCopyService.class));
   }
 
   MyApplicationsCopySigner copySigner() {

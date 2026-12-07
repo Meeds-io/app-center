@@ -166,7 +166,9 @@ class MyApplicationsCopyServiceTest {
       try {
         return invocation.<Function<PortletWindow, ?>> getArgument(1).apply(window);
       } finally {
-        taskEnd.run();
+        if (taskEnd != null) {
+          taskEnd.run();
+        }
       }
     });
     lenient().when(windowStorage.getOrSetPreference(eq(STORAGE_ID), anyString(), anyString())).thenAnswer(invocation -> {
@@ -679,6 +681,51 @@ class MyApplicationsCopyServiceTest {
     copyService.saveWindowPreference(STORAGE_ID, APPLICATION_ID_PREFERENCE, "");
 
     verify(windowStorage).savePreferences(STORAGE_ID, Map.of(APPLICATION_ID_PREFERENCE, ""));
+  }
+
+  /**
+   * The copy a window holds is replaced by what the converter returns, read
+   * and written in one task on the window, and only its data.init is written:
+   * fails the mutants reading the window outside its lock, writing more than
+   * the copy, and not writing the replacement
+   */
+  @Test
+  void replaceWindowCopyWritesTheReplacementOverTheCopyOnly() {
+    givenACommittedCopy(COPY_NAME);
+    String held = committed.get(DATA_INIT_PREFERENCE);
+
+    assertTrue(copyService.replaceWindowCopy(STORAGE_ID, payload -> "replaced:" + payload));
+
+    assertEquals("replaced:" + held, committed.get(DATA_INIT_PREFERENCE));
+    assertEquals(COPY_NAME, committed.get(NAME_PREFERENCE));
+    verify(window).savePreferences(Map.of(DATA_INIT_PREFERENCE, "replaced:" + held));
+    verify(windowStorage).callOnWindow(eq(STORAGE_ID), any(), isNull());
+    verify(windowStorage, never()).getPreferences(any());
+  }
+
+  /**
+   * A converter that keeps the copy, a window whose copy is consumed or
+   * absent: nothing is written, and the converter is not asked about a copy
+   * the window does not hold. Fails the mutants writing a null replacement
+   * and converting a blank copy
+   */
+  @Test
+  void replaceWindowCopyLeavesAWindowWithNothingToReplace() {
+    givenACommittedCopy(COPY_NAME);
+    String held = committed.get(DATA_INIT_PREFERENCE);
+    assertFalse(copyService.replaceWindowCopy(STORAGE_ID, payload -> null));
+    assertEquals(held, committed.get(DATA_INIT_PREFERENCE));
+
+    committed.put(DATA_INIT_PREFERENCE, "");
+    assertFalse(copyService.replaceWindowCopy(STORAGE_ID, payload -> {
+      throw new IllegalStateException("a consumed copy is not converted");
+    }));
+    committed.remove(DATA_INIT_PREFERENCE);
+    assertFalse(copyService.replaceWindowCopy(STORAGE_ID, payload -> {
+      throw new IllegalStateException("a window with no copy is not converted");
+    }));
+
+    verify(window, never()).savePreferences(any());
   }
 
   @Test

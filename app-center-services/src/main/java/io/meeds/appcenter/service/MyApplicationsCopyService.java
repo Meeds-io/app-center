@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -259,6 +260,31 @@ public class MyApplicationsCopyService {
     Map<String, String> values = new HashMap<>();
     values.put(name, value);
     windowStorage.savePreferences(storageId, values);
+  }
+
+  /**
+   * Replaces the data.init copy a window holds, which has not been consumed
+   * yet: the window is read again under its lock, so that a first render
+   * consuming it meanwhile is never written over, and only its data.init is
+   * written, its other preferences left as committed.
+   *
+   * @param storageId the window's storage id
+   * @param converter given the copy the window holds, returns the copy to
+   *          store in its place, null to leave the window as it is
+   * @return true when the window's copy was replaced
+   * @throws WindowPreferencesTimeoutException when the caller stops waiting,
+   *           the write still running
+   */
+  public boolean replaceWindowCopy(String storageId, UnaryOperator<String> converter) {
+    return Boolean.TRUE.equals(windowStorage.callOnWindow(storageId, window -> {
+      String payload = window.getPreferences().get(DATA_INIT_PREFERENCE);
+      String replacement = StringUtils.isBlank(payload) ? null : converter.apply(payload);
+      if (replacement == null) {
+        return false;
+      }
+      window.savePreferences(Map.of(DATA_INIT_PREFERENCE, replacement));
+      return true;
+    }, null));
   }
 
   /**
