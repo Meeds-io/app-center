@@ -20,8 +20,10 @@ package io.meeds.appcenter.plugin.upgrade;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -37,8 +39,10 @@ import static org.mockito.Mockito.when;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import javax.sql.DataSource;
@@ -59,6 +63,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
+import org.exoplatform.commons.upgrade.UpgradePluginException;
 import org.exoplatform.commons.upgrade.UpgradePluginExecutionContext;
 import org.exoplatform.container.configuration.ConfigurationUnmarshaller;
 import org.exoplatform.container.xml.ComponentPlugin;
@@ -82,6 +87,7 @@ import org.exoplatform.social.attachment.AttachmentService;
 import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
+import io.meeds.appcenter.model.exception.WindowPreferencesTimeoutException;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsCopySigner;
 import io.meeds.appcenter.service.MyApplicationsCopySignerTest;
@@ -172,6 +178,9 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
   /** The preferences each write of a window was given */
   private final List<Map<String, String>> windowWrites = new ArrayList<>();
 
+  /** The windows whose write fails, by storage id */
+  private final Set<String> failingWrites = new HashSet<>();
+
   @BeforeEach
   void setUp() throws Exception {
     // The columns are large texts on a real database; the generated ones are 255 characters
@@ -202,6 +211,9 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
       PortletWindow window = mock(PortletWindow.class);
       when(window.getPreferences()).thenAnswer(read -> new HashMap<>(windows.getOrDefault(storageId, Map.of())));
       doAnswer(write -> {
+        if (failingWrites.contains(storageId)) {
+          throw new WindowPreferencesTimeoutException("window " + storageId + " write timed out", null);
+        }
         Map<String, String> values = write.getArgument(0);
         windowWrites.add(values);
         windows.computeIfAbsent(storageId, id -> new HashMap<>()).putAll(values);
@@ -497,6 +509,121 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
     assertTrue(signer.isValid(storedCopy(pageTemplateService.getPageTemplate(keptPage).getContent())));
     assertNull(sectionTemplateService.getSectionTemplate(deletedSection));
     assertNull(pageTemplateService.getPageTemplate(deletedPage));
+  }
+
+  /**
+   * A window write that fails among passing ones fails the upgrade, which the
+   * framework then does not record as done: the windows converted before it
+   * stay converted, and a later run, once the write passes, converts the
+   * others and writes none of the converted ones again. Fails the mutants that
+   * log a failed write and carry on, in the plugin's entry point or in the
+   * walk of the windows
+   */
+  @Test
+  void aWindowWriteThatFailsFailsTheUpgradeAndKeepsTheWindowsConvertedBefore() {
+    givenTemplateSite(SiteType.PORTAL_TEMPLATE,
+                      "customSite",
+                      container(shortcutsWindow("301", unsignedPayload())),
+                      page(shortcutsWindow("302", unsignedPayload())),
+                      page(shortcutsWindow("303", unsignedPayload())));
+    failingWrites.add("302");
+
+    UpgradePluginException failure = assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.2.0", "7.3.0"));
+
+    assertInstanceOf(WindowPreferencesTimeoutException.class, failure.getCause());
+    assertSignedWithNoCreator("301");
+    assertEquals(unsignedPayload(), windows.get("302").get("data.init"));
+
+    failingWrites.clear();
+    plugin.processUpgrade("7.2.0", "7.3.0");
+
+    for (String storageId : List.of("301", "302", "303")) {
+      assertSignedWithNoCreator(storageId);
+    }
+    assertEquals(3, windowWrites.size());
+  }
+
+  /**
+   * A section template whose update fails among passing ones fails the
+   * upgrade, and the templates saved before it stay converted: fails the
+   * mutants that log the failure and carry on, in the plugin's entry point or
+   * in the conversion of the section templates
+   */
+  @Test
+  void aSectionTemplateUpdateThatFailsFailsTheUpgradeAndKeepsTheTemplatesConvertedBefore() throws Exception {
+    List<Long> ids = List.of(createSection(layout(unsignedPayload()), false),
+                             createSection(layout(unsignedPayload()), false),
+                             createSection(layout(unsignedPayload()), false));
+    List<Long> updated = new ArrayList<>();
+    SectionTemplateService failing = spy(sectionTemplateService);
+    doAnswer(invocation -> {
+      SectionTemplate template = invocation.getArgument(0);
+      if (!updated.isEmpty()) {
+        throw new IllegalStateException("update of " + template.getId() + " refused");
+      }
+      updated.add(template.getId());
+      return invocation.callRealMethod();
+    }).when(failing).updateSectionTemplate(any());
+    doReturn(failing).when(plugin).sectionTemplateService();
+
+    UpgradePluginException failure = assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.2.0", "7.3.0"));
+
+    assertInstanceOf(IllegalStateException.class, failure.getCause());
+    assertEquals(1, updated.size());
+    for (long id : ids) {
+      ApplicationListCopy copy = storedCopy(sectionTemplateService.getSectionTemplate(id).getContent());
+      if (updated.contains(id)) {
+        assertTrue(signer.isValid(copy), "section template " + id);
+      } else {
+        assertNull(copy.getSignature(), "section template " + id);
+      }
+    }
+
+    doReturn(sectionTemplateService).when(plugin).sectionTemplateService();
+    plugin.processUpgrade("7.2.0", "7.3.0");
+
+    for (long id : ids) {
+      assertTrue(signer.isValid(storedCopy(sectionTemplateService.getSectionTemplate(id).getContent())), "section template " + id);
+    }
+  }
+
+  /** The same for the page templates */
+  @Test
+  void aPageTemplateUpdateThatFailsFailsTheUpgradeAndKeepsTheTemplatesConvertedBefore() throws Exception {
+    List<Long> ids = List.of(createPage(layout(unsignedPayload()), false),
+                             createPage(layout(unsignedPayload()), false),
+                             createPage(layout(unsignedPayload()), false));
+    List<Long> updated = new ArrayList<>();
+    PageTemplateService failing = spy(pageTemplateService);
+    doAnswer(invocation -> {
+      PageTemplate template = invocation.getArgument(0);
+      if (!updated.isEmpty()) {
+        throw new IllegalStateException("update of " + template.getId() + " refused");
+      }
+      updated.add(template.getId());
+      return invocation.callRealMethod();
+    }).when(failing).updatePageTemplate(any());
+    doReturn(failing).when(plugin).pageTemplateService();
+
+    UpgradePluginException failure = assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.2.0", "7.3.0"));
+
+    assertInstanceOf(IllegalStateException.class, failure.getCause());
+    assertEquals(1, updated.size());
+    for (long id : ids) {
+      ApplicationListCopy copy = storedCopy(pageTemplateService.getPageTemplate(id).getContent());
+      if (updated.contains(id)) {
+        assertTrue(signer.isValid(copy), "page template " + id);
+      } else {
+        assertNull(copy.getSignature(), "page template " + id);
+      }
+    }
+
+    doReturn(pageTemplateService).when(plugin).pageTemplateService();
+    plugin.processUpgrade("7.2.0", "7.3.0");
+
+    for (long id : ids) {
+      assertTrue(signer.isValid(storedCopy(pageTemplateService.getPageTemplate(id).getContent())), "page template " + id);
+    }
   }
 
   private void assertSignedWithNoCreator(String storageId) {

@@ -264,9 +264,10 @@ public class MyApplicationsCopyService {
 
   /**
    * Replaces the data.init copy a window holds, which has not been consumed
-   * yet: the window is read again under its lock, so that a first render
-   * consuming it meanwhile is never written over, and only its data.init is
-   * written, its other preferences left as committed.
+   * yet: the window is read again under this node's lock for that window, so
+   * that a first render of this node consuming it meanwhile is never written
+   * over, and only its data.init is written, its other preferences left as
+   * committed.
    *
    * @param storageId the window's storage id
    * @param converter given the copy the window holds, returns the copy to

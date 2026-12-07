@@ -67,11 +67,13 @@ import io.meeds.social.util.JsonUtils;
  * may have edited one. A copy already signed, a copy that cannot be read and a
  * template or a window with no copy are left as they are, so that a second run
  * changes nothing. Each section template and page template is read again by
- * its id when its turn comes, so that a change committed since the templates
- * were listed is kept, and saved on its own: a template deleted meanwhile is
- * skipped, and a run interrupted midway leaves the templates saved so far
- * converted and converts the others when it runs again. A window is read again
- * under its own lock when its turn comes, and only its copy is written. The
+ * its id when its turn comes, so that a change committed before that read is
+ * kept, and saved on its own: a change committed between that read and the
+ * save is not kept, a template deleted meanwhile is skipped, and a run
+ * interrupted midway leaves the templates saved so far converted and converts
+ * the others when it runs again. A window is read again when its turn comes,
+ * under this node's lock for that window, and only its copy is written; a write
+ * to the same window from another node is not excluded. The
  * services are resolved when the plugin runs, after the server has finished
  * starting, and the plugin is asynchronous, as the upgrade framework requires
  * of one that waits for that startup. A failure is thrown back to the
