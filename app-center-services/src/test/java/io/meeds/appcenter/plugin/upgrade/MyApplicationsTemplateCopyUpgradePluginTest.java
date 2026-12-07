@@ -87,7 +87,6 @@ import org.exoplatform.social.attachment.AttachmentService;
 import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
-import io.meeds.appcenter.model.exception.WindowPreferencesTimeoutException;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsCopySigner;
 import io.meeds.appcenter.service.MyApplicationsCopySignerTest;
@@ -212,7 +211,7 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
       when(window.getPreferences()).thenAnswer(read -> new HashMap<>(windows.getOrDefault(storageId, Map.of())));
       doAnswer(write -> {
         if (failingWrites.contains(storageId)) {
-          throw new WindowPreferencesTimeoutException("window " + storageId + " write timed out", null);
+          throw new RuntimeException("window " + storageId + " write refused"); // NOSONAR a write failing inside the window task
         }
         Map<String, String> values = write.getArgument(0);
         windowWrites.add(values);
@@ -530,7 +529,8 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
 
     UpgradePluginException failure = assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.2.0", "7.3.0"));
 
-    assertInstanceOf(WindowPreferencesTimeoutException.class, failure.getCause());
+    assertEquals(RuntimeException.class, failure.getCause().getClass());
+    assertEquals("window 302 write refused", failure.getCause().getMessage());
     assertSignedWithNoCreator("301");
     assertEquals(unsignedPayload(), windows.get("302").get("data.init"));
 
@@ -624,6 +624,63 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
     for (long id : ids) {
       assertTrue(signer.isValid(storedCopy(pageTemplateService.getPageTemplate(id).getContent())), "page template " + id);
     }
+  }
+
+  /**
+   * With the platform's signing key unavailable, a copy that needs signing
+   * fails the upgrade, in each place the upgrade looks for one, and nothing is
+   * written: the upgrade is not recorded as done over copies it left unsigned.
+   * Fails the mutant that reads a copy still unsigned after signing as nothing
+   * to sign
+   */
+  @Test
+  void anUnavailableSigningKeyFailsTheUpgradeAndWritesNothing() {
+    long sectionId = createSection(layout(unsignedPayload()), false);
+    long pageId = createPage(layout(unsignedPayload()), false);
+    givenTemplateSite(SiteType.PORTAL_TEMPLATE, "customSite", container(), page(shortcutsWindow("401", unsignedPayload())));
+    givenTemplateSite(SiteType.GROUP_TEMPLATE, "customSpace", container(), page(shortcutsWindow("402", unsignedPayload())));
+    String sectionContent = sectionTemplateService.getSectionTemplate(sectionId).getContent();
+    String pageContent = pageTemplateService.getPageTemplate(pageId).getContent();
+    MyApplicationsCopySigner noKey = new MyApplicationsCopySigner();
+    doReturn(noKey).when(plugin).copySigner();
+
+    UpgradePluginException failure = assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.2.0", "7.3.0"));
+
+    assertInstanceOf(IllegalStateException.class, failure.getCause());
+    assertTrue(failure.getCause().getMessage().contains("signing key"));
+    // A run stops at the first copy it cannot sign: each place is tried on its own
+    assertThrows(IllegalStateException.class, () -> plugin.convertSectionTemplates(sectionTemplateService, noKey));
+    assertThrows(IllegalStateException.class, () -> plugin.convertPageTemplates(pageTemplateService, noKey));
+    assertThrows(IllegalStateException.class, () -> plugin.convertSiteTemplates(layoutService, copyService(), noKey));
+    assertThrows(IllegalStateException.class, () -> plugin.convertSpaceTemplates(layoutService, copyService(), noKey));
+    assertEquals(sectionContent, sectionTemplateService.getSectionTemplate(sectionId).getContent());
+    assertEquals(pageContent, pageTemplateService.getPageTemplate(pageId).getContent());
+    assertEquals(unsignedPayload(), windows.get("401").get("data.init"));
+    assertEquals(unsignedPayload(), windows.get("402").get("data.init"));
+    assertTrue(windowWrites.isEmpty());
+  }
+
+  /**
+   * The key is needed only by a copy that needs signing: with it unavailable,
+   * a signed copy, an unreadable one and a window with no copy fail nothing
+   */
+  @Test
+  void anUnavailableSigningKeyFailsNothingWhenNoCopyNeedsSigning() {
+    ApplicationListCopy signedByUser = copy();
+    signer.sign(signedByUser, "alice");
+    String signed = JsonUtils.toJsonString(signedByUser);
+    createSection(layout(signed), false);
+    createPage(layout("not json"), false);
+    givenTemplateSite(SiteType.PORTAL_TEMPLATE,
+                      "customSite",
+                      container(),
+                      page(shortcutsWindow("411", signed), shortcutsWindow("412", "not json"), shortcutsWindow("413", null)));
+    doReturn(new MyApplicationsCopySigner()).when(plugin).copySigner();
+
+    plugin.processUpgrade("7.2.0", "7.3.0");
+
+    assertEquals(signed, windows.get("411").get("data.init"));
+    assertTrue(windowWrites.isEmpty());
   }
 
   private void assertSignedWithNoCreator(String storageId) {

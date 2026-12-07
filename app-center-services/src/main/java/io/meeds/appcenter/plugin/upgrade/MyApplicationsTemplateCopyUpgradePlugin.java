@@ -76,8 +76,9 @@ import io.meeds.social.util.JsonUtils;
  * to the same window from another node is not excluded. The
  * services are resolved when the plugin runs, after the server has finished
  * starting, and the plugin is asynchronous, as the upgrade framework requires
- * of one that waits for that startup. A failure is thrown back to the
- * framework, which records no execution. The copies waiting in the windows of
+ * of one that waits for that startup. A failure, a copy that cannot be signed
+ * because the platform's signing key is unavailable included, is thrown back to
+ * the framework, which records no execution. The copies waiting in the windows of
  * the sites, the spaces and the pages that are not templates, and the content
  * of imported archives, are not converted.
  */
@@ -296,7 +297,11 @@ public class MyApplicationsTemplateCopyUpgradePlugin extends UpgradeProductPlugi
       return null;
     }
     signer.sign(copy, null);
-    return StringUtils.isBlank(copy.getSignature()) ? null : JsonUtils.toJsonString(copy);
+    if (StringUtils.isBlank(copy.getSignature())) {
+      throw new IllegalStateException("A copy of a Shortcuts window cannot be signed:"
+                                      + " the platform's signing key is unavailable");
+    }
+    return JsonUtils.toJsonString(copy);
   }
 
   private String retryMessage(String oldVersion) {
