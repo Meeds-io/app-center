@@ -332,6 +332,10 @@ class MyApplicationsCopyServiceTest {
     verify(copySigner, never()).sign(any(), anyString());
   }
 
+  /**
+   * A copy signed for a user and carried with no user loses its creator and
+   * its signature: fails the mutant keeping every verified copy signed
+   */
   @Test
   void getCopyPreferencesWithNoUserCarriesAVerifiedCopyWithNoCreatorAndNoSignature() {
     when(copySigner.isValid(any())).thenReturn(true);
@@ -345,6 +349,45 @@ class MyApplicationsCopyServiceTest {
     assertNull(carried.getCreator());
     assertNull(carried.getSignature());
     verify(copySigner, never()).sign(any(), any());
+  }
+
+  /**
+   * A copy signed with no creator and carried with no user, as a template's
+   * copy when no user creates a site or a space from the template, keeps its
+   * signature: fails the mutant dropping it
+   */
+  @Test
+  void getCopyPreferencesWithNoUserKeepsTheSignatureOfAVerifiedCopyWithNoCreator() {
+    when(copySigner.isValid(any())).thenReturn(true);
+
+    ApplicationListCopy carried = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                      "1",
+                                                                                      carriedPayload(null, "sig")),
+                                                                          false,
+                                                                          null));
+
+    assertNull(carried.getCreator());
+    assertEquals("sig", carried.getSignature());
+    verify(copySigner, never()).sign(any(), any());
+  }
+
+  /**
+   * A copy with no creator that does not verify, carried with no user, loses
+   * its signature: fails the mutant keeping the signature of any copy with no
+   * creator
+   */
+  @Test
+  void getCopyPreferencesWithNoUserCarriesAnUnverifiedCopyWithNoCreatorWithNoSignature() {
+    when(copySigner.isValid(any())).thenReturn(false);
+
+    ApplicationListCopy carried = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                      "1",
+                                                                                      carriedPayload(null, "forged")),
+                                                                          false,
+                                                                          null));
+
+    assertNull(carried.getCreator());
+    assertNull(carried.getSignature());
   }
 
   @Test
@@ -416,6 +459,32 @@ class MyApplicationsCopyServiceTest {
     realCopyService.consumeCopy(COPY_NAME, carried.get(DATA_INIT_PREFERENCE), "1");
 
     verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), eq("bob"), eq(true));
+  }
+
+  /**
+   * A copy signed with no creator and carried with no user, as a template's
+   * copy when no user creates a site or a space from the template, is
+   * consumed signed with no creator, through the signer itself
+   */
+  @Test
+  void aCopySignedWithNoCreatorAndCarriedWithNoUserIsConsumedSignedWithNoCreator() throws Exception {
+    MyApplicationsCopyService realCopyService = realSignerCopyService();
+    MyApplicationsCopySigner templateSigner = MyApplicationsCopySignerTest.signerWithKey("0123456789abcdef");
+    ApplicationCopy portlet = copy(1L);
+    portlet.setType(ApplicationType.PORTLET);
+    portlet.setUrl("35");
+    ApplicationListCopy templateCopy = new ApplicationListCopy(Map.of(), List.of(portlet));
+    templateSigner.sign(templateCopy, null);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    Map<String, String> carried = realCopyService.getCopyPreferences(preferences(SETTING_NAME,
+                                                                                 "1",
+                                                                                 JsonUtils.toJsonString(templateCopy)),
+                                                                     false,
+                                                                     null);
+    realCopyService.consumeCopy(COPY_NAME, carried.get(DATA_INIT_PREFERENCE), "1");
+
+    verify(applicationCenterService).createCopiedContextApplication(any(), any(), eq(COPY_NAME), isNull(), eq(true));
   }
 
   private String carriedPayload(String creator, String signature) {

@@ -122,10 +122,11 @@ public class MyApplicationsCopyService {
    * copy is signed for the user making it, with no creator when no user does.
    * A data.init the window did not consume yet is carried whatever its
    * setting name, signed again for the user making the copy when it verifies,
-   * so that a copy is bound to the rights of the user who makes it. One that
-   * does not verify, or one carried while no user makes the copy, is carried
-   * with no creator and no signature, and one that cannot be read is carried
-   * as it is. A draft of the window, which the editor publishes back over it,
+   * so that a copy is bound to the rights of the user who makes it. One
+   * carried while no user makes the copy keeps its signature when it verifies
+   * with no creator. One that does not verify, or one signed for a user and
+   * carried while no user makes the copy, is carried with no creator and no
+   * signature, and one that cannot be read is carried as it is. A draft of the window, which the editor publishes back over it,
    * keeps its preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
@@ -661,9 +662,10 @@ public class MyApplicationsCopyService {
 
   /**
    * @return the payload of a window not consumed yet, as the copy carries
-   *         it: signed for the user making the copy when it verifies, with no
-   *         creator and no signature otherwise, as it is when it cannot be
-   *         read
+   *         it: signed for the user making the copy when it verifies; when no
+   *         user makes the copy, kept as it is when it verifies with no
+   *         creator, which gives it no right it did not have; with no creator
+   *         and no signature otherwise; as it is when it cannot be read
    */
   private String carryPayload(String payload, String username) {
     ApplicationListCopy carried;
@@ -676,9 +678,10 @@ public class MyApplicationsCopyService {
     if (carried == null) {
       return payload;
     }
-    if (StringUtils.isNotBlank(username) && copySigner.isValid(carried)) {
+    boolean verified = copySigner.isValid(carried);
+    if (verified && StringUtils.isNotBlank(username)) {
       copySigner.sign(carried, username);
-    } else {
+    } else if (!verified || StringUtils.isNotBlank(carried.getCreator())) {
       carried.setCreator(null);
       carried.setSignature(null);
     }
