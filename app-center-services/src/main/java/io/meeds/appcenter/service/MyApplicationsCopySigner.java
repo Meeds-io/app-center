@@ -25,6 +25,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import javax.crypto.Mac;
@@ -66,9 +67,9 @@ public class MyApplicationsCopySigner {
   private CodecInitializer    codecInitializer;
 
   /** The key, derived on first use; the codec's key does not change while the platform runs. */
-  private volatile byte[]     key;
+  private final AtomicReference<byte[]> key                = new AtomicReference<>();
 
-  private final AtomicBoolean codecMissingLogged = new AtomicBoolean();
+  private final AtomicBoolean           codecMissingLogged = new AtomicBoolean();
 
   /**
    * Signs a copy for the user who makes it
@@ -129,10 +130,10 @@ public class MyApplicationsCopySigner {
    * @return a key derived from the platform's codec, once
    */
   private byte[] getKey() throws GeneralSecurityException {
-    byte[] derivedKey = key;
+    byte[] derivedKey = key.get();
     if (derivedKey == null) {
-      derivedKey = deriveKey();
-      key = derivedKey;
+      key.compareAndSet(null, deriveKey());
+      derivedKey = key.get();
     }
     return derivedKey;
   }
