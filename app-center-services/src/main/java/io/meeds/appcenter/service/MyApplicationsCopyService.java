@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -41,6 +42,7 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
+import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationForm;
@@ -105,6 +107,9 @@ public class MyApplicationsCopyService {
   @Autowired
   private PortletWindowStorage          windowStorage;
 
+  @Autowired
+  private MyApplicationsCopySigner      copySigner;
+
   /**
    * Computes the preferences of a copy of a Shortcuts portlet window: every
    * preference but its setting name, the legacy header key and data.init,
@@ -113,10 +118,17 @@ public class MyApplicationsCopyService {
    * administrator emptied is never copied, whoever makes the copy. When a
    * user copies the window, they are those the window's settings drawer lists
    * to that user: those the user may access, and for a user who may edit the
-   * window's settings, those the window manages whatever their audience. A
-   * data.init the window did not consume yet is carried as it is, whatever
-   * its setting name. A draft of the window, which the editor publishes back
-   * over it, keeps its preferences unchanged.
+   * window's settings, those the window manages whatever their audience. The
+   * copy is signed for the user making it, with no creator when no user does.
+   * A data.init the window did not consume yet is carried whatever its
+   * setting name, signed again for the user making the copy when it verifies,
+   * so that a copy is bound to the rights of the user who makes it. One
+   * carried while no user makes the copy keeps its signature when it verifies
+   * with no creator. One that does not verify, or one signed for a user and
+   * carried while no user makes the copy, is carried with no creator and no
+   * signature, and one that cannot be read is carried as it is. A draft of
+   * the window, which the editor publishes back over it, keeps its
+   * preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
    * @param draft whether the preferences are those of a draft of the same
@@ -141,7 +153,7 @@ public class MyApplicationsCopyService {
     String payload = preferences.get(DATA_INIT_PREFERENCE);
     String settingName = preferences.get(NAME_PREFERENCE);
     if (StringUtils.isNotBlank(payload)) {
-      copyPreferences.put(DATA_INIT_PREFERENCE, payload);
+      copyPreferences.put(DATA_INIT_PREFERENCE, carryPayload(payload, username));
     } else if (StringUtils.isNotBlank(settingName)) {
       ApplicationListCopy listCopy = getListCopy(settingName,
                                                  preferences.get(APPLICATION_ID_PREFERENCE),
@@ -157,9 +169,11 @@ public class MyApplicationsCopyService {
   /**
    * Consumes what a copy of a Shortcuts portlet window carries, at its first
    * render: creates, owned by the copy, one application per application it
-   * carries that its list names, with no right checked and every field
-   * validated again, and gives the copy the header title it carries when it
-   * has none. A carried application whose fields are refused is not created.
+   * carries that its list names, every field validated again, bound to the
+   * rights of the user a signed copy names (see
+   * {@link ApplicationCenterService#createCopiedContextApplication}), and
+   * gives the copy the header title it carries when it has none. A carried
+   * application whose fields are refused is not created.
    *
    * @param settingName the copy's CMS setting name
    * @param payload the copy's data.init preference
@@ -195,9 +209,10 @@ public class MyApplicationsCopyService {
    * created, each created again as the new setting's, every field validated
    * again, as a copy of the window carries them for the user
    * ({@link #getCopyPreferences(Map, boolean, String)}: the copy a window
-   * carries in its data.init preference, not consumed yet, is used as it
-   * is). The layout tools call it when a window that does not own its
-   * setting is given a new one.
+   * carries in its data.init preference, not consumed yet, is signed again
+   * for the user, or carried with no creator and no signature when it does
+   * not verify). The layout tools call it when a window that does not own
+   * its setting is given a new one.
    *
    * @param preferences the window's preferences, null when it has none
    * @param settingName the new setting's name, which exists already
@@ -247,6 +262,32 @@ public class MyApplicationsCopyService {
     Map<String, String> values = new HashMap<>();
     values.put(name, value);
     windowStorage.savePreferences(storageId, values);
+  }
+
+  /**
+   * Replaces the data.init copy a window holds, which has not been consumed
+   * yet: the window is read again under this node's lock for that window, so
+   * that a first render of this node consuming it meanwhile is never written
+   * over, and only its data.init is written, its other preferences left as
+   * committed.
+   *
+   * @param storageId the window's storage id
+   * @param converter given the copy the window holds, returns the copy to
+   *          store in its place, null to leave the window as it is
+   * @return true when the window's copy was replaced
+   * @throws WindowPreferencesTimeoutException when the caller stops waiting,
+   *           the write still running
+   */
+  public boolean replaceWindowCopy(String storageId, UnaryOperator<String> converter) {
+    return Boolean.TRUE.equals(windowStorage.callOnWindow(storageId, window -> {
+      String payload = window.getPreferences().get(DATA_INIT_PREFERENCE);
+      String replacement = StringUtils.isBlank(payload) ? null : converter.apply(payload);
+      if (replacement == null) {
+        return false;
+      }
+      window.savePreferences(Map.of(DATA_INIT_PREFERENCE, replacement));
+      return true;
+    }, null));
   }
 
   /**
@@ -360,7 +401,12 @@ public class MyApplicationsCopyService {
     List<ApplicationCopy> copies = applications.stream()
                                                .map(application -> toCopy(application, categoryIds.get(application.getId())))
                                                .toList();
-    return headerTitles.isEmpty() && copies.isEmpty() ? null : new ApplicationListCopy(headerTitles, copies);
+    if (headerTitles.isEmpty() && copies.isEmpty()) {
+      return null;
+    }
+    ApplicationListCopy listCopy = new ApplicationListCopy(headerTitles, copies);
+    copySigner.sign(listCopy, username);
+    return listCopy;
   }
 
   /**
@@ -460,13 +506,27 @@ public class MyApplicationsCopyService {
 
   /**
    * Creates, owned by the setting, one application per carried application
-   * the list names, with no right checked and every field validated again
+   * the list names, every field validated again
    *
    * @return the created application's id by the id the list names, null for
    *         a carried application that is not created
    */
   private Map<Long, Long> createCopiedApplications(String settingName, ApplicationListCopy listCopy, String applicationIds) {
     Map<Long, ApplicationCopy> copiedApplications = new HashMap<>();
+    // What the first render acts on is the copier's, and only a copy that
+    // this platform signed names one: anything else is created with no portlet
+    // instance and no category
+    boolean signed = copySigner.isValid(listCopy);
+    if (!signed && listCopy != null && listCopy.getApplications() != null
+        && listCopy.getApplications()
+                   .stream()
+                   .filter(Objects::nonNull)
+                   .anyMatch(application -> application.getType() == ApplicationType.PORTLET
+                                            || CollectionUtils.isNotEmpty(application.getCategoryIds()))) {
+      LOG.info("The copy carried by {} is not signed by this platform: its portlet shortcuts and category links are not created",
+               settingName);
+    }
+    String creator = signed && listCopy != null ? listCopy.getCreator() : null;
     if (listCopy != null && listCopy.getApplications() != null) {
       listCopy.getApplications()
               .stream()
@@ -478,13 +538,13 @@ public class MyApplicationsCopyService {
     for (Long id : MyApplicationsSettingsService.getApplicationIds(applicationIds)) {
       ApplicationCopy copiedApplication = copiedApplications.get(id);
       if (copiedApplication != null) {
-        created.put(id, createCopiedApplication(settingName, copiedApplication));
+        created.put(id, createCopiedApplication(settingName, copiedApplication, creator, signed));
       }
     }
     return created;
   }
 
-  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication) {
+  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication, String creator, boolean signed) {
     ApplicationForm form = new ApplicationForm();
     form.setTitle(copiedApplication.getTitle());
     form.setDescription(copiedApplication.getDescription());
@@ -505,7 +565,9 @@ public class MyApplicationsCopyService {
     try {
       createdApplication = applicationCenterService.createCopiedContextApplication(form,
                                                                                    decodeIllustration(copiedApplication.getIllustration()),
-                                                                                   settingName);
+                                                                                   settingName,
+                                                                                   creator,
+                                                                                   signed);
     } catch (ObjectNotFoundException | IllegalArgumentException e) {
       LOG.debug("Application {} not copied for {}", copiedApplication.getId(), settingName, e);
       return null;
@@ -597,6 +659,34 @@ public class MyApplicationsCopyService {
                MyApplicationsSettingsService.HEADER_TITLE_FIELD,
                headerTitles,
                false);
+  }
+
+  /**
+   * @return the payload of a window not consumed yet, as the copy carries
+   *         it: signed for the user making the copy when it verifies; when no
+   *         user makes the copy, kept as it is when it verifies with no
+   *         creator, which gives it no right it did not have; with no creator
+   *         and no signature otherwise; as it is when it cannot be read
+   */
+  private String carryPayload(String payload, String username) {
+    ApplicationListCopy carried;
+    try {
+      carried = JsonUtils.fromJsonString(payload, ApplicationListCopy.class);
+    } catch (Exception e) { // NOSONAR the parser throws its checked exceptions unchecked
+      LOG.debug("Unreadable copy carried as it is", e);
+      return payload;
+    }
+    if (carried == null) {
+      return payload;
+    }
+    boolean verified = copySigner.isValid(carried);
+    if (verified && StringUtils.isNotBlank(username)) {
+      copySigner.sign(carried, username);
+    } else if (!verified || StringUtils.isNotBlank(carried.getCreator())) {
+      carried.setCreator(null);
+      carried.setSignature(null);
+    }
+    return JsonUtils.toJsonString(carried);
   }
 
   private ApplicationListCopy parseListCopy(String settingName, String payload) {
