@@ -151,6 +151,13 @@ public class ApplicationCenterService {
   /** Largest illustration of an application created from a Shortcuts portlet, in bytes. */
   public static final int          MAX_ILLUSTRATION_SIZE               = 102400;
 
+  /**
+   * The only dimensions, as {@code WxH}, an application illustration is
+   * resized to on request: the icon of a PWA shortcut. Each size resized stores
+   * a copy of the image, so no other size is made.
+   */
+  public static final String       ILLUSTRATION_DIMENSIONS             = "192x192";
+
   public static final String       NOT_FAVORITABLE_MESSAGE             = "appCenter.contextual.notFavoritable";
 
   public static final String       NOT_CONTEXTUAL_MESSAGE              = "appCenter.contextual.notContextual";
@@ -162,6 +169,8 @@ public class ApplicationCenterService {
   public static final String       INVALID_TYPE_MESSAGE                = "appCenter.illustration.invalidType";
 
   public static final String       TOO_LARGE_MESSAGE                   = "appCenter.illustration.tooLarge";
+
+  public static final String       INVALID_DIMENSIONS_MESSAGE          = "appCenter.illustration.invalidDimensions";
 
   public static final String       TITLE_MANDATORY_MESSAGE             = "appCenter.contextual.titleMandatory";
 
@@ -1119,9 +1128,14 @@ public class ApplicationCenterService {
    * found, the default image {@link InputStream} will be retrieved
    *
    * @param applicationId technical id of application
-   * @param dimensions Image dimensions to retrieve
+   * @param dimensions Image dimensions to retrieve, as {@code WxH}: only
+   *          {@link #ILLUSTRATION_DIMENSIONS} is accepted, a value without
+   *          {@code x} gives the original image
    * @return {@link InputStream} of application illustration
    * @throws ApplicationNotFoundException if application wasn't found
+   * @throws IllegalArgumentException if the dimensions hold an {@code x} and
+   *           are not {@link #ILLUSTRATION_DIMENSIONS}, so that no copy is
+   *           stored for a size the product does not ask for
    */
   @SneakyThrows
   public InputStream getApplicationImageInputStream(long applicationId, String dimensions) throws ApplicationNotFoundException {
@@ -1130,6 +1144,9 @@ public class ApplicationCenterService {
       throw new ApplicationNotFoundException(String.format(APPLICATION_NOT_FOUND_MESSAGE, applicationId));
     } else if (application.getImageFileId() != null) {
       if (StringUtils.contains(dimensions, "x")) {
+        if (!ILLUSTRATION_DIMENSIONS.equals(dimensions)) {
+          throw new IllegalArgumentException(INVALID_DIMENSIONS_MESSAGE);
+        }
         FileItem fileItem = fileService.getFile(application.getImageFileId());
         Integer[] dimensionParts = Arrays.stream(dimensions.split("x")).map(Integer::parseInt).toArray(Integer[]::new);
         FileItem thumbnailFileItem = imageThumbnailService.getOrCreateThumbnail(fileItem,

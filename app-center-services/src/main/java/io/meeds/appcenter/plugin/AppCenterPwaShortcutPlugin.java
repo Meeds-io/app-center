@@ -48,7 +48,7 @@ public class AppCenterPwaShortcutPlugin implements PwaShortcutPlugin {
 
   public static final String      PWA_SMALL_ICON_BASE_PATH    = "/pwa/rest/manifest/smallIcon?v="; // NOSONAR
 
-  private static final String     PWA_SHORTCUT_IMG_DIMENSIONS = "192x192";
+  private static final String     PWA_SHORTCUT_IMG_DIMENSIONS = ApplicationCenterService.ILLUSTRATION_DIMENSIONS;
 
   @Autowired
   private PortalContainer         container;
