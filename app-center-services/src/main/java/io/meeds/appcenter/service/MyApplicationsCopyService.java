@@ -126,8 +126,9 @@ public class MyApplicationsCopyService {
    * carried while no user makes the copy keeps its signature when it verifies
    * with no creator. One that does not verify, or one signed for a user and
    * carried while no user makes the copy, is carried with no creator and no
-   * signature, and one that cannot be read is carried as it is. A draft of the window, which the editor publishes back over it,
-   * keeps its preferences unchanged.
+   * signature, and one that cannot be read is carried as it is. A draft of
+   * the window, which the editor publishes back over it, keeps its
+   * preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
    * @param draft whether the preferences are those of a draft of the same
