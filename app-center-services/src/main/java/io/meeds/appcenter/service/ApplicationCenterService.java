@@ -1471,20 +1471,26 @@ public class ApplicationCenterService {
    * Creates, in the context of a copy of a Shortcuts portlet window, the copy
    * of an application the source window created, when the copy is first
    * rendered: owned by the copy, with the audience of the context the copy's
-   * setting recorded. No right applies, as the first viewer of the copy can be
-   * anyone: the payload was written by the copy step or by an editor of the
-   * page, and the application is created in the copy's own context only.
-   * Every field is validated as on {@link #createContextApplication}, the
-   * one exception being a portlet instance, which needs only to exist. The
-   * illustration's type is decided from its content; an invalid or too large
-   * one is dropped, the application being created without it. Its categories
-   * are linked with no right checked, as the copy's first viewer can be
-   * anyone, a category that does not exist, or that fails to link, being
-   * skipped.
+   * setting recorded, in the copy's own context only. Every field is
+   * validated as on {@link #createContextApplication}. The illustration's
+   * type is decided from its content; an invalid or too large one is
+   * dropped, the application being created without it.
+   * <p>
+   * The rights are those of the user a signed copy names, who is the user
+   * that made the copy, or the user that copied it again before it was
+   * rendered: a portlet instance and the categories of the copy are bound as
+   * that user may access and link them, as on {@link #createContextApplication}.
+   * A copy signed with no creator, such as one made with no user as at
+   * startup or in a job, needs a portlet instance only to exist and links the
+   * categories it names that exist. A copy that is not signed by this
+   * platform binds no portlet instance and no category: its portlet
+   * application is refused.
    *
    * @param application the copied application's fields and categories
    * @param illustration the copied illustration's content, null when none
    * @param settingName the copy's CMS setting name
+   * @param creator the user who made the copy, null when no user did
+   * @param signed whether the copy and its creator are signed by this platform
    * @return the created application, with the categories it got
    * @throws ObjectNotFoundException when the copy's setting, or the space of
    *           its context, does not exist
@@ -1493,7 +1499,9 @@ public class ApplicationCenterService {
    */
   public Application createCopiedContextApplication(ApplicationForm application,
                                                     byte[] illustration,
-                                                    String settingName) throws ObjectNotFoundException {
+                                                    String settingName,
+                                                    String creator,
+                                                    boolean signed) throws ObjectNotFoundException {
     CMSSetting setting = getContextSetting(settingName);
     if (application == null) {
       throw new IllegalArgumentException(APPLICATION_IS_MANDATORY_MESSAGE);
@@ -1503,7 +1511,14 @@ public class ApplicationCenterService {
       throw new ObjectNotFoundException(String.format("The context of setting %s doesn't exist", settingName));
     }
     List<String> audience = getContextAudience(spaceId);
-    Application contextApplication = toContextApplication(application, audience, null, null, true);
+    String owner = signed ? creator : null;
+    if (!signed) {
+      if (application.getType() == ApplicationType.PORTLET) {
+        throw new IllegalArgumentException(INVALID_URL_MESSAGE);
+      }
+      application.setCategoryIds(null);
+    }
+    Application contextApplication = toContextApplication(application, audience, null, owner, owner == null);
     String illustrationMimeType = getCopiedIllustrationMimeType(illustration, settingName);
     if (illustrationMimeType != null) {
       contextApplication.setImageFileId(appCenterStorage.saveIllustration(illustration, illustrationMimeType));
@@ -1515,7 +1530,10 @@ public class ApplicationCenterService {
       deleteNewIllustration(contextApplication.getImageFileId());
       throw e;
     }
-    createdApplication.setCategoryIds(linkCopiedCategories(createdApplication.getId(), application.getCategoryIds()));
+    createdApplication.setCategoryIds(owner == null ? linkCopiedCategories(createdApplication.getId(), application.getCategoryIds())
+                                                    : linkCategories(createdApplication.getId(),
+                                                                     application.getCategoryIds(),
+                                                                     owner));
     return createdApplication;
   }
 
@@ -1918,7 +1936,8 @@ public class ApplicationCenterService {
    * @param storedApplication the application an update changes, null on
    *          creation
    * @param copied whether the application is the copy of another, whose
-   *          portlet instance needs only to exist, no user binding it
+   *          portlet instance needs only to exist, which holds for a copy
+   *          signed by this platform that names no user only
    */
   private Application toContextApplication(ApplicationForm form,
                                            List<String> audience,
@@ -2001,7 +2020,7 @@ public class ApplicationCenterService {
     if (portletInstanceId <= 0) {
       throw new IllegalArgumentException(INVALID_URL_MESSAGE);
     } else if (copied) {
-      // The copy's first viewer can be anyone: the instance has only to exist
+      // A copy that names no creator: the instance has only to exist
       if (portletInstanceService.getPortletInstance(portletInstanceId) == null) {
         throw new IllegalArgumentException(INVALID_URL_MESSAGE);
       }
@@ -2085,12 +2104,12 @@ public class ApplicationCenterService {
   }
 
   /**
-   * Links a copied application to its source's categories with no right
-   * checked: a category that does not exist on this deployment, or that fails
-   * to link, is skipped, never created. The link takes any metadata id, so an
-   * id is linked only once read as a category: one that names other
-   * metadata, a tag or a favorite for instance, is skipped, nothing being
-   * written for it.
+   * Links a copied application that names no creator to its source's
+   * categories, no user's right applying: a category that does not exist on
+   * this deployment, or that fails to link, is skipped, never created. The
+   * link takes any metadata id, so an id is linked only once read as a
+   * category: one that names other metadata, a tag or a favorite for
+   * instance, is skipped, nothing being written for it.
    *
    * @return the ids of the linked categories
    */
