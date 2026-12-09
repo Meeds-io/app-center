@@ -44,6 +44,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -58,12 +60,19 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.stream.LongStream;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -83,6 +92,7 @@ import io.meeds.appcenter.model.exception.WindowPreferencesTimeoutException;
 import io.meeds.appcenter.plugin.ApplicationTranslationPlugin;
 import io.meeds.appcenter.storage.PortletWindow;
 import io.meeds.appcenter.storage.PortletWindowStorage;
+import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 import io.meeds.social.util.JsonUtils;
@@ -98,6 +108,12 @@ class MyApplicationsCopyServiceTest {
   private static final String      OTHER_NAME   = "Untitled-56-3d6a4adc";
 
   private static final String      USERNAME     = "john";
+
+  private static final String      PAGE_REFERENCE = "portal::classic::homepage";
+
+  private static final String      SITE_LAYOUT_NAME = "Untitled-34-site-2c5f39cb";
+
+  private static final String      SHARED_LAYOUT_NAME = "Untitled-34-shared-2c5f39cb";
 
   private static final String      STORAGE_ID   = "34";
 
@@ -137,17 +153,31 @@ class MyApplicationsCopyServiceTest {
   /** The end of the last window task, run by the storage once the task ended */
   private Runnable                  taskEnd;
 
+  /** What the copy service writes in its log, from the INFO level */
+  private final ListAppender<ILoggingEvent> logEvents = new ListAppender<>();
+
+  private Level                             logLevel;
+
   @Autowired
   private MyApplicationsCopyService copyService;
 
   @BeforeEach
   void setUp() throws Exception {
+    Logger serviceLogger = (Logger) LoggerFactory.getLogger(MyApplicationsCopyService.class);
+    logLevel = serviceLogger.getLevel();
+    serviceLogger.setLevel(Level.INFO);
+    logEvents.start();
+    serviceLogger.addAppender(logEvents);
     lenient().when(translationService.getTranslationField(anyString(), anyString(), anyString()))
              .thenThrow(new ObjectNotFoundException("no labels"));
     lenient().when(applicationCenterService.canAccess(any(), anyString())).thenReturn(true);
     lenient().when(copySigner.isValid(any())).thenReturn(true);
     // The rule itself, which reads the application only
     lenient().when(applicationCenterService.isShown(any(), any(), any(), anyBoolean())).thenCallRealMethod();
+    // The settings service's own way to tell a shared-layout window and a
+    // site-layout window, which read the setting name and its page only
+    lenient().when(myApplicationsSettingsService.isSharedLayoutWindow(any(), any())).thenCallRealMethod();
+    lenient().when(myApplicationsSettingsService.isSiteLayoutWindow(any(), any())).thenCallRealMethod();
     // The service is the Spring context's, shared by the tests: no claim
     // outlives the test that took it
     ((Set<?>) ReflectionTestUtils.getField(copyService, "consumingWindows")).clear();
@@ -176,6 +206,15 @@ class MyApplicationsCopyServiceTest {
       return StringUtils.isNotBlank(committed.get(name)) ? committed.get(name)
                                                          : committed.merge(name, invocation.getArgument(2), (a, b) -> b);
     });
+  }
+
+  @AfterEach
+  void tearDown() {
+    Logger serviceLogger = (Logger) LoggerFactory.getLogger(MyApplicationsCopyService.class);
+    serviceLogger.detachAppender(logEvents);
+    serviceLogger.setLevel(logLevel);
+    logEvents.stop();
+    logEvents.list.clear();
   }
 
   @Test
@@ -1148,6 +1187,296 @@ class MyApplicationsCopyServiceTest {
     verify(applicationCenterService).createCopiedContextApplication(form.capture(), any(), eq(COPY_NAME), eq(USERNAME), eq(true));
     assertEquals("35", form.getValue().getUrl());
     assertEquals(List.of(3L), form.getValue().getCategoryIds());
+  }
+
+  /**
+   * A copy not signed by this platform leaves out its portlet shortcuts and
+   * its category links: the one INFO line names the page its window is on and
+   * the number of each, a portlet shortcut's category links counted with it:
+   * fails the mutants dropping the page, either count or the level, and the
+   * one writing a copied string
+   */
+  @Test
+  void anUnsignedCopyLogsThePageOfItsWindowAndWhatIsLeftOut() throws Exception {
+    givenTheWindowOnPage(COPY_NAME, PAGE_REFERENCE);
+    when(copySigner.isValid(any())).thenReturn(false);
+    ApplicationCopy portletWithCategories = portlet(1L, 5L, 6L);
+    ApplicationCopy secondPortlet = portlet(2L);
+    ApplicationCopy linkWithCategory = copy(3L);
+    linkWithCategory.setCategoryIds(List.of(7L, 7L));
+    ApplicationCopy plainLink = copy(4L);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, payload(Map.of("en", "Header title"), portletWithCategories, secondPortlet, linkWithCategory, plainLink),
+                            "1,2,3,4");
+
+    assertEquals(1, logEvents.list.size());
+    ILoggingEvent event = logEvents.list.get(0);
+    assertEquals(Level.INFO, event.getLevel());
+    assertEquals("The copy carried by " + COPY_NAME + " on page " + PAGE_REFERENCE + " is not signed by this platform: "
+                 + "2 portlet shortcut(s) and 3 category link(s) are not created",
+                 event.getFormattedMessage());
+    assertNull(event.getThrowableProxy());
+    assertFalse(event.getFormattedMessage().contains("Wiki"), "No title of the copy");
+    assertFalse(event.getFormattedMessage().contains("wiki.example.org"), "No URL of the copy");
+    assertFalse(event.getFormattedMessage().contains("Header title"), "No header title of the copy");
+  }
+
+  /**
+   * A copy consumed on the draft page of a section template names the
+   * template, by its id, and neither the page nor the administrator its name
+   * holds: fails the mutant naming the page reference
+   */
+  @Test
+  void anUnsignedCopyOnASectionTemplateDraftPageLogsTheTemplate() throws Exception {
+    String draftPage = "portal::global::section_draft_12_root";
+    givenTheWindowOnPage(COPY_NAME, draftPage);
+    when(myApplicationsSettingsService.getSectionTemplateId(draftPage)).thenReturn(12L);
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, payload(null, portlet(1L)), "1");
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "section template 12", 1, 0)), loggedLines());
+  }
+
+  /**
+   * A window of a shared layout is on no page: the line says so, as the
+   * settings service tells such a window, by the name generated for it or by
+   * the shared-layout reference a configured shared layout's window records
+   * under a name of its own. Fails the mutants naming the page, and telling a
+   * shared-layout window by its name only or by its reference only
+   */
+  @Test
+  void anUnsignedCopyOnTheSharedLayoutLogsTheSharedLayout() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    givenTheWindowOnPage(SHARED_LAYOUT_NAME, PAGE_REFERENCE);
+    givenTheWindowOnPage(COPY_NAME, MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE);
+
+    copyService.consumeCopy(SHARED_LAYOUT_NAME, payload(null, portlet(1L)), "1");
+    copyService.consumeCopy(COPY_NAME, payload(null, portlet(1L)), "1");
+
+    assertEquals(List.of(unsignedLine(SHARED_LAYOUT_NAME, "the shared layout", 1, 0), unsignedLine(COPY_NAME, "the shared layout", 1, 0)),
+                 loggedLines());
+  }
+
+  /**
+   * The setting of a window of a site layout records a page of the layout's
+   * site, which does not hold the window: the line names the site, by its
+   * type and its name. A window of a page keeps the page it records. Fails
+   * the mutants naming the page for a site-layout window, dropping the site's
+   * type or its name, and naming the site for a page window
+   */
+  @Test
+  void anUnsignedCopyOnASiteLayoutLogsTheLayoutOfItsSite() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    givenTheWindowOnPage(SITE_LAYOUT_NAME, "group::/spaces/team::SpaceHomePage");
+    givenTheWindowOnPage(COPY_NAME, "group::/spaces/team::SpaceHomePage");
+
+    copyService.consumeCopy(SITE_LAYOUT_NAME, payload(null, portlet(1L, 3L)), "1");
+    copyService.consumeCopy(COPY_NAME, payload(null, portlet(1L)), "1");
+
+    assertEquals(List.of(unsignedLine(SITE_LAYOUT_NAME, "the layout of site group::/spaces/team", 1, 1),
+                         unsignedLine(COPY_NAME, "page group::/spaces/team::SpaceHomePage", 1, 0)),
+                 loggedLines());
+  }
+
+  /**
+   * The category links counted are those a creation reads: the first
+   * MAX_LISTED_CATEGORIES ids a shortcut lists. Fails the mutant counting
+   * every id the shortcut lists
+   */
+  @Test
+  void anUnsignedCopyCountsNoMoreCategoryLinksThanACreationLinks() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    ApplicationCopy listingMore = copy(1L);
+    listingMore.setCategoryIds(LongStream.rangeClosed(1, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES + 2L).boxed().toList());
+
+    copyService.consumeCopy(COPY_NAME, payload(null, listingMore), "1");
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "an unknown page", 0, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES)),
+                 loggedLines());
+  }
+
+  /**
+   * The prefix is cut before the ids are told apart, as the creation cuts it:
+   * a duplicate and a null inside the first MAX_LISTED_CATEGORIES ids take
+   * their place, and the ids past the cut are not counted. The list has
+   * MAX_LISTED_CATEGORIES + 2 entries: a null, the id 1 twice and the ids 2 to
+   * MAX_LISTED_CATEGORIES, so its prefix holds MAX_LISTED_CATEGORIES - 2
+   * distinct ids. Fails the mutants that cut after the ids are told apart,
+   * and that cut after the nulls are dropped
+   */
+  @Test
+  void anUnsignedCopyCutsTheCategoriesBeforeTellingThemApart() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    List<Long> categoryIds = new ArrayList<>();
+    categoryIds.add(null);
+    categoryIds.add(1L);
+    categoryIds.addAll(LongStream.rangeClosed(1, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES).boxed().toList());
+    ApplicationCopy listingMore = copy(1L);
+    listingMore.setCategoryIds(categoryIds);
+
+    copyService.consumeCopy(COPY_NAME, payload(null, listingMore), "1");
+
+    assertEquals(MyApplicationsSettingsService.MAX_LISTED_CATEGORIES + 2, categoryIds.size());
+    assertEquals(List.of(unsignedLine(COPY_NAME, "an unknown page", 0, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES - 2)),
+                 loggedLines());
+  }
+
+  /**
+   * The line is written whether or not the window's page can be told: fails
+   * the mutant that lets a setting that is not read, or recorded with no
+   * page, fail the consumption or silence the line
+   */
+  @Test
+  void anUnsignedCopyWhoseWindowPageIsUnknownIsStillLogged() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(myApplicationsSettingsService.getSetting(COPY_NAME)).thenReturn(null);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, payload(null, portlet(1L)), "1");
+
+    givenTheWindowOnPage(COPY_NAME, null);
+    copyService.consumeCopy(COPY_NAME, payload(null, portlet(1L)), "1");
+
+    when(myApplicationsSettingsService.getSetting(OTHER_NAME)).thenThrow(new IllegalStateException("store down"));
+    copyService.consumeCopy(OTHER_NAME, payload(null, portlet(1L)), "1");
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "an unknown page", 1, 0),
+                         unsignedLine(COPY_NAME, "an unknown page", 1, 0),
+                         unsignedLine(OTHER_NAME, "an unknown page", 1, 0)),
+                 loggedLines());
+  }
+
+  /**
+   * A copy signed for a user and copied again with no user is carried with no
+   * creator and no signature: its first display writes the line, through the
+   * signer itself
+   */
+  @Test
+  void aCopySignedForAUserAndCarriedWithNoUserLogsWhatIsLeftOut() throws Exception {
+    MyApplicationsCopyService realCopyService = realSignerCopyService();
+    givenTheWindowOnPage(COPY_NAME, PAGE_REFERENCE);
+    Application owned = contextApplication(1L, SETTING_NAME);
+    owned.setType(ApplicationType.PORTLET);
+    owned.setUrl("35");
+    contextApplication(2L, SETTING_NAME);
+    when(applicationCenterService.getApplicationCategoryIds(List.of(1L, 2L))).thenReturn(Map.of(2L, List.of(3L)));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+    String byAlice = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1,2", null), false, "alice")
+                                    .get(DATA_INIT_PREFERENCE);
+
+    Map<String, String> carried = realCopyService.getCopyPreferences(preferences(SETTING_NAME, "1,2", byAlice), false, null);
+    realCopyService.consumeCopy(COPY_NAME, carried.get(DATA_INIT_PREFERENCE), "1,2");
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "page " + PAGE_REFERENCE, 1, 1)), loggedLines());
+  }
+
+  /**
+   * A copy whose signature does not verify is carried by the window the same
+   * way, through the window's first display: the line names the window's page
+   */
+  @Test
+  void consumeWindowCopyOfAnUnsignedCopyLogsThePageOfTheWindow() throws Exception {
+    givenTheWindowOnPage(COPY_NAME, PAGE_REFERENCE);
+    when(copySigner.isValid(any())).thenReturn(false);
+    committed.put(NAME_PREFERENCE, COPY_NAME);
+    committed.put(DATA_INIT_PREFERENCE, payload(null, portlet(1L, 3L)));
+    committed.put(MyApplicationsSettingsService.APPLICATION_IDS, "1");
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeWindowCopy(STORAGE_ID, COPY_NAME);
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "page " + PAGE_REFERENCE, 1, 1)), loggedLines());
+  }
+
+  /**
+   * The layout tools' copy to a new setting consumes the copy the same way:
+   * fails the mutant that logs on the window's render only
+   */
+  @Test
+  void copyListToSettingOfAnUnsignedCopyLogsThePageOfTheNewSetting() throws Exception {
+    givenTheWindowOnPage(COPY_NAME, PAGE_REFERENCE);
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.copyListToSetting(preferences(null, "1,2", payload(null, portlet(1L), copy(2L))), COPY_NAME, USERNAME);
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "page " + PAGE_REFERENCE, 1, 0)), loggedLines());
+  }
+
+  /**
+   * A copy signed by this platform writes no line, whether or not a portlet
+   * shortcut fails the rights of the user it is signed for: that is not a
+   * copy that is not signed. Fails the mutant writing the line for every copy
+   */
+  @Test
+  void aSignedCopyLogsNothingWhateverItsShortcutsAndEvenWhenOneFailsTheRightsOfItsUser() throws Exception {
+    ApplicationListCopy signedCopy = new ApplicationListCopy(Map.of(), List.of(portlet(1L, 3L), copy(2L)));
+    signedCopy.setCreator(USERNAME);
+    signedCopy.setSignature("signed");
+    when(copySigner.isValid(any())).thenReturn(true);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), eq(USERNAME), eq(true)))
+                                                                                         .thenThrow(new IllegalArgumentException("appCenter.contextual.invalidUrl"))
+                                                                                         .thenReturn(created(42L));
+
+    assertEquals("42", copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(signedCopy), "1,2"));
+
+    assertEquals(0, logEvents.list.size());
+    verify(myApplicationsSettingsService, never()).getSetting(anyString());
+  }
+
+  /**
+   * Nothing to leave out, nothing logged: a copy not signed by this platform
+   * with no portlet shortcut and no category link among the shortcuts it
+   * creates, and one whose portlet shortcut or category link its list does
+   * not name, which is created by none. Fails the mutants writing the line
+   * whatever the counts, or counting what the list does not name
+   */
+  @Test
+  void anUnsignedCopyWithNothingToLeaveOutLogsNothing() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    ApplicationCopy noCategories = copy(2L);
+    noCategories.setCategoryIds(List.of());
+    ApplicationCopy nullCategory = copy(3L);
+    nullCategory.setCategoryIds(Arrays.asList((Long) null));
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
+
+    copyService.consumeCopy(COPY_NAME, payload(null, copy(1L), noCategories, nullCategory, portlet(8L, 3L), copy(9L)), "1,2,3");
+    copyService.consumeCopy(COPY_NAME, "not json", "1,2,3");
+    copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(new ApplicationListCopy(Map.of("en", "Header"), null)), "1");
+
+    assertEquals(0, logEvents.list.size());
+    verify(myApplicationsSettingsService, never()).getSetting(anyString());
+  }
+
+  private static String unsignedLine(String settingName, String where, int portletShortcuts, int categoryLinks) {
+    return "The copy carried by " + settingName + " on " + where + " is not signed by this platform: " + portletShortcuts
+           + " portlet shortcut(s) and " + categoryLinks + " category link(s) are not created";
+  }
+
+  private List<String> loggedLines() {
+    return logEvents.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+  }
+
+  private void givenTheWindowOnPage(String settingName, String pageReference) {
+    when(myApplicationsSettingsService.getSetting(settingName)).thenReturn(new CMSSetting(MyApplicationsSettingsService.SETTING_TYPE,
+                                                                                         settingName,
+                                                                                         pageReference,
+                                                                                         0));
+  }
+
+  private ApplicationCopy portlet(long id, Long... categoryIds) {
+    ApplicationCopy portlet = copy(id);
+    portlet.setType(ApplicationType.PORTLET);
+    portlet.setUrl("35");
+    portlet.setCategoryIds(categoryIds.length == 0 ? null : List.of(categoryIds));
+    return portlet;
   }
 
   private Map<String, String> preferences(String name, String applicationIds, String payload) {
