@@ -578,10 +578,18 @@ public class MyApplicationsCopyService {
   }
 
   /**
-   * @return the number of categories a carried application lists, each once
+   * @return the number of categories a carried application lists, each once,
+   *         among the first {@link MyApplicationsSettingsService#MAX_LISTED_CATEGORIES}
+   *         it lists, which are the ones a creation links
    */
   private long countCategoryLinks(ApplicationCopy application) {
-    return application.getCategoryIds() == null ? 0 : application.getCategoryIds().stream().filter(Objects::nonNull).distinct().count();
+    return application.getCategoryIds() == null ? 0
+                                                : application.getCategoryIds()
+                                                             .stream()
+                                                             .limit(MyApplicationsSettingsService.MAX_LISTED_CATEGORIES)
+                                                             .filter(Objects::nonNull)
+                                                             .distinct()
+                                                             .count();
   }
 
   /**

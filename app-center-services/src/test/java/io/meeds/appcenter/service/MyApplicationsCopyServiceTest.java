@@ -44,6 +44,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -59,6 +60,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.stream.LongStream;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -1278,6 +1280,51 @@ class MyApplicationsCopyServiceTest {
 
     assertEquals(List.of(unsignedLine(SITE_LAYOUT_NAME, "the layout of site group::/spaces/team", 1, 1),
                          unsignedLine(COPY_NAME, "page group::/spaces/team::SpaceHomePage", 1, 0)),
+                 loggedLines());
+  }
+
+  /**
+   * The category links counted are those a creation reads: the first
+   * MAX_LISTED_CATEGORIES ids a shortcut lists. Fails the mutant counting
+   * every id the shortcut lists
+   */
+  @Test
+  void anUnsignedCopyCountsNoMoreCategoryLinksThanACreationLinks() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    ApplicationCopy listingMore = copy(1L);
+    listingMore.setCategoryIds(LongStream.rangeClosed(1, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES + 2L).boxed().toList());
+
+    copyService.consumeCopy(COPY_NAME, payload(null, listingMore), "1");
+
+    assertEquals(List.of(unsignedLine(COPY_NAME, "an unknown page", 0, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES)),
+                 loggedLines());
+  }
+
+  /**
+   * The prefix is cut before the ids are told apart, as the creation cuts it:
+   * a duplicate and a null inside the first MAX_LISTED_CATEGORIES ids take
+   * their place, and the ids past the cut are not counted. The list has
+   * MAX_LISTED_CATEGORIES + 2 entries: a null, the id 1 twice and the ids 2 to
+   * MAX_LISTED_CATEGORIES, so its prefix holds MAX_LISTED_CATEGORIES - 2
+   * distinct ids. Fails the mutants that cut after the ids are told apart,
+   * and that cut after the nulls are dropped
+   */
+  @Test
+  void anUnsignedCopyCutsTheCategoriesBeforeTellingThemApart() throws Exception {
+    when(copySigner.isValid(any())).thenReturn(false);
+    when(applicationCenterService.createCopiedContextApplication(any(), any(), anyString(), any(), anyBoolean())).thenReturn(created(41L));
+    List<Long> categoryIds = new ArrayList<>();
+    categoryIds.add(null);
+    categoryIds.add(1L);
+    categoryIds.addAll(LongStream.rangeClosed(1, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES).boxed().toList());
+    ApplicationCopy listingMore = copy(1L);
+    listingMore.setCategoryIds(categoryIds);
+
+    copyService.consumeCopy(COPY_NAME, payload(null, listingMore), "1");
+
+    assertEquals(MyApplicationsSettingsService.MAX_LISTED_CATEGORIES + 2, categoryIds.size());
+    assertEquals(List.of(unsignedLine(COPY_NAME, "an unknown page", 0, MyApplicationsSettingsService.MAX_LISTED_CATEGORIES - 2)),
                  loggedLines());
   }
 
