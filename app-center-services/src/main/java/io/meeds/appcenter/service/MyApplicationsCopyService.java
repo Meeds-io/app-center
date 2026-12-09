@@ -39,6 +39,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
@@ -52,6 +54,7 @@ import io.meeds.appcenter.model.exception.WindowPreferencesTimeoutException;
 import io.meeds.appcenter.plugin.ApplicationTranslationPlugin;
 import io.meeds.appcenter.storage.PortletWindow;
 import io.meeds.appcenter.storage.PortletWindowStorage;
+import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 import io.meeds.social.util.JsonUtils;
@@ -85,6 +88,9 @@ public class MyApplicationsCopyService {
   private static final String TITLE_FIELD               = "title";
 
   private static final String DESCRIPTION_FIELD         = "description";
+
+  /** Where the log puts a window whose page cannot be told. */
+  private static final String UNKNOWN_LOCATION          = "an unknown page";
 
   /** Length of the base64 encoding of the largest illustration accepted. */
   private static final int    MAX_ILLUSTRATION_BASE64   = 4 * ((ApplicationCenterService.MAX_ILLUSTRATION_SIZE + 2) / 3);
@@ -506,7 +512,10 @@ public class MyApplicationsCopyService {
 
   /**
    * Creates, owned by the setting, one application per carried application
-   * the list names, every field validated again
+   * the list names, every field validated again. A copy that this platform
+   * did not sign creates none of its portlet shortcuts and links none of its
+   * categories: one INFO line then tells where the window is and how many of
+   * each are left out, see {@link #logLeftOut}.
    *
    * @return the created application's id by the id the list names, null for
    *         a carried application that is not created
@@ -517,15 +526,6 @@ public class MyApplicationsCopyService {
     // this platform signed names one: anything else is created with no portlet
     // instance and no category
     boolean signed = copySigner.isValid(listCopy);
-    if (!signed && listCopy != null && listCopy.getApplications() != null
-        && listCopy.getApplications()
-                   .stream()
-                   .filter(Objects::nonNull)
-                   .anyMatch(application -> application.getType() == ApplicationType.PORTLET
-                                            || CollectionUtils.isNotEmpty(application.getCategoryIds()))) {
-      LOG.info("The copy carried by {} is not signed by this platform: its portlet shortcuts and category links are not created",
-               settingName);
-    }
     String creator = signed && listCopy != null ? listCopy.getCreator() : null;
     if (listCopy != null && listCopy.getApplications() != null) {
       listCopy.getApplications()
@@ -534,14 +534,86 @@ public class MyApplicationsCopyService {
               .limit(ApplicationCenterService.MAX_LISTED_APPLICATIONS)
               .forEach(application -> copiedApplications.putIfAbsent(application.getId(), application));
     }
+    List<Long> listedIds = MyApplicationsSettingsService.getApplicationIds(applicationIds);
+    if (!signed) {
+      logLeftOut(settingName, listedIds.stream().map(copiedApplications::get).filter(Objects::nonNull).toList());
+    }
     Map<Long, Long> created = new LinkedHashMap<>();
-    for (Long id : MyApplicationsSettingsService.getApplicationIds(applicationIds)) {
+    for (Long id : listedIds) {
       ApplicationCopy copiedApplication = copiedApplications.get(id);
       if (copiedApplication != null) {
         created.put(id, createCopiedApplication(settingName, copiedApplication, creator, signed));
       }
     }
     return created;
+  }
+
+  /**
+   * Writes the INFO line that tells a copy not signed by this platform leaves
+   * out portlet shortcuts or category links: one per consumption of a window's
+   * copy, only when something is left out, so that a customer's report of
+   * missing shortcuts is explained from the log. A consumption that is not
+   * stored is made again at the window's next render, and the claim on a
+   * window is this node's, so the same window can be written more than once.
+   * The line names the window's setting, where the window is (see
+   * {@link #getWindowLocation}) and the number of portlet shortcuts and of
+   * category links left out, which are those of the applications the copy
+   * creates, the category links of a portlet shortcut included since they go
+   * with it. It holds no content of the copy.
+   *
+   * @param settingName the copy's CMS setting name
+   * @param copied the carried applications the copy's list names, which are
+   *          created
+   */
+  private void logLeftOut(String settingName, List<ApplicationCopy> copied) {
+    long portletShortcuts = copied.stream().filter(application -> application.getType() == ApplicationType.PORTLET).count();
+    long categoryLinks = copied.stream().mapToLong(this::countCategoryLinks).sum();
+    if (portletShortcuts > 0 || categoryLinks > 0) {
+      LOG.info("The copy carried by {} on {} is not signed by this platform: {} portlet shortcut(s) and {} category link(s) are not created",
+               settingName,
+               getWindowLocation(settingName),
+               portletShortcuts,
+               categoryLinks);
+    }
+  }
+
+  /**
+   * @return the number of categories a carried application lists, each once
+   */
+  private long countCategoryLinks(ApplicationCopy application) {
+    return application.getCategoryIds() == null ? 0 : application.getCategoryIds().stream().filter(Objects::nonNull).distinct().count();
+  }
+
+  /**
+   * @return where a window is, for the log, from the page its setting
+   *         records: the shared layout for a window of a shared layout; the
+   *         section template whose draft page it is; for a window of a site
+   *         layout, whose setting records a page of its site and not one that
+   *         holds the window, the layout of that site; else the page, as the
+   *         platform formats a page reference (site type, site name and page
+   *         name). Unknown when the setting records no page or cannot be read.
+   */
+  private String getWindowLocation(String settingName) {
+    try {
+      CMSSetting setting = myApplicationsSettingsService.getSetting(settingName);
+      String pageReference = setting == null ? null : setting.getPageReference();
+      if (StringUtils.isBlank(pageReference)) {
+        return UNKNOWN_LOCATION;
+      } else if (myApplicationsSettingsService.isSharedLayoutWindow(settingName, pageReference)) {
+        return "the shared layout";
+      }
+      long templateId = myApplicationsSettingsService.getSectionTemplateId(pageReference);
+      if (templateId > 0) {
+        return "section template " + templateId;
+      } else if (myApplicationsSettingsService.isSiteLayoutWindow(settingName, pageReference)) {
+        SiteKey site = PageKey.parse(pageReference).getSite();
+        return "the layout of site " + site.getType().getName() + "::" + site.getName();
+      }
+      return "page " + pageReference;
+    } catch (RuntimeException e) {
+      LOG.debug("Page of the window of {} not read", settingName, e);
+      return UNKNOWN_LOCATION;
+    }
   }
 
   private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication, String creator, boolean signed) {
