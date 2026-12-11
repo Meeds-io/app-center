@@ -109,10 +109,15 @@ export default {
             .find(extension => extension.id === application.url);
           if (quickAction?.click) {
             this.displayed = true;
-            eXo.env.portal.standaloneAppName = application.url;
-            // the drawer the page address names is the whole page, a stored one is shown inside the window
-            eXo.env.portal.standaloneAppContainer = this.addressed ? null : `#${this.containerId}`;
-            if (!this.addressed) {
+            // the drawer the page address names is the whole page, a stored one is shown inside the window: each
+            // application of the page keeps its own element, a page holding one drawer of an application
+            if (this.addressed) {
+              eXo.env.portal.standaloneAppName = application.url;
+            } else {
+              eXo.env.portal.standaloneAppContainers = {
+                ...eXo.env.portal.standaloneAppContainers,
+                [application.url]: `#${this.containerId}`,
+              };
               const container = document.createElement('div');
               container.id = this.containerId;
               container.classList.add('appStandaloneViewerDrawer', 'position-relative');
