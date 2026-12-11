@@ -177,17 +177,18 @@
   <portlet>
     <portlet-name>AppCenterStandaloneViewer</portlet-name>
     <display-name xml:lang="EN">App center standalone application viewer</display-name>
-    <portlet-class>org.exoplatform.commons.api.portlet.GenericDispatchedViewPortlet</portlet-class>
+    <portlet-class>io.meeds.appcenter.portlet.ApplicationViewerPortlet</portlet-class>
     <init-param>
       <name>portlet-view-dispatched-file-path</name>
       <value>/WEB-INF/jsp/appCenter/appStandaloneViewer.jsp</value>
     </init-param>
     <init-param>
-      <name>layout-css-class</name>
-      <value>no-layout-style</value>
+      <name>portlet-edit-dispatched-file-path</name>
+      <value>/WEB-INF/jsp/appCenter/appStandaloneViewerEdit.jsp</value>
     </init-param>
     <supports>
       <mime-type>text/html</mime-type>
+      <portlet-mode>edit</portlet-mode>
     </supports>
     <supported-locale>en</supported-locale>
     <resource-bundle>locale.addon.appcenter</resource-bundle>

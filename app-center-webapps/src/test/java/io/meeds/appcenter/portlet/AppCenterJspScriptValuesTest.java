@@ -43,6 +43,8 @@ class AppCenterJspScriptValuesTest {
                                                            "shortcutListString",
                                                            "appPlacementsJson",
                                                            "applicationIds",
+                                                           "applicationId",
+                                                           "addressed",
                                                            "categoryIds",
                                                            "showHeader",
                                                            "showSeeMore",
@@ -62,7 +64,8 @@ class AppCenterJspScriptValuesTest {
   private static final Pattern     ESCAPED_STRING = Pattern.compile("((\\w+ == null \\? \"null\" : )?Utils\\.toScriptString|scriptString)\\([^()]*\\)");
 
   @ParameterizedTest
-  @ValueSource(strings = { "appShortcuts.jsp", "myApplications.jsp", "appLauncher.jsp" })
+  @ValueSource(strings = { "appShortcuts.jsp", "myApplications.jsp", "appLauncher.jsp", "appStandaloneViewer.jsp",
+                            "appStandaloneViewerEdit.jsp" })
   void everyTextValueOfAnInlineScriptGoesThroughTheScriptStringEscaper(String jspName) throws Exception {
     String jsp = read(jspName);
     Matcher script = SCRIPT.matcher(jsp);
@@ -80,7 +83,8 @@ class AppCenterJspScriptValuesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "appShortcuts.jsp", "myApplications.jsp", "appLauncher.jsp" })
+  @ValueSource(strings = { "appShortcuts.jsp", "myApplications.jsp", "appLauncher.jsp", "appStandaloneViewer.jsp",
+                            "appStandaloneViewerEdit.jsp" })
   void noInlineScriptValueIsEscapedWithoutTheLessThanSign(String jspName) throws Exception {
     Matcher script = SCRIPT.matcher(read(jspName));
     while (script.find()) {

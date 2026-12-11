@@ -24,23 +24,36 @@
       class="d-flex align-center justify-center pa-10 text-h6">
       {{ $t('appCenter.standalone.notAvailable') }}
     </div>
-    <div v-else id="appStandaloneViewerContent"></div>
+    <div
+      v-else
+      ref="content"
+      class="appStandaloneViewerContent"></div>
   </v-app>
 </template>
 <script>
+// Each viewer of a page renders its portlet application in a container of its own
+let viewerCount = 0;
+
 export default {
   props: {
     applicationId: {
       type: Number,
       default: null,
     },
+    // true when the page address names the application: the page is the application's own, a detached one
+    addressed: {
+      type: Boolean,
+      default: false,
+    },
   },
   data: () => ({
     error: false,
     displayed: false,
     resolving: false,
+    containerId: null,
   }),
   created() {
+    this.containerId = `appStandaloneViewerPortlet${++viewerCount}`;
     document.addEventListener('extension-QuickAction-Extension-updated', this.display);
     document.addEventListener('extension-QuickAction-PortletExtension-updated', this.display);
     this.$utils.includeExtensions('QuickActionExtension');
@@ -70,9 +83,12 @@ export default {
           this.error = true;
           return;
         }
-        document.title = application.title || document.title;
-        this.$appPlacementService.applyApplicationFavicon(application).catch(() => null);
-        if (application.type === 'DRAWER') {
+        if (this.addressed) {
+          document.title = application.title || document.title;
+          this.$appPlacementService.applyApplicationFavicon(application).catch(() => null);
+        }
+        // a drawer is shown as the whole page, never inside a window of a page holding other applications
+        if (application.type === 'DRAWER' && this.addressed) {
           const quickAction = extensionRegistry.loadExtensions('QuickAction', 'Extension')
             .find(extension => extension.id === application.url);
           if (quickAction?.click) {
@@ -85,11 +101,12 @@ export default {
           if (portletQuickAction?.render) {
             this.displayed = true;
             const container = document.createElement('div');
-            container.id = 'appStandaloneViewerPortlet';
+            container.id = this.containerId;
+            container.classList.add('appStandaloneViewerPortlet');
             // the page follows the user's mode, the application it shows keeps its light display when it is meant to
             this.$appPlacementService.applyLightScope(container,
               await this.$appPlacementService.isLightOnlyPortletInstance(application.url));
-            document.querySelector('#appStandaloneViewerContent').replaceChildren(container);
+            this.$refs.content.replaceChildren(container);
             await portletQuickAction.render(application.url, `#${container.id}`);
           }
         } else {
