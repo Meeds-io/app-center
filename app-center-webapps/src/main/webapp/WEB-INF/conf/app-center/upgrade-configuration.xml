@@ -52,6 +52,32 @@
         </value-param>
       </init-params>
     </component-plugin>
+    <component-plugin>
+      <name>MyApplicationsTemplateCopyUpgrade</name>
+      <set-method>addUpgradePlugin</set-method>
+      <type>io.meeds.appcenter.plugin.upgrade.MyApplicationsTemplateCopyUpgradePlugin</type>
+      <description>Keep the portlet shortcuts and category links of the Shortcuts copies held by templates</description>
+      <init-params>
+        <value-param>
+          <name>product.group.id</name>
+          <value>org.exoplatform.social</value>
+        </value-param>
+        <value-param>
+          <name>plugin.execution.order</name>
+          <value>6</value>
+        </value-param>
+        <!-- No target version: execute.once is the run-once gate -->
+        <value-param>
+          <name>plugin.upgrade.execute.once</name>
+          <value>true</value>
+        </value-param>
+        <!-- Required: the plugin waits for the server startup, which is refused on the startup thread -->
+        <value-param>
+          <name>plugin.upgrade.async.execution</name>
+          <value>true</value>
+        </value-param>
+      </init-params>
+    </component-plugin>
   </external-component-plugins>
 
 </configuration>

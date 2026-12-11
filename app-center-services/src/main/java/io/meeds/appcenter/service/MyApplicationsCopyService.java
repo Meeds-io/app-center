@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -38,9 +39,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
+import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationForm;
@@ -50,6 +54,7 @@ import io.meeds.appcenter.model.exception.WindowPreferencesTimeoutException;
 import io.meeds.appcenter.plugin.ApplicationTranslationPlugin;
 import io.meeds.appcenter.storage.PortletWindow;
 import io.meeds.appcenter.storage.PortletWindowStorage;
+import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 import io.meeds.social.util.JsonUtils;
@@ -84,6 +89,9 @@ public class MyApplicationsCopyService {
 
   private static final String DESCRIPTION_FIELD         = "description";
 
+  /** Where the log puts a window whose page cannot be told. */
+  private static final String UNKNOWN_LOCATION          = "an unknown page";
+
   /** Length of the base64 encoding of the largest illustration accepted. */
   private static final int    MAX_ILLUSTRATION_BASE64   = 4 * ((ApplicationCenterService.MAX_ILLUSTRATION_SIZE + 2) / 3);
 
@@ -105,6 +113,9 @@ public class MyApplicationsCopyService {
   @Autowired
   private PortletWindowStorage          windowStorage;
 
+  @Autowired
+  private MyApplicationsCopySigner      copySigner;
+
   /**
    * Computes the preferences of a copy of a Shortcuts portlet window: every
    * preference but its setting name, the legacy header key and data.init,
@@ -113,10 +124,17 @@ public class MyApplicationsCopyService {
    * administrator emptied is never copied, whoever makes the copy. When a
    * user copies the window, they are those the window's settings drawer lists
    * to that user: those the user may access, and for a user who may edit the
-   * window's settings, those the window manages whatever their audience. A
-   * data.init the window did not consume yet is carried as it is, whatever
-   * its setting name. A draft of the window, which the editor publishes back
-   * over it, keeps its preferences unchanged.
+   * window's settings, those the window manages whatever their audience. The
+   * copy is signed for the user making it, with no creator when no user does.
+   * A data.init the window did not consume yet is carried whatever its
+   * setting name, signed again for the user making the copy when it verifies,
+   * so that a copy is bound to the rights of the user who makes it. One
+   * carried while no user makes the copy keeps its signature when it verifies
+   * with no creator. One that does not verify, or one signed for a user and
+   * carried while no user makes the copy, is carried with no creator and no
+   * signature, and one that cannot be read is carried as it is. A draft of
+   * the window, which the editor publishes back over it, keeps its
+   * preferences unchanged.
    *
    * @param preferences the window's preferences, null when it has none
    * @param draft whether the preferences are those of a draft of the same
@@ -141,7 +159,7 @@ public class MyApplicationsCopyService {
     String payload = preferences.get(DATA_INIT_PREFERENCE);
     String settingName = preferences.get(NAME_PREFERENCE);
     if (StringUtils.isNotBlank(payload)) {
-      copyPreferences.put(DATA_INIT_PREFERENCE, payload);
+      copyPreferences.put(DATA_INIT_PREFERENCE, carryPayload(payload, username));
     } else if (StringUtils.isNotBlank(settingName)) {
       ApplicationListCopy listCopy = getListCopy(settingName,
                                                  preferences.get(APPLICATION_ID_PREFERENCE),
@@ -157,9 +175,11 @@ public class MyApplicationsCopyService {
   /**
    * Consumes what a copy of a Shortcuts portlet window carries, at its first
    * render: creates, owned by the copy, one application per application it
-   * carries that its list names, with no right checked and every field
-   * validated again, and gives the copy the header title it carries when it
-   * has none. A carried application whose fields are refused is not created.
+   * carries that its list names, every field validated again, bound to the
+   * rights of the user a signed copy names (see
+   * {@link ApplicationCenterService#createCopiedContextApplication}), and
+   * gives the copy the header title it carries when it has none. A carried
+   * application whose fields are refused is not created.
    *
    * @param settingName the copy's CMS setting name
    * @param payload the copy's data.init preference
@@ -195,9 +215,10 @@ public class MyApplicationsCopyService {
    * created, each created again as the new setting's, every field validated
    * again, as a copy of the window carries them for the user
    * ({@link #getCopyPreferences(Map, boolean, String)}: the copy a window
-   * carries in its data.init preference, not consumed yet, is used as it
-   * is). The layout tools call it when a window that does not own its
-   * setting is given a new one.
+   * carries in its data.init preference, not consumed yet, is signed again
+   * for the user, or carried with no creator and no signature when it does
+   * not verify). The layout tools call it when a window that does not own
+   * its setting is given a new one.
    *
    * @param preferences the window's preferences, null when it has none
    * @param settingName the new setting's name, which exists already
@@ -247,6 +268,32 @@ public class MyApplicationsCopyService {
     Map<String, String> values = new HashMap<>();
     values.put(name, value);
     windowStorage.savePreferences(storageId, values);
+  }
+
+  /**
+   * Replaces the data.init copy a window holds, which has not been consumed
+   * yet: the window is read again under this node's lock for that window, so
+   * that a first render of this node consuming it meanwhile is never written
+   * over, and only its data.init is written, its other preferences left as
+   * committed.
+   *
+   * @param storageId the window's storage id
+   * @param converter given the copy the window holds, returns the copy to
+   *          store in its place, null to leave the window as it is
+   * @return true when the window's copy was replaced
+   * @throws WindowPreferencesTimeoutException when the caller stops waiting,
+   *           the write still running
+   */
+  public boolean replaceWindowCopy(String storageId, UnaryOperator<String> converter) {
+    return Boolean.TRUE.equals(windowStorage.callOnWindow(storageId, window -> {
+      String payload = window.getPreferences().get(DATA_INIT_PREFERENCE);
+      String replacement = StringUtils.isBlank(payload) ? null : converter.apply(payload);
+      if (replacement == null) {
+        return false;
+      }
+      window.savePreferences(Map.of(DATA_INIT_PREFERENCE, replacement));
+      return true;
+    }, null));
   }
 
   /**
@@ -360,7 +407,12 @@ public class MyApplicationsCopyService {
     List<ApplicationCopy> copies = applications.stream()
                                                .map(application -> toCopy(application, categoryIds.get(application.getId())))
                                                .toList();
-    return headerTitles.isEmpty() && copies.isEmpty() ? null : new ApplicationListCopy(headerTitles, copies);
+    if (headerTitles.isEmpty() && copies.isEmpty()) {
+      return null;
+    }
+    ApplicationListCopy listCopy = new ApplicationListCopy(headerTitles, copies);
+    copySigner.sign(listCopy, username);
+    return listCopy;
   }
 
   /**
@@ -460,13 +512,21 @@ public class MyApplicationsCopyService {
 
   /**
    * Creates, owned by the setting, one application per carried application
-   * the list names, with no right checked and every field validated again
+   * the list names, every field validated again. A copy that this platform
+   * did not sign creates none of its portlet shortcuts and links none of its
+   * categories: one INFO line then tells where the window is and how many of
+   * each are left out, see {@link #logLeftOut}.
    *
    * @return the created application's id by the id the list names, null for
    *         a carried application that is not created
    */
   private Map<Long, Long> createCopiedApplications(String settingName, ApplicationListCopy listCopy, String applicationIds) {
     Map<Long, ApplicationCopy> copiedApplications = new HashMap<>();
+    // What the first render acts on is the copier's, and only a copy that
+    // this platform signed names one: anything else is created with no portlet
+    // instance and no category
+    boolean signed = copySigner.isValid(listCopy);
+    String creator = signed && listCopy != null ? listCopy.getCreator() : null;
     if (listCopy != null && listCopy.getApplications() != null) {
       listCopy.getApplications()
               .stream()
@@ -474,17 +534,97 @@ public class MyApplicationsCopyService {
               .limit(ApplicationCenterService.MAX_LISTED_APPLICATIONS)
               .forEach(application -> copiedApplications.putIfAbsent(application.getId(), application));
     }
+    List<Long> listedIds = MyApplicationsSettingsService.getApplicationIds(applicationIds);
+    if (!signed) {
+      logLeftOut(settingName, listedIds.stream().map(copiedApplications::get).filter(Objects::nonNull).toList());
+    }
     Map<Long, Long> created = new LinkedHashMap<>();
-    for (Long id : MyApplicationsSettingsService.getApplicationIds(applicationIds)) {
+    for (Long id : listedIds) {
       ApplicationCopy copiedApplication = copiedApplications.get(id);
       if (copiedApplication != null) {
-        created.put(id, createCopiedApplication(settingName, copiedApplication));
+        created.put(id, createCopiedApplication(settingName, copiedApplication, creator, signed));
       }
     }
     return created;
   }
 
-  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication) {
+  /**
+   * Writes the INFO line that tells a copy not signed by this platform leaves
+   * out portlet shortcuts or category links: one per consumption of a window's
+   * copy, only when something is left out, so that a customer's report of
+   * missing shortcuts is explained from the log. A consumption that is not
+   * stored is made again at the window's next render, and the claim on a
+   * window is this node's, so the same window can be written more than once.
+   * The line names the window's setting, where the window is (see
+   * {@link #getWindowLocation}) and the number of portlet shortcuts and of
+   * category links left out, which are those of the applications the copy
+   * creates, the category links of a portlet shortcut included since they go
+   * with it. It holds no content of the copy.
+   *
+   * @param settingName the copy's CMS setting name
+   * @param copied the carried applications the copy's list names, which are
+   *          created
+   */
+  private void logLeftOut(String settingName, List<ApplicationCopy> copied) {
+    long portletShortcuts = copied.stream().filter(application -> application.getType() == ApplicationType.PORTLET).count();
+    long categoryLinks = copied.stream().mapToLong(this::countCategoryLinks).sum();
+    if (portletShortcuts > 0 || categoryLinks > 0) {
+      LOG.info("The copy carried by {} on {} is not signed by this platform: {} portlet shortcut(s) and {} category link(s) are not created",
+               settingName,
+               getWindowLocation(settingName),
+               portletShortcuts,
+               categoryLinks);
+    }
+  }
+
+  /**
+   * @return the number of categories a carried application lists, each once,
+   *         among the first {@link MyApplicationsSettingsService#MAX_LISTED_CATEGORIES}
+   *         it lists, which are the ones a creation links
+   */
+  private long countCategoryLinks(ApplicationCopy application) {
+    return application.getCategoryIds() == null ? 0
+                                                : application.getCategoryIds()
+                                                             .stream()
+                                                             .limit(MyApplicationsSettingsService.MAX_LISTED_CATEGORIES)
+                                                             .filter(Objects::nonNull)
+                                                             .distinct()
+                                                             .count();
+  }
+
+  /**
+   * @return where a window is, for the log, from the page its setting
+   *         records: the shared layout for a window of a shared layout; the
+   *         section template whose draft page it is; for a window of a site
+   *         layout, whose setting records a page of its site and not one that
+   *         holds the window, the layout of that site; else the page, as the
+   *         platform formats a page reference (site type, site name and page
+   *         name). Unknown when the setting records no page or cannot be read.
+   */
+  private String getWindowLocation(String settingName) {
+    try {
+      CMSSetting setting = myApplicationsSettingsService.getSetting(settingName);
+      String pageReference = setting == null ? null : setting.getPageReference();
+      if (StringUtils.isBlank(pageReference)) {
+        return UNKNOWN_LOCATION;
+      } else if (myApplicationsSettingsService.isSharedLayoutWindow(settingName, pageReference)) {
+        return "the shared layout";
+      }
+      long templateId = myApplicationsSettingsService.getSectionTemplateId(pageReference);
+      if (templateId > 0) {
+        return "section template " + templateId;
+      } else if (myApplicationsSettingsService.isSiteLayoutWindow(settingName, pageReference)) {
+        SiteKey site = PageKey.parse(pageReference).getSite();
+        return "the layout of site " + site.getType().getName() + "::" + site.getName();
+      }
+      return "page " + pageReference;
+    } catch (RuntimeException e) {
+      LOG.debug("Page of the window of {} not read", settingName, e);
+      return UNKNOWN_LOCATION;
+    }
+  }
+
+  private Long createCopiedApplication(String settingName, ApplicationCopy copiedApplication, String creator, boolean signed) {
     ApplicationForm form = new ApplicationForm();
     form.setTitle(copiedApplication.getTitle());
     form.setDescription(copiedApplication.getDescription());
@@ -505,7 +645,9 @@ public class MyApplicationsCopyService {
     try {
       createdApplication = applicationCenterService.createCopiedContextApplication(form,
                                                                                    decodeIllustration(copiedApplication.getIllustration()),
-                                                                                   settingName);
+                                                                                   settingName,
+                                                                                   creator,
+                                                                                   signed);
     } catch (ObjectNotFoundException | IllegalArgumentException e) {
       LOG.debug("Application {} not copied for {}", copiedApplication.getId(), settingName, e);
       return null;
@@ -597,6 +739,34 @@ public class MyApplicationsCopyService {
                MyApplicationsSettingsService.HEADER_TITLE_FIELD,
                headerTitles,
                false);
+  }
+
+  /**
+   * @return the payload of a window not consumed yet, as the copy carries
+   *         it: signed for the user making the copy when it verifies; when no
+   *         user makes the copy, kept as it is when it verifies with no
+   *         creator, which gives it no right it did not have; with no creator
+   *         and no signature otherwise; as it is when it cannot be read
+   */
+  private String carryPayload(String payload, String username) {
+    ApplicationListCopy carried;
+    try {
+      carried = JsonUtils.fromJsonString(payload, ApplicationListCopy.class);
+    } catch (Exception e) { // NOSONAR the parser throws its checked exceptions unchecked
+      LOG.debug("Unreadable copy carried as it is", e);
+      return payload;
+    }
+    if (carried == null) {
+      return payload;
+    }
+    boolean verified = copySigner.isValid(carried);
+    if (verified && StringUtils.isNotBlank(username)) {
+      copySigner.sign(carried, username);
+    } else if (!verified || StringUtils.isNotBlank(carried.getCreator())) {
+      carried.setCreator(null);
+      carried.setSignature(null);
+    }
+    return JsonUtils.toJsonString(carried);
   }
 
   private ApplicationListCopy parseListCopy(String settingName, String payload) {
