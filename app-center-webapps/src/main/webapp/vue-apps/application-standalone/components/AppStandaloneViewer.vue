@@ -75,7 +75,8 @@ export default {
       this.resolving = true;
       try {
         // An application created from a Shortcuts portlet is read from that portlet's list
-        const settingName = new URLSearchParams(window.location.search).get('settingName');
+        // the Shortcuts list the address names applies only to the application the address names
+        const settingName = this.addressed && new URLSearchParams(window.location.search).get('settingName');
         const application = await (settingName
           ? this.$appPlacementService.findListedApplication(settingName, this.applicationId)
           : this.$appPlacementService.findApplicationById(this.applicationId)).catch(() => null);

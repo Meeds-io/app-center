@@ -89,13 +89,14 @@ export default {
       return `appStandaloneViewerSettingsApplication${this.storageId || ''}`;
     },
     items() {
-      if (!this.storedId || this.applications.some(application => application.id === this.storedId)) {
+      if (this.loading || !this.storedId || this.applications.some(application => application.id === this.storedId)) {
         return this.applications;
       }
-      // the stored application is kept visible when the editor cannot select it any more
+      // the stored application stays visible, not selectable, when the editor's list does not hold it
       return [{
         id: this.storedId,
         title: this.$t('appCenter.viewer.settings.unavailableApplication', {0: this.storedId}),
+        disabled: true,
       }, ...this.applications];
     },
   },
