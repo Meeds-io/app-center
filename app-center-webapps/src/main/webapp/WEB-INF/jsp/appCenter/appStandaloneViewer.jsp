@@ -1,16 +1,13 @@
-<%@page import="org.apache.commons.lang3.StringUtils"%>
-<%@page import="org.exoplatform.portal.application.PortalRequestContext"%>
+<%@page import="org.exoplatform.social.webui.Utils"%>
+<%@page import="io.meeds.appcenter.portlet.ApplicationViewerPortlet"%>
 <%
-  String applicationId = PortalRequestContext.getCurrentInstance().getRequest().getParameter("applicationId");
-  applicationId = StringUtils.isNumeric(applicationId) ? applicationId : null;
+  Object storedValue = request.getAttribute(ApplicationViewerPortlet.VIEWER_APPLICATION_ID);
+  Long applicationId = storedValue instanceof Long ? (Long) storedValue : null;
+  String elementId = (String) request.getAttribute(ApplicationViewerPortlet.VIEWER_ELEMENT_ID);
 %>
 <div class="VuetifyApp">
-  <div
-    data-app="true"
-    class="v-application v-application--is-ltr theme--light"
-    id="appStandaloneViewer">
-  </div>
+  <div data-app="true" class="v-application v-application--is-ltr theme--light" id="<%=elementId%>"></div>
   <script>
-    window.require(['SHARED/appStandaloneViewerBundle'], app => app.init(<%=applicationId%>));
+    window.require(['SHARED/appStandaloneViewerBundle'], app => app.init(<%=applicationId%>, <%=Utils.toScriptString(elementId)%>));
   </script>
 </div>
