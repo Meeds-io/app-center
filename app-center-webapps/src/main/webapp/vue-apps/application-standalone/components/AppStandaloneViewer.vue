@@ -36,14 +36,10 @@ let viewerCount = 0;
 
 export default {
   props: {
+    // the application the window stores, null when none
     applicationId: {
       type: Number,
       default: null,
-    },
-    // true when the page address names the application: the page is the application's own, a detached one
-    addressed: {
-      type: Boolean,
-      default: false,
     },
   },
   data: () => ({
@@ -52,12 +48,32 @@ export default {
     resolving: false,
     containerId: null,
   }),
+  computed: {
+    // With none stored, the application the page address names, a detached one. The address is read here: a page saved
+    // from the layout editor renders its applications through a request that carries none of its address parameters
+    addressedId() {
+      const value = !this.applicationId && new URLSearchParams(window.location.search).get('applicationId');
+      return /^[0-9]+$/.test(value || '') && Number(value) || null;
+    },
+    addressed() {
+      return !!this.addressedId;
+    },
+    displayedId() {
+      return this.applicationId || this.addressedId;
+    },
+  },
   created() {
     this.containerId = `appStandaloneViewerPortlet${++viewerCount}`;
     document.addEventListener('extension-QuickAction-Extension-updated', this.display);
     document.addEventListener('extension-QuickAction-PortletExtension-updated', this.display);
     this.$utils.includeExtensions('QuickActionExtension');
     this.display();
+  },
+  mounted() {
+    // an application the page address names is shown with no application frame around it
+    if (this.addressed) {
+      this.$el.closest?.('.PORTLET-FRAGMENT')?.classList?.add?.('no-layout-style');
+    }
   },
   beforeDestroy() {
     document.removeEventListener('extension-QuickAction-Extension-updated', this.display);
@@ -68,7 +84,7 @@ export default {
       if (this.displayed || this.resolving) {
         return;
       }
-      if (!this.applicationId) {
+      if (!this.displayedId) {
         this.error = true;
         return;
       }
@@ -78,8 +94,8 @@ export default {
         // the Shortcuts list the address names applies only to the application the address names
         const settingName = this.addressed && new URLSearchParams(window.location.search).get('settingName');
         const application = await (settingName
-          ? this.$appPlacementService.findListedApplication(settingName, this.applicationId)
-          : this.$appPlacementService.findApplicationById(this.applicationId)).catch(() => null);
+          ? this.$appPlacementService.findListedApplication(settingName, this.displayedId)
+          : this.$appPlacementService.findApplicationById(this.displayedId)).catch(() => null);
         if (!application?.allowDetach) {
           this.error = true;
           return;

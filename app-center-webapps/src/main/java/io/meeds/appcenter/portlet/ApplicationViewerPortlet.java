@@ -20,6 +20,7 @@ package io.meeds.appcenter.portlet;
 
 import java.io.IOException;
 
+import javax.portlet.GenericPortlet;
 import javax.portlet.PortletConfig;
 import javax.portlet.PortletException;
 import javax.portlet.PortletPreferences;
@@ -28,33 +29,26 @@ import javax.portlet.RenderResponse;
 
 import org.apache.commons.lang3.StringUtils;
 
-import org.exoplatform.commons.api.portlet.GenericDispatchedViewPortlet;
 import org.exoplatform.portal.application.PortalRequestContext;
 import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.webui.application.UIPortlet;
 import org.exoplatform.portal.webui.util.Util;
 
 /**
- * The Application Viewer: shows one application of the Application Center,
- * the one its window stores, else the one its page address names. Its EDIT
- * mode, opened from the layout editor, renders the form that stores it.
+ * The Application Viewer: its view shows the application its window stores,
+ * else the one its page address names, which the view reads in the browser
+ * since a page saved from the layout editor renders its applications through a
+ * request that carries none of its address parameters. Its EDIT mode is the
+ * form choosing the stored application. No window preference is copied into
+ * the request: the views read only the values set here.
  */
-public class ApplicationViewerPortlet extends GenericDispatchedViewPortlet {
+public class ApplicationViewerPortlet extends GenericPortlet {
 
-  /**
-   * The window preference, and the page address parameter, naming the
-   * application
-   */
+  /** The window preference naming the application */
   public static final String  APPLICATION_ID                 = "applicationId";
 
-  /** The id of the application the view shows, digits only, or null */
+  /** The id of the application the window stores, a number, or null */
   public static final String  VIEWER_APPLICATION_ID          = "viewerApplicationId";
-
-  /**
-   * True when the application the view shows is the one its page address
-   * names
-   */
-  public static final String  VIEWER_ADDRESSED               = "viewerAddressed";
 
   /** The id of the element the application mounts on, unique per window */
   public static final String  VIEWER_ELEMENT_ID              = "viewerElementId";
@@ -65,49 +59,31 @@ public class ApplicationViewerPortlet extends GenericDispatchedViewPortlet {
   /** The storage id of the edited window */
   public static final String  VIEWER_STORAGE_ID              = "viewerStorageId";
 
+  private static final String VIEW_DISPATCHED_PATH_PARAMETER = "portlet-view-dispatched-file-path";
+
   private static final String EDIT_DISPATCHED_PATH_PARAMETER = "portlet-edit-dispatched-file-path";
+
+  private String              viewDispatchedPath;
 
   private String              editDispatchedPath;
 
   /**
    * Reads an application id
    *
-   * @param value a stored or addressed value
+   * @param value a stored value
    * @return the id when the value is a positive number, else null: the only
    *         value the views print into their scripts
    */
-  public static String toApplicationId(String value) {
+  public static Long toApplicationId(String value) {
     if (!StringUtils.isNumeric(value)) {
       return null;
     }
     try {
       long applicationId = Long.parseLong(value);
-      return applicationId > 0 ? String.valueOf(applicationId) : null;
+      return applicationId > 0 ? applicationId : null;
     } catch (NumberFormatException e) {
       return null;
     }
-  }
-
-  /**
-   * The application a window shows
-   *
-   * @param storedValue the window's stored setting
-   * @param addressedValue the application id its page address names
-   * @return the stored application, else the addressed one, else null
-   */
-  public static String getApplicationId(String storedValue, String addressedValue) {
-    String storedApplicationId = toApplicationId(storedValue);
-    return storedApplicationId == null ? toApplicationId(addressedValue) : storedApplicationId;
-  }
-
-  /**
-   * @param storedValue the window's stored setting
-   * @param addressedValue the application id its page address names
-   * @return true when the window shows the application its page address
-   *         names, which happens only when it stores none
-   */
-  public static boolean isAddressed(String storedValue, String addressedValue) {
-    return toApplicationId(storedValue) == null && toApplicationId(addressedValue) != null;
   }
 
   /**
@@ -122,21 +98,15 @@ public class ApplicationViewerPortlet extends GenericDispatchedViewPortlet {
   @Override
   public void init(PortletConfig config) throws PortletException {
     super.init(config);
-    editDispatchedPath = config.getInitParameter(EDIT_DISPATCHED_PATH_PARAMETER);
-    if (StringUtils.isBlank(editDispatchedPath)) {
-      throw new IllegalStateException("Portlet init parameter '" + EDIT_DISPATCHED_PATH_PARAMETER + "' is mandatory");
-    }
+    viewDispatchedPath = getMandatoryParameter(config, VIEW_DISPATCHED_PATH_PARAMETER);
+    editDispatchedPath = getMandatoryParameter(config, EDIT_DISPATCHED_PATH_PARAMETER);
   }
 
   @Override
   protected void doView(RenderRequest request, RenderResponse response) throws PortletException, IOException {
-    String storedValue = getStoredValue(request);
-    PortalRequestContext requestContext = Util.getPortalRequestContext();
-    String addressedValue = requestContext == null ? null : requestContext.getRequest().getParameter(APPLICATION_ID);
-    request.setAttribute(VIEWER_APPLICATION_ID, getApplicationId(storedValue, addressedValue));
-    request.setAttribute(VIEWER_ADDRESSED, isAddressed(storedValue, addressedValue));
+    request.setAttribute(VIEWER_APPLICATION_ID, toApplicationId(getStoredValue(request)));
     request.setAttribute(VIEWER_ELEMENT_ID, getElementId("appStandaloneViewer", request.getWindowID()));
-    super.doView(request, response);
+    getPortletContext().getRequestDispatcher(viewDispatchedPath).include(request, response);
   }
 
   @Override
@@ -151,6 +121,14 @@ public class ApplicationViewerPortlet extends GenericDispatchedViewPortlet {
     request.setAttribute(VIEWER_PAGE_REFERENCE, page == null ? null : page.getPageKey().format());
     request.setAttribute(VIEWER_STORAGE_ID, uiPortlet == null ? null : uiPortlet.getStorageId());
     getPortletContext().getRequestDispatcher(editDispatchedPath).include(request, response);
+  }
+
+  private static String getMandatoryParameter(PortletConfig config, String name) {
+    String value = config.getInitParameter(name);
+    if (StringUtils.isBlank(value)) {
+      throw new IllegalStateException("Portlet init parameter '" + name + "' is mandatory");
+    }
+    return value;
   }
 
   private String getStoredValue(RenderRequest request) {

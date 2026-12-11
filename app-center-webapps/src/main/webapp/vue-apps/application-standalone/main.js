@@ -35,19 +35,17 @@ function loadI18n() {
 /**
  * Mounts the viewer of a window
  *
- * @param {number} applicationId the application the window shows, null when none
+ * @param {number} applicationId the application the window stores, null when none
  * @param {string} elementId the element of the window the viewer mounts on
- * @param {boolean} addressed true when the page address names the application, the page being the application's own
  * @returns {Promise} resolved once the viewer is mounted
  */
-export async function init(applicationId, elementId, addressed) {
+export async function init(applicationId, elementId) {
   const i18n = await loadI18n();
   Vue.createApp({
     data: {
       applicationId,
-      addressed: !!addressed,
     },
-    template: '<app-standalone-viewer :application-id="applicationId" :addressed="addressed" />',
+    template: '<app-standalone-viewer :application-id="applicationId" />',
     i18n,
     vuetify: Vue.prototype.vuetifyOptions,
   }, `#${elementId}`, 'Standalone Application Viewer');

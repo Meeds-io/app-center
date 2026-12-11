@@ -44,7 +44,6 @@ class AppCenterJspScriptValuesTest {
                                                            "appPlacementsJson",
                                                            "applicationIds",
                                                            "applicationId",
-                                                           "addressed",
                                                            "categoryIds",
                                                            "showHeader",
                                                            "showSeeMore",

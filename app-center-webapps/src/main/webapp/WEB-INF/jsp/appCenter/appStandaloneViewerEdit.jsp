@@ -1,7 +1,8 @@
 <%@page import="org.exoplatform.social.webui.Utils"%>
 <%@page import="io.meeds.appcenter.portlet.ApplicationViewerPortlet"%>
 <%
-  String applicationId = ApplicationViewerPortlet.toApplicationId((String) request.getAttribute(ApplicationViewerPortlet.VIEWER_APPLICATION_ID));
+  Object storedValue = request.getAttribute(ApplicationViewerPortlet.VIEWER_APPLICATION_ID);
+  Long applicationId = storedValue instanceof Long ? (Long) storedValue : null;
   String elementId = (String) request.getAttribute(ApplicationViewerPortlet.VIEWER_ELEMENT_ID);
   String pageReference = (String) request.getAttribute(ApplicationViewerPortlet.VIEWER_PAGE_REFERENCE);
   String storageId = (String) request.getAttribute(ApplicationViewerPortlet.VIEWER_STORAGE_ID);
