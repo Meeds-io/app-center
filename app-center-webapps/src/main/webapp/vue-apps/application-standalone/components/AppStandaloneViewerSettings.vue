@@ -147,7 +147,9 @@ export default {
         this.applications = (data?.applications || [])
           .filter(application => application.allowDetach
             && !application.personal
-            && DISPLAYED_TYPES.includes(application.type));
+            && DISPLAYED_TYPES.includes(application.type)
+            // the Search drawer shows its search as the address and the title of the page: it keeps a page of its own
+            && !(application.type === 'DRAWER' && application.url === 'search'));
       } catch (e) {
         this.applications = [];
         this.alert(this.$t('appCenter.viewer.settings.loadError'), 'error');
