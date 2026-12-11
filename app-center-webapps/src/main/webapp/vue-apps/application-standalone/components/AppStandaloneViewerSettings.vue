@@ -20,6 +20,9 @@
 <template>
   <v-app class="transparent">
     <div class="appStandaloneViewerSettings">
+      <v-label :for="inputId">
+        {{ $t('appCenter.viewer.settings.application') }}
+      </v-label>
       <v-autocomplete
         :id="inputId"
         v-model="selectedId"
@@ -27,13 +30,12 @@
         :filter="filterApplication"
         :loading="loading"
         :disabled="saving"
-        :label="$t('appCenter.viewer.settings.application')"
         :placeholder="$t('appCenter.viewer.settings.placeholder')"
         :no-data-text="$t('appCenter.viewer.settings.noData')"
         :hint="$t('appCenter.viewer.settings.hint')"
         item-value="id"
         item-text="title"
-        class="appStandaloneViewerSettingsApplication pa-0"
+        class="appStandaloneViewerSettingsApplication pa-0 mt-2"
         persistent-hint
         clearable
         outlined
@@ -73,7 +75,6 @@
           </v-list-item-avatar>
           <v-list-item-content>
             <v-list-item-title>{{ item.title }}</v-list-item-title>
-            <v-list-item-subtitle>#{{ item.id }}</v-list-item-subtitle>
           </v-list-item-content>
         </template>
       </v-autocomplete>
