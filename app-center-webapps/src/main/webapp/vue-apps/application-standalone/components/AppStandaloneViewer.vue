@@ -124,6 +124,7 @@ export default {
               // the drawer's own layer applies inside the window only, under the page's
               container.style.isolation = 'isolate';
               this.$refs.content.replaceChildren(container);
+              document.dispatchEvent(new CustomEvent('standalone-app-container-updated', {detail: application.url}));
             }
             await quickAction.click();
           }
