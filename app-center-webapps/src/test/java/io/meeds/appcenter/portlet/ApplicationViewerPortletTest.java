@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -198,7 +199,7 @@ class ApplicationViewerPortletTest {
     lenient().when(httpRequest.getParameter("applicationId")).thenReturn("12");
     portlet.doView(renderRequest, renderResponse);
     assertNull(attributes.get(ApplicationViewerPortlet.VIEWER_APPLICATION_ID));
-    verify(httpRequest, never()).getParameter(anyString());
+    verify(httpRequest, never()).getParameter(nullable(String.class));
     verify(requestDispatcher).include(renderRequest, renderResponse);
   }
 
