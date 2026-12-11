@@ -104,13 +104,22 @@ export default {
           document.title = application.title || document.title;
           this.$appPlacementService.applyApplicationFavicon(application).catch(() => null);
         }
-        // a drawer is shown as the whole page, never inside a window of a page holding other applications
-        if (application.type === 'DRAWER' && this.addressed) {
+        if (application.type === 'DRAWER') {
           const quickAction = extensionRegistry.loadExtensions('QuickAction', 'Extension')
             .find(extension => extension.id === application.url);
           if (quickAction?.click) {
             this.displayed = true;
             eXo.env.portal.standaloneAppName = application.url;
+            // the drawer the page address names is the whole page, a stored one is shown inside the window
+            eXo.env.portal.standaloneAppContainer = this.addressed ? null : `#${this.containerId}`;
+            if (!this.addressed) {
+              const container = document.createElement('div');
+              container.id = this.containerId;
+              container.classList.add('appStandaloneViewerDrawer', 'position-relative');
+              // the drawer's own layer applies inside the window only, under the page's
+              container.style.isolation = 'isolate';
+              this.$refs.content.replaceChildren(container);
+            }
             await quickAction.click();
           }
         } else if (application.type === 'PORTLET') {

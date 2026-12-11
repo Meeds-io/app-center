@@ -38,7 +38,39 @@
         clearable
         outlined
         dense>
+        <template #selection="{ item }">
+          <v-chip class="appStandaloneViewerSettingsSelection">
+            <v-img
+              v-if="item.imageUrl"
+              :src="item.imageUrl"
+              max-height="18"
+              max-width="18"
+              class="me-2"
+              contain />
+            <v-icon
+              v-else-if="item.icon"
+              class="me-2"
+              size="18">
+              {{ item.icon }}
+            </v-icon>
+            {{ item.title }}
+          </v-chip>
+        </template>
         <template #item="{ item }">
+          <v-list-item-avatar
+            size="24"
+            class="me-3"
+            tile>
+            <v-img
+              v-if="item.imageUrl"
+              :src="item.imageUrl"
+              contain />
+            <v-icon
+              v-else-if="item.icon"
+              size="18">
+              {{ item.icon }}
+            </v-icon>
+          </v-list-item-avatar>
           <v-list-item-content>
             <v-list-item-title>{{ item.title }}</v-list-item-title>
             <v-list-item-subtitle>#{{ item.id }}</v-list-item-subtitle>
@@ -59,8 +91,8 @@
   </v-app>
 </template>
 <script>
-// The application types a viewer window displays: a link opens a page of its own, a drawer takes the whole page
-const DISPLAYED_TYPES = ['PORTLET'];
+// The application types a viewer window displays: a link opens a page of its own
+const DISPLAYED_TYPES = ['DRAWER', 'PORTLET'];
 
 export default {
   props: {
