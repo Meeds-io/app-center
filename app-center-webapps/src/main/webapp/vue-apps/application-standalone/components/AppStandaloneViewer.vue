@@ -31,7 +31,7 @@
   </v-app>
 </template>
 <script>
-// Each viewer of a page renders its portlet application in a container of its own
+// Each viewer of a page shows its application in a container of its own
 let viewerCount = 0;
 
 export default {
