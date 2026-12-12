@@ -219,6 +219,34 @@ export function deleteContextApplication(settingName, id) {
   });
 }
 
+// Stores the application an Application Viewer window displays, as the
+// window's applicationId preference, through layout's preferences endpoint,
+// which refuses a user who cannot edit the page; an empty id clears the choice
+export function saveViewerApplication(pageReference, storageId, applicationId) {
+  const params = new URLSearchParams({
+    pageRef: pageReference,
+    applicationId: storageId,
+    keepExisting: true,
+  });
+  return fetch(`/layout/rest/pages/application/preferences?${params}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      preferences: [{
+        name: 'applicationId',
+        value: applicationId ? `${applicationId}` : '',
+      }],
+    }),
+  }).then(resp => {
+    if (!resp?.ok) {
+      throw new Error(`application not stored: ${resp?.status}`);
+    }
+  });
+}
+
 // A 4xx refusal carries its cause in the body's message, a label code for
 // the refusals of a Shortcuts portlet's application; the error keeps the status
 function throwRefusal(resp, defaultMessage) {

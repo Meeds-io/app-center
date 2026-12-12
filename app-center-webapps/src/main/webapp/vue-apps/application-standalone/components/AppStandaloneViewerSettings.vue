@@ -171,28 +171,7 @@ export default {
       }
       this.saving = true;
       try {
-        const params = new URLSearchParams({
-          pageRef: this.pageReference,
-          applicationId: this.storageId,
-          keepExisting: true,
-        });
-        const resp = await fetch(`/layout/rest/pages/application/preferences?${params}`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            preferences: [{
-              name: 'applicationId',
-              // an empty value clears the choice: the page address names the application again
-              value: this.selectedId ? `${this.selectedId}` : '',
-            }],
-          }),
-        });
-        if (!resp?.ok) {
-          throw new Error(`application not stored: ${resp?.status}`);
-        }
+        await this.$applicationService.saveViewerApplication(this.pageReference, this.storageId, this.selectedId);
         this.storedId = this.selectedId || null;
         this.alert(this.$t('appCenter.viewer.settings.saved'), 'success');
       } catch (e) {
