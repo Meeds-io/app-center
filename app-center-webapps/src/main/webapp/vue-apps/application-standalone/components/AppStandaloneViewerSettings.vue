@@ -171,7 +171,10 @@ export default {
       }
       this.saving = true;
       try {
-        await this.$applicationService.saveViewerApplication(this.pageReference, this.storageId, this.selectedId);
+        await this.$applicationService.saveWindowPreferences(this.pageReference, this.storageId, {
+          // an empty value clears the choice: the page address names the application again
+          applicationId: this.selectedId ? `${this.selectedId}` : '',
+        });
         this.storedId = this.selectedId || null;
         this.alert(this.$t('appCenter.viewer.settings.saved'), 'success');
       } catch (e) {

@@ -219,10 +219,11 @@ export function deleteContextApplication(settingName, id) {
   });
 }
 
-// Stores the application an Application Viewer window displays, as the
-// window's applicationId preference, through layout's preferences endpoint,
-// which refuses a user who cannot edit the page; an empty id clears the choice
-export function saveViewerApplication(pageReference, storageId, applicationId) {
+// Stores preferences of a page's window through layout's preferences
+// endpoint, which refuses a user who cannot edit the page: each entry of
+// preferences, a name and its value, replaces that preference, an empty or
+// null value clearing it; the window's other preferences are kept
+export function saveWindowPreferences(pageReference, storageId, preferences) {
   const params = new URLSearchParams({
     pageRef: pageReference,
     applicationId: storageId,
@@ -235,14 +236,14 @@ export function saveViewerApplication(pageReference, storageId, applicationId) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      preferences: [{
-        name: 'applicationId',
-        value: applicationId ? `${applicationId}` : '',
-      }],
+      preferences: Object.entries(preferences || {}).map(([name, value]) => ({
+        name,
+        value: `${value ?? ''}`,
+      })),
     }),
   }).then(resp => {
     if (!resp?.ok) {
-      throw new Error(`application not stored: ${resp?.status}`);
+      throw new Error(`preferences not stored: ${resp?.status}`);
     }
   });
 }
