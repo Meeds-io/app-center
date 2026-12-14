@@ -21,9 +21,7 @@
   <v-app class="transparent">
     <div class="appStandaloneViewerSettings">
       <v-label :for="inputId">
-        <!-- text-title, the application's title text, as a drawer's header label;
-             on this span: v-label, a functional component, drops a class put on it -->
-        <span class="text-title">{{ $t('appCenter.viewer.settings.application') }}</span>
+        <span>{{ $t('appCenter.viewer.settings.application') }}</span>
       </v-label>
       <v-autocomplete
         :id="inputId"
@@ -38,10 +36,11 @@
         :hint="$t('appCenter.viewer.settings.hint')"
         item-value="id"
         item-text="title"
-        class="appStandaloneViewerSettingsApplication pa-0 mt-2"
-        persistent-hint
+        class="appStandaloneViewerSettingsApplication border-box-sizing width-fit-content elevation-0 pa-0 mb-3 mt-2"
         outlined
-        dense>
+        attach
+        dense
+        persistent-hint>
         <template #selection="{ item, disabled }">
           <v-chip
             :disabled="disabled"
