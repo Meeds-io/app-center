@@ -78,8 +78,16 @@ export default {
   beforeDestroy() {
     document.removeEventListener('extension-QuickAction-Extension-updated', this.display);
     document.removeEventListener('extension-QuickAction-PortletExtension-updated', this.display);
+    document.removeEventListener('standalone-app-closed', this.reopenDrawer);
   },
   methods: {
+    reopenDrawer(event) {
+      // the drawer shown here has no close action: once its application has closed and reset it, it is opened
+      // again, after the other 'closed' handlers
+      if (event?.detail && event.detail === this.drawerQuickAction?.id) {
+        window.setTimeout(() => this.drawerQuickAction.click());
+      }
+    },
     async display() {
       if (this.displayed || this.resolving) {
         return;
@@ -109,6 +117,8 @@ export default {
             .find(extension => extension.id === application.url);
           if (quickAction?.click) {
             this.displayed = true;
+            this.drawerQuickAction = quickAction;
+            document.addEventListener('standalone-app-closed', this.reopenDrawer);
             // the drawer the page address names is the whole page, a stored one is shown inside the window: each
             // application of the page keeps its own element, a page holding one drawer of an application
             if (this.addressed) {
