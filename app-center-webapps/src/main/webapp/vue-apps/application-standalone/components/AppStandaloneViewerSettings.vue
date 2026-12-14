@@ -21,10 +21,13 @@
   <v-app class="transparent">
     <div class="appStandaloneViewerSettings">
       <v-label :for="inputId">
-        {{ $t('appCenter.viewer.settings.application') }}
+        <!-- text-title, the application's title text, as a drawer's header label;
+             on this span: v-label, a functional component, drops a class put on it -->
+        <span class="text-title">{{ $t('appCenter.viewer.settings.application') }}</span>
       </v-label>
       <v-autocomplete
         :id="inputId"
+        ref="applicationField"
         v-model="selectedId"
         :items="items"
         :filter="filterApplication"
@@ -37,11 +40,12 @@
         item-text="title"
         class="appStandaloneViewerSettingsApplication pa-0 mt-2"
         persistent-hint
-        clearable
         outlined
         dense>
-        <template #selection="{ item }">
-          <v-chip class="appStandaloneViewerSettingsSelection">
+        <template #selection="{ item, disabled }">
+          <v-chip
+            :disabled="disabled"
+            class="appStandaloneViewerSettingsSelection">
             <v-img
               v-if="item.imageUrl"
               :src="item.imageUrl"
@@ -56,6 +60,20 @@
               {{ item.icon }}
             </v-icon>
             {{ item.title }}
+            <!-- a named button: the chip's own close icon has no accessible name;
+                 its mouse events stay here, so the list does not open on removal -->
+            <v-btn
+              v-if="!disabled"
+              :aria-label="$t('appCenter.viewer.settings.remove')"
+              :title="$t('appCenter.viewer.settings.remove')"
+              class="ms-1 me-n2"
+              icon
+              x-small
+              @mousedown.native.stop
+              @mouseup.native.stop
+              @click.stop.prevent="removeSelection">
+              <v-icon size="16">$delete</v-icon>
+            </v-btn>
           </v-chip>
         </template>
         <template #item="{ item }">
@@ -156,6 +174,11 @@ export default {
       } finally {
         this.loading = false;
       }
+    },
+    removeSelection() {
+      this.selectedId = null;
+      // the button goes with its chip: the focus goes back to the field
+      this.$nextTick(() => this.$refs.applicationField?.focus());
     },
     filterApplication(application, queryText) {
       // a name, or an id, with or without its leading #
