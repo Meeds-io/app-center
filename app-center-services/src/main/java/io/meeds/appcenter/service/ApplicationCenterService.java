@@ -184,6 +184,8 @@ public class ApplicationCenterService {
 
   public static final String       INVALID_ICON_MESSAGE                = "appCenter.contextual.invalidIcon";
 
+  public static final String       INVALID_COLOR_MESSAGE               = "appCenter.application.invalidColor";
+
   /** Prefix of the codes naming a field: {@code <prefix><field>TooLong} */
   public static final String       CONTEXTUAL_MESSAGE_PREFIX           = "appCenter.contextual.";
 
@@ -228,6 +230,8 @@ public class ApplicationCenterService {
 
   /** Name of the font icon of an application */
   private static final Pattern     ICON_PATTERN                        = Pattern.compile("^[a-z0-9 -]{1,100}$");
+
+  private static final Pattern     COLOR_PATTERN                       = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
   /** Lengths of the AC_APPLICATION columns a Shortcuts portlet form fills */
   private static final int         MAX_TITLE_LENGTH                    = 250;
@@ -335,6 +339,7 @@ public class ApplicationCenterService {
     if (application == null) {
       throw new IllegalArgumentException(APPLICATION_IS_MANDATORY_MESSAGE);
     }
+    application.setColor(checkColor(application.getColor()));
     return appCenterStorage.createApplication(application);
   }
 
@@ -388,6 +393,7 @@ public class ApplicationCenterService {
   }
 
   public void updateApplication(Application application) {
+    application.setColor(checkColor(application.getColor()));
     appCenterStorage.updateApplication(application);
   }
 
@@ -2005,6 +2011,7 @@ public class ApplicationCenterService {
                                                                                                     INVALID_HELP_PAGE_URL_MESSAGE)));
     application.setIcon(getContextApplicationIcon(form.getIcon()));
     application.setBadgeName(getContextApplicationBadgeName(form.getBadgeName()));
+    application.setColor(checkColor(form.getColor()));
     application.setSameTab(form.isSameTab());
     application.setMobile(form.isMobile());
     application.setAllowDetach(form.isAllowDetach());
@@ -2093,6 +2100,18 @@ public class ApplicationCenterService {
       throw new IllegalArgumentException(CONTEXTUAL_MESSAGE_PREFIX + fieldName + "TooLong");
     }
     return value;
+  }
+
+  /**
+   * @return the color, null for none
+   */
+  private String checkColor(String color) {
+    if (StringUtils.isBlank(color)) {
+      return null;
+    } else if (!COLOR_PATTERN.matcher(color).matches()) {
+      throw new IllegalArgumentException(INVALID_COLOR_MESSAGE);
+    }
+    return color;
   }
 
   private String getContextApplicationIcon(String icon) {

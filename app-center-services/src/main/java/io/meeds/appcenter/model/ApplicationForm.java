@@ -72,7 +72,8 @@ public class ApplicationForm extends Application {
           application.isAllowStick(),
           application.isAllowDetach(),
           application.getContextSettingName(),
-          application.getContextSpaceId());
+          application.getContextSpaceId(),
+          application.getColor());
   }
 
 }

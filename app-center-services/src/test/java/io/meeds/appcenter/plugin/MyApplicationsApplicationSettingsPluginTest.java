@@ -200,6 +200,11 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "show_name",
                          "color",
                          "outlined",
+                         "style_preset",
+                         "radius",
+                         "app_colors",
+                         "name_position",
+                         "badge_anchor",
                          "h_align",
                          "v_align"),
                  List.copyOf(properties.keySet()));
@@ -326,6 +331,12 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("color", "#ABC"), "value is not accepted for color");
     assertRefused(context, Map.of("color", 0), "value is not accepted for color");
     assertRefused(context, Map.of("h_align", "LEFT"), "value is not accepted for h_align");
+    assertRefused(context, Map.of("style_preset", "CUSTOM"), "value is not accepted for style_preset");
+    assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
+    assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
+    assertRefused(context, Map.of("app_colors", "true"), "value is not accepted for app_colors");
+    assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("badge_anchor", "TILE"), "value is not accepted for badge_anchor");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
     assertRefused(context, Map.of("header_title", Map.of("en", "x".repeat(256))), "value is not accepted for header_title");
@@ -672,6 +683,25 @@ class MyApplicationsApplicationSettingsPluginTest {
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
+  }
+
+  @Test
+  void testApplyWritesTheBubblesLook() throws Exception {
+    ApplicationSettingsContext context = context(Map.of("template", "CARDS"), false);
+    plugin.apply(context,
+                 Map.of("style_preset", "BUBBLES",
+                        "radius", "56",
+                        "icon_size", 44,
+                        "app_colors", true,
+                        "name_position", "BELOW",
+                        "badge_anchor", "ITEM"));
+    verify(applicationSettingsService).updatePreferences(context,
+                                                         Map.of("stylePreset", "BUBBLES",
+                                                                "radius", "56",
+                                                                "iconSize", "44",
+                                                                "appColors", "true",
+                                                                "namePosition", "BELOW",
+                                                                "badgeAnchor", "ITEM"));
   }
 
   /**

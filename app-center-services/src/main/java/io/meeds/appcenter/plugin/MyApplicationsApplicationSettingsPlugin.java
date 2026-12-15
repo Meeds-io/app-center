@@ -130,6 +130,16 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               OUTLINED                  = "outlined";
 
+  public static final String               STYLE_PRESET              = "style_preset";
+
+  public static final String               RADIUS                    = "radius";
+
+  public static final String               APP_COLORS                = "app_colors";
+
+  public static final String               NAME_POSITION             = "name_position";
+
+  public static final String               BADGE_ANCHOR              = "badge_anchor";
+
   public static final String               H_ALIGN                   = "h_align";
 
   public static final String               V_ALIGN                   = "v_align";
@@ -145,6 +155,15 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   public static final int                  HEADER_MAX_LENGTH         = 255;
 
   private static final int                 COLOR_MAX_LENGTH          = 9;
+
+  private static final List<String>        STYLE_PRESETS             = List.of(MyApplicationsSettingsService.PRESET_TILES,
+                                                                               MyApplicationsSettingsService.PRESET_BUBBLES);
+
+  private static final List<String>        NAME_POSITIONS            = List.of(MyApplicationsSettingsService.NAME_INSIDE,
+                                                                               MyApplicationsSettingsService.NAME_BELOW);
+
+  private static final List<String>        BADGE_ANCHORS             = List.of(MyApplicationsSettingsService.BADGE_ITEM,
+                                                                               MyApplicationsSettingsService.BADGE_ICON);
 
   private static final List<String>        LISTING_MODES             =
                                                          List.of(MyApplicationsSettingsService.LISTING_MODE_FAVORITES,
@@ -256,7 +275,22 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(COLOR,
                    stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"
                        + " with the skin's border color when outlined"));
-    properties.put(OUTLINED, booleanSchema("Borders the tiles with the color instead of filling them"));
+    properties.put(OUTLINED, booleanSchema("Borders the tiles with the color instead of filling them; ROW template only"));
+    properties.put(STYLE_PRESET,
+                   enumSchema(STYLE_PRESETS,
+                              "CARDS template only: the item size and fill, TILES sized to its content with a flat color,"
+                                  + " BUBBLES 112 pixels with a gradient. The drawer's pick also sets, for BUBBLES, radius 56,"
+                                  + " icon_size 44, app_colors true and name_position BELOW; for TILES, radius 8, icon_size 45,"
+                                  + " app_colors false and name_position INSIDE; for both, badge_anchor ITEM. Give them along"));
+    properties.put(RADIUS,
+                   stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
+                       + ", one value or top left, top right, bottom right and bottom left joined by '-', such as 8-8-0-0;"
+                       + " half the item size or more makes a circle, whose name is below it"));
+    properties.put(APP_COLORS,
+                   booleanSchema("CARDS template only: fills each item with its app's own color, color being the one of an app"
+                       + " without any"));
+    properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
+    properties.put(BADGE_ANCHOR, enumSchema(BADGE_ANCHORS, "CARDS template only: what carries the unread counter"));
     properties.put(H_ALIGN,
                    enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
     properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "Vertical alignment of a tile's content, START being the top"));
@@ -586,8 +620,20 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                             MyApplicationsSettingsService.MAX_ICON_SIZE);
     case COLOR -> toText(value, option, COLOR_MAX_LENGTH);
     case H_ALIGN, V_ALIGN -> toValue(value, option, ALIGNMENTS);
+    case STYLE_PRESET -> toValue(value, option, STYLE_PRESETS);
+    case NAME_POSITION -> toValue(value, option, NAME_POSITIONS);
+    case BADGE_ANCHOR -> toValue(value, option, BADGE_ANCHORS);
+    case RADIUS -> toRadius(value);
     default -> toBoolean(value, option);
     };
+  }
+
+  private String toRadius(Object value) {
+    String radius = MyApplicationsSettingsService.getRadius(String.valueOf(value));
+    if (radius == null) {
+      throw notAccepted(RADIUS);
+    }
+    return radius;
   }
 
   /**
@@ -852,6 +898,11 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(SHOW_NAME, MyApplicationsSettingsService.SHOW_NAME);
     options.put(COLOR, MyApplicationsSettingsService.COLOR);
     options.put(OUTLINED, MyApplicationsSettingsService.OUTLINED);
+    options.put(STYLE_PRESET, MyApplicationsSettingsService.STYLE_PRESET);
+    options.put(RADIUS, MyApplicationsSettingsService.RADIUS);
+    options.put(APP_COLORS, MyApplicationsSettingsService.APP_COLORS);
+    options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);
+    options.put(BADGE_ANCHOR, MyApplicationsSettingsService.BADGE_ANCHOR);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);
     return options;

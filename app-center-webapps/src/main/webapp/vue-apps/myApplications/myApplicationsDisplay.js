@@ -25,7 +25,13 @@ export const MIN_ICON_SIZE = 12;
 export const MAX_ICON_SIZE = 60;
 
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
-export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined', 'hAlign', 'vAlign'];
+export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
+  'stylePreset', 'radius', 'appColors', 'namePosition', 'badgeAnchor', 'hAlign', 'vAlign'];
+
+export const PRESETS = ['BUBBLES', 'TILES'];
+
+// The server's MAX_RADIUS
+export const MAX_RADIUS = 120;
 
 // The skin's border color, which an outlined tile takes while it has no color of its own
 const BORDER_COLOR_VARIABLE = '--allPagesBorderColor';
@@ -45,6 +51,11 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: true,
+    stylePreset: 'TILES',
+    radius: '8',
+    appColors: false,
+    namePosition: 'INSIDE',
+    badgeAnchor: 'ICON',
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -57,6 +68,11 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: false,
+    stylePreset: 'TILES',
+    radius: '8',
+    appColors: false,
+    namePosition: 'INSIDE',
+    badgeAnchor: 'ICON',
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -70,10 +86,43 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: false,
+    stylePreset: 'TILES',
+    radius: '8',
+    appColors: false,
+    namePosition: 'INSIDE',
+    badgeAnchor: 'ICON',
     hAlign: 'START',
     vAlign: 'CENTER',
   },
 };
+
+// The item look a preset of the Cards template sets. A list stored before the presets keeps its counter on the icon
+const PRESET_SETTINGS = {
+  BUBBLES: {
+    radius: '56',
+    iconSize: 44,
+    appColors: true,
+    namePosition: 'BELOW',
+    badgeAnchor: 'ITEM',
+  },
+  TILES: {
+    radius: '8',
+    iconSize: 45,
+    appColors: false,
+    namePosition: 'INSIDE',
+    badgeAnchor: 'ITEM',
+  },
+};
+
+// The size a preset gives its items, in pixels: a tile's follows its icon's
+const BUBBLE_SIZE = 112;
+const TILE_ICON_SPACING = 40;
+
+// The skin's @primaryColorDefault
+const DEFAULT_PRIMARY_COLOR = '#3F8487';
+
+// Read once: a theme change reloads the page
+let skinPrimaryColor = null;
 
 const TILE_ALIGNMENTS = {
   START: 'align-start',
@@ -95,7 +144,113 @@ export function getDisplaySettings(settings) {
 }
 
 export function getTemplateDisplaySettings(template) {
-  return getDisplaySettings({template});
+  const display = getDisplaySettings({template});
+  return template === 'CARDS' ? applyPreset(display, 'TILES') : display;
+}
+
+export function applyPreset(display, stylePreset) {
+  return {...display, ...PRESET_SETTINGS[stylePreset], stylePreset};
+}
+
+export function isCards(display) {
+  return display?.template === 'CARDS';
+}
+
+// The corners, top left first then clockwise
+export function getCorners(radius) {
+  const corners = String(radius).split('-').map(Number);
+  return corners.length === 4 ? corners : Array(4).fill(corners[0]);
+}
+
+export function getItemSize(display) {
+  return display.stylePreset === 'BUBBLES' ? BUBBLE_SIZE : display.iconSize + TILE_ICON_SPACING;
+}
+
+export function isCircle(display) {
+  return isCards(display) && Math.min(...getCorners(display.radius)) * 2 >= getItemSize(display);
+}
+
+// A circle has no room for a name
+export function isNameBelow(display) {
+  return isCards(display) && (display.namePosition === 'BELOW' || isCircle(display));
+}
+
+export function isCounterOnItem(display) {
+  return isCards(display) && display.badgeAnchor === 'ITEM';
+}
+
+// The top and x spacing of a counter centered on the item's rounded edge, at the top end corner. The item's 1px border
+// is out of the box the counter is placed in
+export function getItemCounterSpacing(display, rtl) {
+  const corners = getCorners(display.radius);
+  const radius = Math.min(rtl ? corners[0] : corners[1], getItemSize(display) / 2);
+  const inset = Math.round(radius * (1 - Math.SQRT1_2)) - 1;
+  return {top: `${inset - 10}px`, x: `${-inset - 10}px`};
+}
+
+// The color an item is filled with, empty for none: its app's own when asked for, else the list's, else the skin's
+// primary color, but in a Tiles list with one color for all, which an empty color leaves transparent
+export function getItemColor(display, application) {
+  if (!isCards(display)) {
+    return display?.color || '';
+  }
+  return display.appColors && application?.color
+    || display.color
+    || ((display.appColors || display.stylePreset === 'BUBBLES') && getSkinPrimaryColor())
+    || '';
+}
+
+// White or black, whichever contrasts more with the item's fill, so 4.5:1 at least. Null over no fill, or one that lets
+// more than half of the page through, for which the page's own colors stay
+export function getSymbolColor(display, application) {
+  const rgba = isCards(display) && parseColor(getItemColor(display, application));
+  if (!rgba || rgba[3] < 0.5) {
+    return null;
+  }
+  const luminance = rgba.slice(0, 3)
+    .map(channel => (channel * rgba[3] + 255 * (1 - rgba[3])) / 255)
+    .map(channel => (channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)))
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? '#FFFFFF' : '#000000';
+}
+
+// The style of an item of the Cards template
+export function getItemStyle(display, application) {
+  const color = getItemColor(display, application);
+  const rgba = display.stylePreset === 'BUBBLES' && parseColor(color);
+  return {
+    // The room of the focus border, so that focusing an item moves nothing. The fill goes under it
+    border: 'thin solid transparent',
+    backgroundColor: !rgba && color || 'transparent',
+    backgroundImage: rgba ? `linear-gradient(135deg, ${mixColor(rgba, 255, 0.12)}, ${mixColor(rgba, 0, 0.08)})` : 'none',
+    backgroundOrigin: 'border-box',
+    borderRadius: getCorners(display.radius).map(corner => `${corner}px`).join(' '),
+  };
+}
+
+// The channels of a #RRGGBB or #RRGGBBAA color, null for another
+function parseColor(color) {
+  const channels = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i.exec(color || '');
+  return channels && [1, 2, 3].map(index => parseInt(channels[index], 16)).concat(channels[4] ? parseInt(channels[4], 16) / 255 : 1);
+}
+
+function mixColor(rgba, channel, ratio) {
+  return `rgba(${rgba.slice(0, 3).map(value => Math.round(value + (channel - value) * ratio)).join(', ')}, ${rgba[3]})`;
+}
+
+// The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
+export function getSkinPrimaryColor() {
+  if (!skinPrimaryColor) {
+    const probe = document.createElement('span');
+    probe.style.color = `var(--allPagesPrimaryColor, ${DEFAULT_PRIMARY_COLOR})`;
+    document.body.appendChild(probe);
+    const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
+    probe.remove();
+    skinPrimaryColor = channels
+      ? `#${channels.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()}`
+      : DEFAULT_PRIMARY_COLOR;
+  }
+  return skinPrimaryColor;
 }
 
 export function getTemplateShowHeader(template) {
@@ -138,17 +293,18 @@ export function getTileClass(displaySettings, hover, focused) {
     // Stretched to the height of its line, a Row or Cards tile places its content as Vertical alignment says
     [`d-flex ${TILE_ALIGNMENTS[displaySettings.vAlign] || 'align-center'}`]: displaySettings.template !== 'COLUMN',
     'rounded-pill px-4 py-2': displaySettings.template === 'ROW',
-    // The card's own corners, carried by the class so that the lifted face keeps them
-    'pa-2 rounded': displaySettings.template === 'CARDS',
+    'pa-2': displaySettings.template === 'CARDS',
     'px-2 py-1': displaySettings.template === 'COLUMN',
     'border-color-black': focused,
   };
 }
 
-export function getTileStyle(displaySettings) {
+export function getTileStyle(displaySettings, application) {
   if (!displaySettings) {
     return null;
-  } else if (displaySettings.outlined) {
+  } else if (isCards(displaySettings)) {
+    return getItemStyle(displaySettings, application);
+  } else if (isOutlined(displaySettings)) {
     // No fill, and never the transparent class: it makes the border transparent as well
     return {border: `thin solid ${displaySettings.color || `var(${BORDER_COLOR_VARIABLE})`}`, backgroundColor: 'transparent'};
   } else {
@@ -156,6 +312,11 @@ export function getTileStyle(displaySettings) {
     // either, set inline: in the settings drawer, a clickable card is white otherwise
     return {border: 'thin solid transparent', backgroundColor: displaySettings.color || 'transparent'};
   }
+}
+
+// Offered, and read, in a Row only
+export function isOutlined(displaySettings) {
+  return displaySettings?.template === 'ROW' && !!displaySettings.outlined;
 }
 
 // The skin's border color as the color picker emits a color (#RRGGBBAA, upper case), for the settings to show the
@@ -183,17 +344,19 @@ export function getLiftedSlotStyle(size) {
 }
 
 // A tile filled with its color, whose name keeps the page's text color over it
-export function isFilledTile(displaySettings) {
-  return !!displaySettings && !displaySettings.outlined && !!displaySettings.color;
+export function isFilledTile(displaySettings, application) {
+  return !!displaySettings && !isOutlined(displaySettings) && !!getItemColor(displaySettings, application);
 }
 
 // The style of a tile lifted over the page: what lies under it must not show through, so it is painted on the
 // ground of the page's menus, with the tile's own color over it when filled
-export function getLiftedTileStyle(displaySettings) {
-  const color = isFilledTile(displaySettings) && displaySettings.color;
+export function getLiftedTileStyle(displaySettings, application) {
+  const color = isFilledTile(displaySettings, application) && getItemColor(displaySettings, application);
+  const style = getTileStyle(displaySettings, application);
+  const gradient = style.backgroundImage !== 'none' && style.backgroundImage;
   return {
-    ...getTileStyle(displaySettings),
+    ...style,
     backgroundColor: 'var(--allPagesBaseBackground, #FFFFFF)',
-    backgroundImage: color ? `linear-gradient(${color}, ${color})` : 'none',
+    backgroundImage: gradient || (color ? `linear-gradient(${color}, ${color})` : 'none'),
   };
 }

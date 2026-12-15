@@ -814,6 +814,22 @@ public class ApplicationCenterServiceTest {
   }
 
   @Test
+  void createAndUpdateApplicationCheckItsColor() {
+    for (String color : List.of("red", "#FFF", "#7B61FF80", "#7B61FG", "#7B61FF;")) {
+      Application application = application();
+      application.setColor(color);
+      assertEquals(ApplicationCenterService.INVALID_COLOR_MESSAGE,
+                   assertThrows(IllegalArgumentException.class,
+                                () -> applicationCenterService.createApplication(application)).getMessage(),
+                   color);
+      assertEquals(ApplicationCenterService.INVALID_COLOR_MESSAGE,
+                   assertThrows(IllegalArgumentException.class,
+                                () -> applicationCenterService.updateApplication(application)).getMessage(),
+                   color);
+    }
+  }
+
+  @Test
   @SneakyThrows
   void updatePersonalApplication() {
     assertThrows(IllegalArgumentException.class,
@@ -1827,6 +1843,7 @@ public class ApplicationCenterServiceTest {
 
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star\"><img src=x>"));
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star;color:red"));
+    assertContextApplicationRefused(ApplicationCenterService.INVALID_COLOR_MESSAGE, form -> form.setColor("red;background:url(x)"));
     assertContextApplicationRefused(ApplicationCenterService.INVALID_HELP_PAGE_URL_MESSAGE,
                                     form -> form.setHelpPageURL("javascript:alert(1)"));
   }
@@ -3469,6 +3486,7 @@ public class ApplicationCenterServiceTest {
                            null,
                            false,
                            false,
+                           null,
                            null,
                            null);
   }

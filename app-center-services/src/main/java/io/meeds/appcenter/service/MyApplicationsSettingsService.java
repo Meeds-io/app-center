@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -135,6 +136,32 @@ public class MyApplicationsSettingsService {
 
   public static final String  OUTLINED                  = "outlined";
 
+  /** The look last applied to the CARDS template's items, which fixes their size and fill: TILES or BUBBLES. */
+  public static final String  STYLE_PRESET              = "stylePreset";
+
+  public static final String  PRESET_TILES              = "TILES";
+
+  public static final String  PRESET_BUBBLES            = "BUBBLES";
+
+  /** The corners of a card, in pixels: one value, or top left, top right, bottom right and bottom left joined by '-'. */
+  public static final String  RADIUS                    = "radius";
+
+  /** Whether each card takes its app's own color, COLOR being the one of an app without any. */
+  public static final String  APP_COLORS                = "appColors";
+
+  public static final String  NAME_POSITION             = "namePosition";
+
+  public static final String  NAME_INSIDE               = "INSIDE";
+
+  public static final String  NAME_BELOW                = "BELOW";
+
+  /** What carries an app's counter on a card: the card, ITEM, or its ICON. */
+  public static final String  BADGE_ANCHOR              = "badgeAnchor";
+
+  public static final String  BADGE_ITEM                = "ITEM";
+
+  public static final String  BADGE_ICON                = "ICON";
+
   public static final String  H_ALIGN                   = "hAlign";
 
   public static final String  V_ALIGN                   = "vAlign";
@@ -148,6 +175,8 @@ public class MyApplicationsSettingsService {
   public static final int     MIN_ICON_SIZE             = 12;
 
   public static final int     MAX_ICON_SIZE             = 60;
+
+  public static final int     MAX_RADIUS                = 120;
 
   /** Most categories a Shortcuts portlet lists the apps of (D6). */
   public static final int     MAX_LISTED_CATEGORIES     = 100;
@@ -209,6 +238,8 @@ public class MyApplicationsSettingsService {
 
   private static final Pattern ID                       = Pattern.compile("^\\d{1,18}$");
 
+  private static final Pattern RADIUS_VALUE             = Pattern.compile("^\\d{1,3}(?:-\\d{1,3}-\\d{1,3}-\\d{1,3})?$");
+
   private static final Pattern COLOR_VALUE              = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
   /**
@@ -222,10 +253,15 @@ public class MyApplicationsSettingsService {
                                                                    SHOW_NAME,
                                                                    COLOR,
                                                                    OUTLINED,
+                                                                   STYLE_PRESET,
+                                                                   RADIUS,
+                                                                   APP_COLORS,
+                                                                   NAME_POSITION,
+                                                                   BADGE_ANCHOR,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
 
-  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED);
+  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS);
 
   /**
    * The configuration each template comes with, which the view applies to a
@@ -240,6 +276,17 @@ public class MyApplicationsSettingsService {
                                                                                  displayDefaults(false, true, true, 45, true, false, ALIGN_CENTER, ALIGN_CENTER),
                                                                                  TEMPLATE_COLUMN,
                                                                                  displayDefaults(true, true, true, 32, true, false, ALIGN_START, ALIGN_CENTER));
+
+  /** The reader of each setting of the CARDS template that holds a text, null for an invalid one. */
+  private static final Map<String, UnaryOperator<String>> TEXT_READERS =
+                                                                       Map.of(STYLE_PRESET,
+                                                                              MyApplicationsSettingsService::getStylePreset,
+                                                                              RADIUS,
+                                                                              MyApplicationsSettingsService::getRadius,
+                                                                              NAME_POSITION,
+                                                                              MyApplicationsSettingsService::getNamePosition,
+                                                                              BADGE_ANCHOR,
+                                                                              MyApplicationsSettingsService::getBadgeAnchor);
 
   private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
 
@@ -559,8 +606,8 @@ public class MyApplicationsSettingsService {
   }
 
   /**
-   * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName
-   * or outlined.
+   * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
+   * outlined or appColors.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -600,6 +647,34 @@ public class MyApplicationsSettingsService {
    */
   public static String getColor(String storedValue) {
     return storedValue != null && COLOR_VALUE.matcher(storedValue).matches() ? storedValue : "";
+  }
+
+  public static String getStylePreset(String storedValue) {
+    return StringUtils.equalsAny(storedValue, PRESET_TILES, PRESET_BUBBLES) ? storedValue : null;
+  }
+
+  public static String getNamePosition(String storedValue) {
+    return StringUtils.equalsAny(storedValue, NAME_INSIDE, NAME_BELOW) ? storedValue : null;
+  }
+
+  public static String getBadgeAnchor(String storedValue) {
+    return StringUtils.equalsAny(storedValue, BADGE_ITEM, BADGE_ICON) ? storedValue : null;
+  }
+
+  /**
+   * Reads stored corners: one radius, or the four of {@link #RADIUS}.
+   *
+   * @param storedValue the radius preference
+   * @return the corners without leading zeros, null for any other value, one
+   *         over {@link #MAX_RADIUS} included, which the template's default
+   *         replaces
+   */
+  public static String getRadius(String storedValue) {
+    if (storedValue == null || !RADIUS_VALUE.matcher(storedValue).matches()) {
+      return null;
+    }
+    List<Integer> corners = Arrays.stream(storedValue.split("-")).map(Integer::valueOf).toList();
+    return corners.stream().allMatch(corner -> corner <= MAX_RADIUS) ? StringUtils.join(corners, "-") : null;
   }
 
   /**
@@ -679,6 +754,8 @@ public class MyApplicationsSettingsService {
       return getIconSize(storedValue);
     } else if (COLOR.equals(setting)) {
       return getColor(storedValue);
+    } else if (TEXT_READERS.containsKey(setting)) {
+      return TEXT_READERS.get(setting).apply(storedValue);
     } else {
       return getAlignment(storedValue);
     }
@@ -700,6 +777,11 @@ public class MyApplicationsSettingsService {
     defaults.put(SHOW_NAME, showName);
     defaults.put(COLOR, "");
     defaults.put(OUTLINED, outlined);
+    defaults.put(STYLE_PRESET, PRESET_TILES);
+    defaults.put(RADIUS, "8");
+    defaults.put(APP_COLORS, false);
+    defaults.put(NAME_POSITION, NAME_INSIDE);
+    defaults.put(BADGE_ANCHOR, BADGE_ICON);
     defaults.put(H_ALIGN, hAlign);
     defaults.put(V_ALIGN, vAlign);
     return Collections.unmodifiableMap(defaults);
@@ -1116,6 +1198,12 @@ public class MyApplicationsSettingsService {
     if (color != null && (color.isEmpty() || COLOR_VALUE.matcher(color).matches())) {
       settings.put(COLOR, color);
     }
+    TEXT_READERS.forEach((setting, reader) -> {
+      String value = reader.apply(StringUtils.trim(parameters.get(setting)));
+      if (value != null) {
+        settings.put(setting, value);
+      }
+    });
     for (String alignmentKey : List.of(H_ALIGN, V_ALIGN)) {
       String alignment = getAlignment(StringUtils.trim(parameters.get(alignmentKey)));
       if (alignment != null) {

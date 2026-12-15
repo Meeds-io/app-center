@@ -71,7 +71,7 @@ export default {
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it
       return this.lift && {
-        ...getLiftedTileStyle(this.displaySettings),
+        ...getLiftedTileStyle(this.displaySettings, this.application),
         position: 'fixed',
         top: `${this.lift.top}px`,
         left: `${this.lift.left}px`,

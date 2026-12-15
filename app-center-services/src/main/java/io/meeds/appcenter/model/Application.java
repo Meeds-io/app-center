@@ -106,6 +106,9 @@ public class Application {
    */
   private Long            contextSpaceId;
 
+  /** The color of the application's icon, #RRGGBB, null for none. */
+  private String          color;
+
   /**
    * Copies every field, the permissions and category ids into new lists, so
    * that decorating or changing the copy never writes into the instance the
@@ -140,7 +143,8 @@ public class Application {
          application.isAllowStick(),
          application.isAllowDetach(),
          application.getContextSettingName(),
-         application.getContextSpaceId());
+         application.getContextSpaceId(),
+         application.getColor());
   }
 
   /**

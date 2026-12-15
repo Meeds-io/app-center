@@ -691,6 +691,13 @@ public class ApplicationCenterStorageTest {
     }
   }
 
+  @Test
+  void createApplicationStoresAndReadsItsColor() {
+    Application created = applicationCenterStorage.createApplication(application(null));
+    verify(applicationDAO).save(argThat(saved -> "#E0569B".equals(saved.getColor())));
+    assertEquals("#E0569B", created.getColor());
+  }
+
   private ApplicationEntity applicationEntity(Long id) {
     return new ApplicationEntity(id,
                                  TITLE + "1",
@@ -717,6 +724,7 @@ public class ApplicationCenterStorageTest {
                                  false,
                                  null,
                                  null,
+                                 "#7B61FF",
                                  null);
   }
 
@@ -755,7 +763,8 @@ public class ApplicationCenterStorageTest {
                            false,
                            false,
                            null,
-                           null);
+                           null,
+                           "#E0569B");
   }
 
 }

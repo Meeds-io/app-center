@@ -28,10 +28,14 @@ import MyApplicationsCog from './components/view/MyApplicationsCog.vue';
 import MyApplicationItem from './components/view/MyApplicationItem.vue';
 import MyApplicationItemContent from './components/view/MyApplicationItemContent.vue';
 import MyApplicationItemFace from './components/view/MyApplicationItemFace.vue';
+import MyApplicationItemShape from './components/view/MyApplicationItemShape.vue';
 import MyApplicationsSettingsDrawer from './components/settings/MyApplicationsSettingsDrawer.vue';
 import MyApplicationsListingStep from './components/settings/MyApplicationsListingStep.vue';
 import MyApplicationsDisplayStep from './components/settings/MyApplicationsDisplayStep.vue';
 import MyApplicationsDisplayOptions from './components/settings/MyApplicationsDisplayOptions.vue';
+import MyApplicationsCardsOptions from './components/settings/MyApplicationsCardsOptions.vue';
+import MyApplicationsOptionSwitch from './components/settings/MyApplicationsOptionSwitch.vue';
+import MyApplicationsRadiusInput from './components/settings/MyApplicationsRadiusInput.vue';
 import MyApplicationsApplicationSuggester from './components/settings/MyApplicationsApplicationSuggester.vue';
 import MyApplicationsCategoryList from './components/settings/MyApplicationsCategoryList.vue';
 
@@ -49,10 +53,14 @@ const components = {
   'my-application-item': MyApplicationItem,
   'my-application-item-content': MyApplicationItemContent,
   'my-application-item-face': MyApplicationItemFace,
+  'my-application-item-shape': MyApplicationItemShape,
   'my-applications-settings-drawer': MyApplicationsSettingsDrawer,
   'my-applications-listing-step': MyApplicationsListingStep,
   'my-applications-display-step': MyApplicationsDisplayStep,
   'my-applications-display-options': MyApplicationsDisplayOptions,
+  'my-applications-cards-options': MyApplicationsCardsOptions,
+  'my-applications-option-switch': MyApplicationsOptionSwitch,
+  'my-applications-radius-input': MyApplicationsRadiusInput,
   'my-applications-application-suggester': MyApplicationsApplicationSuggester,
   'my-applications-category-list': MyApplicationsCategoryList,
 };
