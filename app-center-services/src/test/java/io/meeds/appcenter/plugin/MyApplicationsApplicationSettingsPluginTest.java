@@ -204,6 +204,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "radius",
                          "app_colors",
                          "name_position",
+                         "transparent",
                          "border",
                          "h_align",
                          "v_align"),
@@ -336,6 +337,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("app_colors", "true"), "value is not accepted for app_colors");
     assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("transparent", "true"), "value is not accepted for transparent");
     assertRefused(context, Map.of("border", "true"), "value is not accepted for border");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
@@ -694,6 +696,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "icon_size", 26,
                         "app_colors", true,
                         "name_position", "BELOW",
+                        "transparent", true,
                         "border", true));
     verify(applicationSettingsService).updatePreferences(context,
                                                          Map.of("stylePreset", "BUBBLES",
@@ -701,6 +704,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                                 "iconSize", "26",
                                                                 "appColors", "true",
                                                                 "namePosition", "BELOW",
+                                                                "transparent", "true",
                                                                 "border", "true"));
   }
 

@@ -21,7 +21,7 @@
 <template>
   <div
     :aria-label="$t('appCenter.adminSetupForm.appColor')"
-    class="d-flex flex-wrap align-center"
+    class="d-flex flex-wrap align-center text-start"
     role="group">
     <v-btn
       :title="$t('appCenter.adminSetupForm.appColor.none')"
@@ -29,8 +29,8 @@
       :aria-pressed="String(!value)"
       :class="!value && 'border-color-black'"
       class="application-color-none border-color me-2"
-      width="28"
-      height="28"
+      width="30"
+      height="30"
       icon
       @click="$emit('input', null)">
       <v-icon size="14" class="icon-default-color">fa-ban</v-icon>
@@ -43,9 +43,9 @@
       :aria-pressed="String(isSelected(color))"
       :color="color"
       class="application-color-suggestion me-2"
-      width="28"
-      height="28"
-      min-width="28"
+      width="30"
+      height="30"
+      min-width="30"
       depressed
       fab
       @click="$emit('input', color)">
@@ -59,8 +59,8 @@
     <color-picker
       :value="value"
       :label="$t('appCenter.adminSetupForm.appColor.custom')"
-      class="application-color-custom mt-2"
-      swatch-size="28px"
+      class="application-color-custom text-start mt-2"
+      swatch-size="30px"
       opaque
       @input="$emit('input', $event)" />
   </div>

@@ -26,7 +26,7 @@ export const MAX_ICON_SIZE = 80;
 
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
-  'stylePreset', 'radius', 'appColors', 'namePosition', 'border', 'hAlign', 'vAlign'];
+  'stylePreset', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hAlign', 'vAlign'];
 
 export const PRESETS = ['BUBBLES', 'TILES'];
 
@@ -55,6 +55,7 @@ const TEMPLATE_DEFAULTS = {
     radius: '8',
     appColors: false,
     namePosition: 'INSIDE',
+    transparent: false,
     border: false,
     hAlign: 'CENTER',
     vAlign: 'CENTER',
@@ -72,6 +73,7 @@ const TEMPLATE_DEFAULTS = {
     radius: '8',
     appColors: false,
     namePosition: 'INSIDE',
+    transparent: false,
     border: false,
     hAlign: 'CENTER',
     vAlign: 'CENTER',
@@ -90,6 +92,7 @@ const TEMPLATE_DEFAULTS = {
     radius: '8',
     appColors: false,
     namePosition: 'INSIDE',
+    transparent: false,
     border: false,
     hAlign: 'START',
     vAlign: 'CENTER',
@@ -103,6 +106,7 @@ const PRESET_SETTINGS = {
     iconSize: 26,
     appColors: true,
     namePosition: 'BELOW',
+    transparent: false,
     border: true,
   },
   TILES: {
@@ -110,6 +114,7 @@ const PRESET_SETTINGS = {
     iconSize: 45,
     appColors: false,
     namePosition: 'INSIDE',
+    transparent: false,
     border: false,
   },
 };
@@ -186,7 +191,7 @@ export function isNameBelow(display) {
 }
 
 export function isBordered(display) {
-  return isCards(display) && !!display.border;
+  return isCards(display) && !!display.border && !display.transparent;
 }
 
 // The top and x spacing of a counter centered on the item's rounded edge, at the top end corner. The item's 1px border
@@ -201,7 +206,9 @@ export function getItemCounterSpacing(display, rtl) {
 // The color an item is filled with, empty for none. A bubble takes its app's own when asked for, else the list's, else
 // the skin's primary color
 export function getItemColor(display, application) {
-  if (!isBubbles(display)) {
+  if (isCards(display) && display.transparent) {
+    return '';
+  } else if (!isBubbles(display)) {
     return !isOutlined(display) && display?.color || '';
   }
   return getAppColor(display, application) || display.color || getSkinPrimaryColor();
@@ -211,7 +218,7 @@ export function getItemColor(display, application) {
 // color gives way to the most readable one
 export function getSymbolColor(display, application) {
   const fill = getItemColor(display, application);
-  if (isBubbles(display)) {
+  if (fill && isBubbles(display)) {
     return getReadableColor(fill);
   } else if (!display?.appColors) {
     return null;
@@ -274,7 +281,7 @@ export function getItemStyle(display, application) {
     // The room of the focus border, so that focusing an item moves nothing. The fill goes under it
     border: 'thin solid transparent',
     backgroundColor: !rgba && color || 'transparent',
-    backgroundImage: rgba ? `linear-gradient(135deg, ${mixColor(rgba, 255, 0.12)}, ${mixColor(rgba, 0, 0.08)})` : 'none',
+    backgroundImage: rgba ? getGradient(color, rgba) : 'none',
     backgroundOrigin: 'border-box',
     borderRadius: getCorners(display.radius).map(corner => `${corner}px`).join(' '),
     ...(isBordered(display) && {boxShadow: ITEM_BORDER}),
@@ -285,6 +292,12 @@ export function getItemStyle(display, application) {
 function parseColor(color) {
   const channels = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i.exec(color || '');
   return channels && [1, 2, 3].map(index => parseInt(channels[index], 16)).concat(channels[4] ? parseInt(channels[4], 16) / 255 : 1);
+}
+
+// Shaded away from the symbol's color only: the symbol contrasts with every part at least as much as with the color itself
+function getGradient(color, rgba) {
+  const [from, to] = getReadableColor(color) === WHITE ? [color, mixColor(rgba, 0, 0.2)] : [mixColor(rgba, 255, 0.2), color];
+  return `linear-gradient(135deg, ${from}, ${to})`;
 }
 
 function mixColor(rgba, channel, ratio) {

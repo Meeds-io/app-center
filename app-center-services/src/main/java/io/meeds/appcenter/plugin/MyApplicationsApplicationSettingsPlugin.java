@@ -138,6 +138,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               NAME_POSITION             = "name_position";
 
+  public static final String               TRANSPARENT               = "transparent";
+
   public static final String               BORDER                    = "border";
 
   public static final String               H_ALIGN                   = "h_align";
@@ -262,7 +264,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " Setting a template keeps the other display options as stored, where the drawer's pick"
                                   + " resets them to the template's defaults"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
-    properties.put(LIST_IN_ROW, booleanSchema("Keeps the apps on one line; a COLUMN template lists one app per line whatever it says"));
+    properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
     properties.put(ICON_SIZE,
                    integerSchema(MyApplicationsSettingsService.MIN_ICON_SIZE,
@@ -271,14 +273,15 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
                    stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"
-                       + " with the skin's border color when outlined"));
-    properties.put(OUTLINED, booleanSchema("Borders the tiles with the color instead of filling them; ROW template only"));
+                       + " with the skin's border color when outlined, or the theme's primary color with the BUBBLES style_preset"));
+    properties.put(OUTLINED, booleanSchema("ROW template only: borders the tiles with the color instead of filling them"));
     properties.put(STYLE_PRESET,
                    enumSchema(STYLE_PRESETS,
                               "CARDS template only: the item size and fill, TILES sized to its content with a flat color,"
                                   + " BUBBLES 64 pixels with a gradient. The drawer's pick also sets, for BUBBLES, radius 32,"
-                                  + " icon_size 26, app_colors true, name_position BELOW and border true; for TILES, radius 8,"
-                                  + " icon_size 45, app_colors false, name_position INSIDE and border false. Give them along"));
+                                  + " icon_size 26, app_colors true, name_position BELOW, transparent false and border true; for TILES, radius 8,"
+                                  + " icon_size 45, app_colors false, name_position INSIDE, transparent false and border false."
+                                  + " Give them along"));
     properties.put(RADIUS,
                    stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
                        + ", one value or top left, top right, bottom right and bottom left joined by '-', such as 8-8-0-0;"
@@ -287,6 +290,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                    booleanSchema("Colors each icon with its app's own color, the names and the uploaded images being unchanged; with"
                        + " the BUBBLES style_preset, fills the item with it instead, color being the one of an app without any"));
     properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
+    properties.put(TRANSPARENT,
+                   booleanSchema("CARDS template only: no fill and no border around the items, whatever color and border say"));
     properties.put(BORDER, booleanSchema("CARDS template only: draws a light ring of 8 pixels around each item"));
     properties.put(H_ALIGN,
                    enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
@@ -898,6 +903,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(RADIUS, MyApplicationsSettingsService.RADIUS);
     options.put(APP_COLORS, MyApplicationsSettingsService.APP_COLORS);
     options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);
+    options.put(TRANSPARENT, MyApplicationsSettingsService.TRANSPARENT);
     options.put(BORDER, MyApplicationsSettingsService.BORDER);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);

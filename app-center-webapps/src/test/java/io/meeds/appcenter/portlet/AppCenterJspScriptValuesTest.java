@@ -53,6 +53,7 @@ class AppCenterJspScriptValuesTest {
                                                            "showName",
                                                            "outlined",
                                                            "appColors",
+                                                           "transparent",
                                                            "border",
                                                            "canEdit",
                                                            "allowHide",

@@ -168,7 +168,7 @@ export default {
       return this.display.template === 'COLUMN';
     },
     inRow() {
-      return !this.isColumn && this.display.listInRow;
+      return this.display.template === 'ROW' || (isCards(this.display) && this.display.listInRow);
     },
     hAlign() {
       return MARGINS[this.display.hAlign] ? this.display.hAlign : 'CENTER';

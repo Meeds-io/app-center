@@ -18,17 +18,27 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 -->
 
+<!-- A line of the display options: a label with its switch, or with the control given in the slot -->
 <template>
   <div class="d-flex align-center justify-space-between mt-2">
-    <div class="v-label text-color">
-      {{ label }}
+    <div class="text-start me-2">
+      <div class="v-label text-color">
+        {{ label }}
+      </div>
+      <div v-if="hint" class="text-subtitle">
+        {{ hint }}
+      </div>
+    </div>
+    <div v-if="$slots.default" class="flex-shrink-0">
+      <slot></slot>
     </div>
     <v-switch
+      v-else-if="value !== null"
       :input-value="value"
       :disabled="disabled"
       :aria-label="label"
       color="primary"
-      class="pa-0 my-auto"
+      class="pa-0 my-auto flex-shrink-0"
       hide-details
       @change="$emit('input', !!$event)" />
   </div>
@@ -41,9 +51,14 @@ export default {
       type: String,
       default: null,
     },
+    hint: {
+      type: String,
+      default: null,
+    },
+    // The switch's state, null for none
     value: {
       type: Boolean,
-      default: false,
+      default: null,
     },
     disabled: {
       type: Boolean,
