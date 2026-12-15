@@ -44,7 +44,7 @@
   String radius = MyApplicationsSettingsService.getRadius(preferences.getValue(MyApplicationsSettingsService.RADIUS, null));
   Boolean appColors = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.APP_COLORS, null));
   String namePosition = MyApplicationsSettingsService.getNamePosition(preferences.getValue(MyApplicationsSettingsService.NAME_POSITION, null));
-  String badgeAnchor = MyApplicationsSettingsService.getBadgeAnchor(preferences.getValue(MyApplicationsSettingsService.BADGE_ANCHOR, null));
+  Boolean border = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.BORDER, null));
   String hAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.H_ALIGN, null));
   String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
@@ -78,7 +78,7 @@
         radius: <%=scriptString(radius)%>,
         appColors: <%=appColors%>,
         namePosition: <%=scriptString(namePosition)%>,
-        badgeAnchor: <%=scriptString(badgeAnchor)%>,
+        border: <%=border%>,
         hAlign: <%=scriptString(hAlign)%>,
         vAlign: <%=scriptString(vAlign)%>,
         headerTitle: <%=scriptString(headerTitle)%>,

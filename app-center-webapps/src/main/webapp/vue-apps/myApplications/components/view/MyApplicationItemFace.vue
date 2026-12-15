@@ -32,7 +32,7 @@
   </div>
 </template>
 <script>
-import {getLiftedTileStyle, getTileClass} from '../../myApplicationsDisplay.js';
+import {getLiftedTileStyle, getTileClass, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -66,7 +66,7 @@ export default {
       return this.displaySettings.template === 'ROW' || this.displaySettings.template === 'CARDS';
     },
     faceClass() {
-      return this.lift ? [getTileClass(this.displaySettings, true, this.focused), 'elevation-2'] : 'full-width';
+      return this.lift ? [getTileClass(this.displaySettings, true, this.focused), !isBordered(this.displaySettings) && 'elevation-2'] : 'full-width';
     },
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it

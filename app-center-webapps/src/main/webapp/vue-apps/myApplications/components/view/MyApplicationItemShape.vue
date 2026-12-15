@@ -22,7 +22,7 @@
 <template>
   <div class="d-flex flex-column align-center full-width">
     <div
-      :class="[focused && 'border-color-black', hover && 'elevation-2']"
+      :class="[focused && 'border-color-black', hover && !bordered && 'elevation-2']"
       :style="shapeStyle"
       class="my-application-item-shape position-relative d-flex align-center border-box-sizing flex-shrink-0">
       <my-application-item-content
@@ -35,7 +35,8 @@
       bottom>
       <template #activator="{ on }">
         <span
-          class="text-truncate text-color max-width-fit mt-2"
+          :class="bordered ? 'mt-4' : 'mt-2'"
+          class="text-truncate text-color max-width-fit"
           v-on="on">
           {{ application.title }}
         </span>
@@ -45,7 +46,7 @@
   </div>
 </template>
 <script>
-import {getItemSize, getItemStyle} from '../../myApplicationsDisplay.js';
+import {getItemSize, getItemStyle, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -71,6 +72,10 @@ export default {
     },
   },
   computed: {
+    // Drawn as a shadow, which an elevation would replace
+    bordered() {
+      return isBordered(this.displaySettings);
+    },
     shapeSettings() {
       return {...this.displaySettings, showName: false};
     },

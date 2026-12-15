@@ -138,7 +138,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               NAME_POSITION             = "name_position";
 
-  public static final String               BADGE_ANCHOR              = "badge_anchor";
+  public static final String               BORDER                    = "border";
 
   public static final String               H_ALIGN                   = "h_align";
 
@@ -161,9 +161,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   private static final List<String>        NAME_POSITIONS            = List.of(MyApplicationsSettingsService.NAME_INSIDE,
                                                                                MyApplicationsSettingsService.NAME_BELOW);
-
-  private static final List<String>        BADGE_ANCHORS             = List.of(MyApplicationsSettingsService.BADGE_ITEM,
-                                                                               MyApplicationsSettingsService.BADGE_ICON);
 
   private static final List<String>        LISTING_MODES             =
                                                          List.of(MyApplicationsSettingsService.LISTING_MODE_FAVORITES,
@@ -279,18 +276,18 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(STYLE_PRESET,
                    enumSchema(STYLE_PRESETS,
                               "CARDS template only: the item size and fill, TILES sized to its content with a flat color,"
-                                  + " BUBBLES 112 pixels with a gradient. The drawer's pick also sets, for BUBBLES, radius 56,"
-                                  + " icon_size 44, app_colors true and name_position BELOW; for TILES, radius 8, icon_size 45,"
-                                  + " app_colors false and name_position INSIDE; for both, badge_anchor ITEM. Give them along"));
+                                  + " BUBBLES 64 pixels with a gradient. The drawer's pick also sets, for BUBBLES, radius 32,"
+                                  + " icon_size 26, app_colors true, name_position BELOW and border true; for TILES, radius 8,"
+                                  + " icon_size 45, app_colors false, name_position INSIDE and border false. Give them along"));
     properties.put(RADIUS,
                    stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
                        + ", one value or top left, top right, bottom right and bottom left joined by '-', such as 8-8-0-0;"
                        + " half the item size or more makes a circle, whose name is below it"));
     properties.put(APP_COLORS,
-                   booleanSchema("CARDS template only: fills each item with its app's own color, color being the one of an app"
-                       + " without any"));
+                   booleanSchema("Colors each icon with its app's own color, the names and the uploaded images being unchanged; with"
+                       + " the BUBBLES style_preset, fills the item with it instead, color being the one of an app without any"));
     properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
-    properties.put(BADGE_ANCHOR, enumSchema(BADGE_ANCHORS, "CARDS template only: what carries the unread counter"));
+    properties.put(BORDER, booleanSchema("CARDS template only: draws a light ring of 8 pixels around each item"));
     properties.put(H_ALIGN,
                    enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
     properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "Vertical alignment of a tile's content, START being the top"));
@@ -622,7 +619,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     case H_ALIGN, V_ALIGN -> toValue(value, option, ALIGNMENTS);
     case STYLE_PRESET -> toValue(value, option, STYLE_PRESETS);
     case NAME_POSITION -> toValue(value, option, NAME_POSITIONS);
-    case BADGE_ANCHOR -> toValue(value, option, BADGE_ANCHORS);
     case RADIUS -> toRadius(value);
     default -> toBoolean(value, option);
     };
@@ -902,7 +898,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(RADIUS, MyApplicationsSettingsService.RADIUS);
     options.put(APP_COLORS, MyApplicationsSettingsService.APP_COLORS);
     options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);
-    options.put(BADGE_ANCHOR, MyApplicationsSettingsService.BADGE_ANCHOR);
+    options.put(BORDER, MyApplicationsSettingsService.BORDER);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);
     return options;

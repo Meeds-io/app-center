@@ -48,6 +48,11 @@
       :disabled="disabled"
       class="mt-2"
       @input="$emit('update', 'radius', $event)" />
+    <my-applications-option-switch
+      :label="$t('myApplications.border.label')"
+      :value="display.border"
+      :disabled="disabled"
+      @input="$emit('update', 'border', $event)" />
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.group.icon') }}
     </div>
@@ -82,7 +87,7 @@
       @input="$emit('update', 'appColors', $event)" />
     <div class="d-flex align-center justify-space-between mt-2">
       <div class="v-label text-color">
-        {{ display.appColors ? $t('myApplications.fallbackColor.label') : $t('myApplications.color.label') }}
+        {{ bubbles && display.appColors ? $t('myApplications.fallbackColor.label') : $t('myApplications.color.label') }}
       </div>
       <div>
         <color-picker
@@ -95,7 +100,7 @@
       </div>
     </div>
     <div class="text-color font-weight-bold mt-4">
-      {{ $t('myApplications.group.namesAndBadge') }}
+      {{ $t('myApplications.group.names') }}
     </div>
     <my-applications-option-switch
       :label="$t('myApplications.showName.label')"
@@ -114,20 +119,6 @@
         @change="$emit('update', 'namePosition', $event.target.value)">
         <option :disabled="circle" value="INSIDE">{{ $t('myApplications.namePosition.INSIDE') }}</option>
         <option value="BELOW">{{ $t('myApplications.namePosition.BELOW') }}</option>
-      </select>
-    </div>
-    <div class="d-flex align-center justify-space-between mt-2">
-      <label :for="`badgeAnchor${_uid}`" class="v-label text-color">
-        {{ $t('myApplications.badgeAnchor.label') }}
-      </label>
-      <select
-        :id="`badgeAnchor${_uid}`"
-        :value="display.badgeAnchor"
-        :disabled="disabled"
-        class="width-auto ignore-vuetify-classes my-0"
-        @change="$emit('update', 'badgeAnchor', $event.target.value)">
-        <option value="ITEM">{{ $t('myApplications.badgeAnchor.ITEM') }}</option>
-        <option value="ICON">{{ $t('myApplications.badgeAnchor.ICON') }}</option>
       </select>
     </div>
   </div>
@@ -167,7 +158,10 @@ export default {
     },
     // The color the items take while none is set
     colorPlaceholder() {
-      return this.display.appColors || this.display.stylePreset === 'BUBBLES' ? this.primaryColor : null;
+      return this.bubbles ? this.primaryColor : null;
+    },
+    bubbles() {
+      return this.display.stylePreset === 'BUBBLES';
     },
   },
   created() {

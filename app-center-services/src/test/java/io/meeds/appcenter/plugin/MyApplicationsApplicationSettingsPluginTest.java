@@ -204,7 +204,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "radius",
                          "app_colors",
                          "name_position",
-                         "badge_anchor",
+                         "border",
                          "h_align",
                          "v_align"),
                  List.copyOf(properties.keySet()));
@@ -217,8 +217,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(1, maxApps.get("minimum"));
     assertEquals(100, maxApps.get("maximum"));
     Map<String, Object> iconSize = (Map<String, Object>) properties.get("icon_size");
-    assertEquals(12, iconSize.get("minimum"));
-    assertEquals(60, iconSize.get("maximum"));
+    assertEquals(16, iconSize.get("minimum"));
+    assertEquals(80, iconSize.get("maximum"));
     assertEquals("array", ((Map<String, Object>) properties.get("application_ids")).get("type"));
     assertEquals("array", ((Map<String, Object>) properties.get("category_ids")).get("type"));
     assertEquals("string", ((Map<String, Object>) properties.get("color")).get("type"));
@@ -326,7 +326,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("template", "List"), "value is not accepted for template");
     assertRefused(context, Map.of("show_icon", "true"), "value is not accepted for show_icon");
     assertRefused(context, Map.of("icon_size", 11), "value is not accepted for icon_size");
-    assertRefused(context, Map.of("icon_size", 61), "value is not accepted for icon_size");
+    assertRefused(context, Map.of("icon_size", 81), "value is not accepted for icon_size");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
     assertRefused(context, Map.of("color", "#ABC"), "value is not accepted for color");
     assertRefused(context, Map.of("color", 0), "value is not accepted for color");
@@ -336,7 +336,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("app_colors", "true"), "value is not accepted for app_colors");
     assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
-    assertRefused(context, Map.of("badge_anchor", "TILE"), "value is not accepted for badge_anchor");
+    assertRefused(context, Map.of("border", "true"), "value is not accepted for border");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
     assertRefused(context, Map.of("header_title", Map.of("en", "x".repeat(256))), "value is not accepted for header_title");
@@ -352,8 +352,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext context = context(Map.of("template", "ROW"), false);
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 1)));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 100)));
-    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 12, "color", "", "h_align", "START")));
-    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 60, "color", "#aabbccdd", "v_align", "END")));
+    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 16, "color", "", "h_align", "START")));
+    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 80, "color", "#aabbccdd", "v_align", "END")));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("header_title", Map.of("en", "x".repeat(255)))));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("category_ids", List.of(8, "9"))));
   }
@@ -690,18 +690,18 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext context = context(Map.of("template", "CARDS"), false);
     plugin.apply(context,
                  Map.of("style_preset", "BUBBLES",
-                        "radius", "56",
-                        "icon_size", 44,
+                        "radius", "32",
+                        "icon_size", 26,
                         "app_colors", true,
                         "name_position", "BELOW",
-                        "badge_anchor", "ITEM"));
+                        "border", true));
     verify(applicationSettingsService).updatePreferences(context,
                                                          Map.of("stylePreset", "BUBBLES",
-                                                                "radius", "56",
-                                                                "iconSize", "44",
+                                                                "radius", "32",
+                                                                "iconSize", "26",
                                                                 "appColors", "true",
                                                                 "namePosition", "BELOW",
-                                                                "badgeAnchor", "ITEM"));
+                                                                "border", "true"));
   }
 
   /**

@@ -36,10 +36,10 @@
       :width="template ? null : width"
       :max-width="template ? templateMaxWidth : maxWidth"
       :min-width="template === 'CARDS' ? cardWidth : null"
-      :min-height="bubble && !nameBelow ? cardWidth : null"
+      :min-height="bubbleMinHeight"
       :height="template ? null : height"
       :max-height="template ? null : maxHeight"
-      :elevation="hover && !lift && !nameBelow ? 2 : 0"
+      :elevation="elevation"
       link
       flat
       @keydown.enter="openApplication"
@@ -73,7 +73,7 @@
   </v-hover>
 </template>
 <script>
-import {getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isNameBelow} from '../../myApplicationsDisplay.js';
+import {getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -153,15 +153,28 @@ export default {
       }
       return this.template === 'CARDS' ? this.cardWidth : 240;
     },
-    bubble() {
-      return this.template === 'CARDS' && this.displaySettings.stylePreset === 'BUBBLES';
+    // The room of a name in a bubble, under its symbol
+    bubbleMinHeight() {
+      return this.template === 'CARDS' && this.displaySettings.stylePreset === 'BUBBLES' && !this.nameBelow
+        ? getItemSize(this.displaySettings) + 24 : null;
+    },
+    // The item's border is a shadow, which any elevation, 0 included, would replace
+    elevation() {
+      if (isBordered(this.displaySettings) && !this.nameBelow && !this.lift) {
+        return null;
+      }
+      return this.hover && !this.lift && !this.nameBelow ? 2 : 0;
     },
     // The name is under the item, which alone is filled, rounded and focused
     nameBelow() {
       return isNameBelow(this.displaySettings);
     },
     cardWidth() {
-      return this.nameBelow ? Math.max(114, getItemSize(this.displaySettings)) : 114;
+      const size = getItemSize(this.displaySettings);
+      if (this.nameBelow) {
+        return this.displaySettings.showName ? Math.max(114, size) : size;
+      }
+      return 114;
     },
     cardClass() {
       if (this.nameBelow) {

@@ -240,7 +240,13 @@
           <div class="mb-2">
             {{ $t('appCenter.adminSetupForm.appColor') }}
           </div>
+          <div
+            v-if="imageIcon"
+            class="text-sub-title mb-4">
+            {{ $t('appCenter.adminSetupForm.appColor.image') }}
+          </div>
           <app-center-color-input
+            v-else
             :value="application.color"
             class="mb-4"
             @input="$set(application, 'color', $event)" />
@@ -534,6 +540,9 @@ export default {
     loading: false
   }),
   computed: {
+    imageIcon() {
+      return !!(this.application?.imageUrl || this.uploadedImage?.uploadId);
+    },
     drawerTitle() {
       if (this.personal) {
         return this.application?.id
@@ -798,6 +807,12 @@ export default {
     },
   },
   watch: {
+    // A color does not apply to an uploaded image
+    imageIcon() {
+      if (this.imageIcon && this.application?.color) {
+        this.application.color = null;
+      }
+    },
     uploadedImage: {
       handler() {
         // Null once the image input is reset: a discarded upload is not sent
