@@ -58,8 +58,8 @@
     </v-btn>
     <color-picker
       :value="value"
-      :aria-label="$t('appCenter.adminSetupForm.appColor.custom')"
-      class="application-color-custom"
+      :label="$t('appCenter.adminSetupForm.appColor.custom')"
+      class="application-color-custom mt-2"
       swatch-size="28px"
       opaque
       @input="$emit('input', $event)" />
