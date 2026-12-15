@@ -121,7 +121,7 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_SEE_MORE             = "showSeeMore";
 
-  /** Whether the apps stay on one line, ignored by the COLUMN template. */
+  /** Whether the apps of the CARDS template stay on one line: a ROW always does, a COLUMN never. */
   public static final String  LIST_IN_ROW               = "listInRow";
 
   public static final String  SHOW_ICON                 = "showIcon";

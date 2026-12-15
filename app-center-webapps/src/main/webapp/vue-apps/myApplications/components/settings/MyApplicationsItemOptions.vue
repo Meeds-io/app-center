@@ -51,6 +51,7 @@
         <my-applications-radius-input
           :key="`radius-${version}`"
           :value="display.radius"
+          :default-value="defaultRadius"
           :disabled="disabled"
           @input="$emit('update', 'radius', $event)" />
         <my-applications-option
@@ -138,6 +139,7 @@ import {
   MAX_ICON_SIZE,
   MIN_ICON_SIZE,
   PRESETS,
+  getPresetRadius,
   getSkinBorderColor,
   getSkinPrimaryColor,
   isCards,
@@ -178,6 +180,9 @@ export default {
     },
     filledBubbles() {
       return this.cards && this.display.stylePreset === 'BUBBLES' && !this.display.transparent;
+    },
+    defaultRadius() {
+      return getPresetRadius(this.display.stylePreset);
     },
     circle() {
       return isCircle(this.display);

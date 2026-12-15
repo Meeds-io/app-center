@@ -23,7 +23,7 @@
   <div>
     <my-applications-option
       :label="$t('myApplications.radius.label')"
-      :hint="$t('myApplications.radius.hint')" />
+      :hint="$t('myApplications.radius.hint', {0: defaultValue})" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
@@ -78,6 +78,11 @@ export default {
   props: {
     // One radius, or the four corners joined by '-', top left first then clockwise
     value: {
+      type: String,
+      default: '8',
+    },
+    // The corners of the style preset, named in the hint
+    defaultValue: {
       type: String,
       default: '8',
     },
