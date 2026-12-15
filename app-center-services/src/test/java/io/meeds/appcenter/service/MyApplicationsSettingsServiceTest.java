@@ -35,6 +35,7 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_NAME
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_SEE_MORE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.STYLE_PRESET;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.TEMPLATE;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.TRANSPARENT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.V_ALIGN;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.LISTING_MODE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.LISTING_MODE_FAVORITES;
@@ -518,7 +519,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, BORDER)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, TRANSPARENT, BORDER)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -549,11 +550,13 @@ class MyApplicationsSettingsServiceTest {
                                                                                           RADIUS, "32",
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
+                                                                                          TRANSPARENT, "true",
                                                                                           BORDER, "true"));
     assertEquals("BUBBLES", display.get(STYLE_PRESET));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
+    assertEquals(true, display.get(TRANSPARENT));
     assertEquals(true, display.get(BORDER));
   }
 
@@ -1562,6 +1565,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(RADIUS, "8");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");
+    display.put(TRANSPARENT, false);
     display.put(BORDER, false);
     display.put(H_ALIGN, hAlign);
     display.put(V_ALIGN, vAlign);

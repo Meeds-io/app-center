@@ -21,9 +21,9 @@
 <!-- The layout's Rounded corners choice without its on/off switch, which social's styling inputs always show -->
 <template>
   <div>
-    <div class="v-label text-color">
-      {{ $t('myApplications.radius.label') }}
-    </div>
+    <my-applications-option
+      :label="$t('myApplications.radius.label')"
+      :hint="$t('myApplications.radius.hint')" />
     <v-radio-group
       :value="different"
       :disabled="disabled"

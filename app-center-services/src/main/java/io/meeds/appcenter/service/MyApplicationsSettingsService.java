@@ -131,7 +131,10 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_NAME                 = "showName";
 
-  /** The tiles' color, empty for none: a transparent tile, with the skin's border color when outlined. */
+  /**
+   * The tiles' color, empty for none: a transparent tile, with the skin's border color when outlined, or a bubble of
+   * the skin's primary color.
+   */
   public static final String  COLOR                     = "color";
 
   public static final String  OUTLINED                  = "outlined";
@@ -154,6 +157,9 @@ public class MyApplicationsSettingsService {
   public static final String  NAME_INSIDE               = "INSIDE";
 
   public static final String  NAME_BELOW                = "BELOW";
+
+  /** Whether the cards have neither fill nor border, whatever COLOR and BORDER say. */
+  public static final String  TRANSPARENT               = "transparent";
 
   /** Whether a light ring surrounds each card. */
   public static final String  BORDER                    = "border";
@@ -256,11 +262,19 @@ public class MyApplicationsSettingsService {
                                                                    RADIUS,
                                                                    APP_COLORS,
                                                                    NAME_POSITION,
+                                                                   TRANSPARENT,
                                                                    BORDER,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
 
-  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, BORDER);
+  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE,
+                                                                   LIST_IN_ROW,
+                                                                   SHOW_ICON,
+                                                                   SHOW_NAME,
+                                                                   OUTLINED,
+                                                                   APP_COLORS,
+                                                                   TRANSPARENT,
+                                                                   BORDER);
 
   /**
    * The configuration each template comes with, which the view applies to a
@@ -604,7 +618,7 @@ public class MyApplicationsSettingsService {
 
   /**
    * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
-   * outlined, appColors or border.
+   * outlined, appColors, transparent or border.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -774,6 +788,7 @@ public class MyApplicationsSettingsService {
     defaults.put(RADIUS, "8");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);
+    defaults.put(TRANSPARENT, false);
     defaults.put(BORDER, false);
     defaults.put(H_ALIGN, hAlign);
     defaults.put(V_ALIGN, vAlign);

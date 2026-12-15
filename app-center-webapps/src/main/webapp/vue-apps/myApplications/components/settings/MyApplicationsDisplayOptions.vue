@@ -20,70 +20,23 @@
 
 <template>
   <div>
-    <template v-for="option in options">
-      <div
-        :key="option.key"
-        class="d-flex align-center justify-space-between mt-2">
-        <div class="v-label text-color align-start">
-          {{ $t(option.label) }}
-        </div>
-        <div class="align-end">
-          <v-switch
-            :input-value="display[option.key]"
-            :disabled="disabled"
-            :aria-label="$t(option.label)"
-            color="primary"
-            class="pa-0 my-auto"
-            hide-details
-            @change="update(option.key, $event)" />
-        </div>
-      </div>
-      <my-applications-allow-hide-switch
-        v-if="option.key === 'showSeeMore'"
-        :key="`${option.key}-allow-hide`"
-        :value="allowHide"
-        :disabled="disabled"
-        @input="$emit('update:allow-hide', $event)" />
-      <!-- The size is kept while the icons are hidden -->
-      <div
-        v-if="option.key === 'showIcon' && display.showIcon"
-        :key="`${option.key}-size`"
-        class="d-flex align-center justify-space-between mt-2">
-        <div class="v-label text-color align-start">
-          {{ $t('myApplications.iconSize.label') }}
-        </div>
-        <!-- number-input reads its value only when created: renewed when the settings are replaced -->
-        <number-input
-          :key="version"
-          :value="display.iconSize"
-          :min="minIconSize"
-          :max="maxIconSize"
-          :step="1"
-          :disabled="disabled"
-          editable
-          @input="update('iconSize', $event)" />
-      </div>
-      <!-- In a Row, the color comes before Outlined, which decides whether it fills or borders the tiles -->
-      <div
-        v-if="option.key === 'showName'"
-        :key="`${option.key}-color`"
-        class="d-flex align-center justify-space-between mt-2">
-        <div class="v-label text-color align-start">
-          {{ $t('myApplications.color.label') }}
-        </div>
-        <div class="align-end">
-          <color-picker
-            :value="display.color"
-            :placeholder="colorPlaceholder"
-            :disabled="disabled"
-            swatch-size="28px"
-            resettable
-            @input="update('color', $event)" />
-        </div>
-      </div>
-    </template>
-    <my-applications-cards-options
+    <my-applications-option
+      :label="$t('myApplications.showSeeMore.label')"
+      :value="display.showSeeMore"
+      :disabled="disabled"
+      @input="update('showSeeMore', $event)" />
+    <my-applications-allow-hide-switch
+      :value="allowHide"
+      :disabled="disabled"
+      @input="$emit('update:allow-hide', $event)" />
+    <!-- A row is one line, a column one app per line -->
+    <my-applications-option
       v-if="cards"
+      :label="$t('myApplications.listInRow.label')"
+      :value="display.listInRow"
+      :disabled="disabled"
+      @input="update('listInRow', $event)" />
+    <my-applications-item-options
       :display="display"
       :version="version"
       :disabled="disabled"
@@ -118,7 +71,7 @@
 </template>
 
 <script>
-import {MAX_ICON_SIZE, MIN_ICON_SIZE, getSkinBorderColor, isCards, isOutlined} from '../../myApplicationsDisplay.js';
+import {MAX_ICON_SIZE, MIN_ICON_SIZE, isCards} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -140,30 +93,11 @@ export default {
     },
   },
   data: () => ({
-    minIconSize: MIN_ICON_SIZE,
-    maxIconSize: MAX_ICON_SIZE,
     alignments: ['START', 'CENTER', 'END'],
-    skinBorderColor: null,
   }),
   computed: {
-    // The color the tiles take while none is set: the skin's border when outlined, and no fill otherwise
-    colorPlaceholder() {
-      return isOutlined(this.display) ? this.skinBorderColor : null;
-    },
-    // Cards have options of their own for the look of their items
     cards() {
       return isCards(this.display);
-    },
-    options() {
-      return [
-        {key: 'showSeeMore', label: 'myApplications.showSeeMore.label'},
-        // A column lists one app per line
-        this.display.template !== 'COLUMN' && {key: 'listInRow', label: 'myApplications.listInRow.label'},
-        !this.cards && {key: 'showIcon', label: 'myApplications.showIcons.label'},
-        !this.cards && {key: 'appColors', label: 'myApplications.appColors.label'},
-        !this.cards && {key: 'showName', label: 'myApplications.showName.label'},
-        this.display.template === 'ROW' && {key: 'outlined', label: 'myApplications.outlined.label'},
-      ].filter(Boolean);
     },
     axes() {
       // The start is the left in a left-to-right page, the right in a right-to-left one
@@ -190,9 +124,6 @@ export default {
         },
       ];
     },
-  },
-  created() {
-    this.skinBorderColor = getSkinBorderColor();
   },
   methods: {
     update(key, value) {
