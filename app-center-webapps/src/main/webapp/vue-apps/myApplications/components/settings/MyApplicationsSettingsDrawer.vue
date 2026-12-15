@@ -117,7 +117,7 @@
 </template>
 
 <script>
-import {applyPreset, getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isCards, isSameDisplay} from '../../myApplicationsDisplay.js';
+import {applyPreset, getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isSameDisplay} from '../../myApplicationsDisplay.js';
 
 export default {
   data() {
@@ -208,7 +208,7 @@ export default {
     previewApplications() {
       // The apps picked in the first step are those the portlet will list
       const applications = this.listingMode === 'SELECTED' && this.selectionMode === 'MANUAL' ? this.applications : this.displayedApplications;
-      return applications.slice(0, isCards(this.display) ? 3 : 5);
+      return applications.slice(0, 3);
     },
     savedMaxAppsToList() {
       // A value stored before the 1–100 bounds is shown clamped

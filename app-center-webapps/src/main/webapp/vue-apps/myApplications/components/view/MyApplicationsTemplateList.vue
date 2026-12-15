@@ -95,7 +95,7 @@
   </div>
 </template>
 <script>
-import {isCounterOnItem} from '../../myApplicationsDisplay.js';
+import {isBordered, isCards} from '../../myApplicationsDisplay.js';
 
 const MARGINS = {
   START: {horizontal: 'me-auto', vertical: 'mb-auto'},
@@ -196,9 +196,12 @@ export default {
         return `flex-wrap justify-${ALIGNMENTS[this.hAlign]} align-stretch`;
       }
     },
-    // The list clips what goes over its edges: an item's counter needs 8px around it
+    // The list clips what goes over its edges: a card's counter needs 8px around it, as does its border
     itemMargin() {
-      return isCounterOnItem(this.display) ? 'ma-2' : 'ma-1';
+      if (isBordered(this.display)) {
+        return 'ma-4';
+      }
+      return isCards(this.display) ? 'ma-2' : 'ma-1';
     },
     // In a column, placed in its line as the apps are
     seeMoreClass() {

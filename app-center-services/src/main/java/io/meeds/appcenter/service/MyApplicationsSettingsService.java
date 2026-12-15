@@ -146,7 +146,7 @@ public class MyApplicationsSettingsService {
   /** The corners of a card, in pixels: one value, or top left, top right, bottom right and bottom left joined by '-'. */
   public static final String  RADIUS                    = "radius";
 
-  /** Whether each card takes its app's own color, COLOR being the one of an app without any. */
+  /** Whether each app's own color is used: on its icon, or as the fill of a bubble, COLOR being the one of an app without any. */
   public static final String  APP_COLORS                = "appColors";
 
   public static final String  NAME_POSITION             = "namePosition";
@@ -155,12 +155,8 @@ public class MyApplicationsSettingsService {
 
   public static final String  NAME_BELOW                = "BELOW";
 
-  /** What carries an app's counter on a card: the card, ITEM, or its ICON. */
-  public static final String  BADGE_ANCHOR              = "badgeAnchor";
-
-  public static final String  BADGE_ITEM                = "ITEM";
-
-  public static final String  BADGE_ICON                = "ICON";
+  /** Whether a light ring surrounds each card. */
+  public static final String  BORDER                    = "border";
 
   public static final String  H_ALIGN                   = "hAlign";
 
@@ -172,9 +168,12 @@ public class MyApplicationsSettingsService {
 
   public static final String  ALIGN_END                 = "END";
 
-  public static final int     MIN_ICON_SIZE             = 12;
+  public static final int     MIN_ICON_SIZE             = 16;
 
-  public static final int     MAX_ICON_SIZE             = 60;
+  public static final int     MAX_ICON_SIZE             = 80;
+
+  /** The least size stored before {@link #MIN_ICON_SIZE} was raised, read as that minimum. */
+  private static final int    LEGACY_MIN_ICON_SIZE      = 12;
 
   public static final int     MAX_RADIUS                = 120;
 
@@ -257,11 +256,11 @@ public class MyApplicationsSettingsService {
                                                                    RADIUS,
                                                                    APP_COLORS,
                                                                    NAME_POSITION,
-                                                                   BADGE_ANCHOR,
+                                                                   BORDER,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
 
-  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS);
+  private static final List<String> DISPLAY_FLAGS       = List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, BORDER);
 
   /**
    * The configuration each template comes with, which the view applies to a
@@ -284,9 +283,7 @@ public class MyApplicationsSettingsService {
                                                                               RADIUS,
                                                                               MyApplicationsSettingsService::getRadius,
                                                                               NAME_POSITION,
-                                                                              MyApplicationsSettingsService::getNamePosition,
-                                                                              BADGE_ANCHOR,
-                                                                              MyApplicationsSettingsService::getBadgeAnchor);
+                                                                              MyApplicationsSettingsService::getNamePosition);
 
   private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
 
@@ -607,7 +604,7 @@ public class MyApplicationsSettingsService {
 
   /**
    * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
-   * outlined or appColors.
+   * outlined, appColors or border.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -636,7 +633,7 @@ public class MyApplicationsSettingsService {
       return null;
     }
     int value = Integer.parseInt(storedValue);
-    return value >= MIN_ICON_SIZE && value <= MAX_ICON_SIZE ? value : null;
+    return value >= LEGACY_MIN_ICON_SIZE && value <= MAX_ICON_SIZE ? Math.max(value, MIN_ICON_SIZE) : null;
   }
 
   /**
@@ -655,10 +652,6 @@ public class MyApplicationsSettingsService {
 
   public static String getNamePosition(String storedValue) {
     return StringUtils.equalsAny(storedValue, NAME_INSIDE, NAME_BELOW) ? storedValue : null;
-  }
-
-  public static String getBadgeAnchor(String storedValue) {
-    return StringUtils.equalsAny(storedValue, BADGE_ITEM, BADGE_ICON) ? storedValue : null;
   }
 
   /**
@@ -781,7 +774,7 @@ public class MyApplicationsSettingsService {
     defaults.put(RADIUS, "8");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);
-    defaults.put(BADGE_ANCHOR, BADGE_ICON);
+    defaults.put(BORDER, false);
     defaults.put(H_ALIGN, hAlign);
     defaults.put(V_ALIGN, vAlign);
     return Collections.unmodifiableMap(defaults);

@@ -20,7 +20,7 @@ package io.meeds.appcenter.service;
 
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APPLICATION_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APP_COLORS;
-import static io.meeds.appcenter.service.MyApplicationsSettingsService.BADGE_ANCHOR;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.H_ALIGN;
@@ -518,7 +518,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, BORDER)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -531,7 +531,6 @@ class MyApplicationsSettingsServiceTest {
   void getWritableSettingsValidatesTheCardsLook() {
     Map<String, List<String>> accepted = Map.of(STYLE_PRESET, List.of("TILES", "BUBBLES"),
                                                 NAME_POSITION, List.of("INSIDE", "BELOW"),
-                                                BADGE_ANCHOR, List.of("ITEM", "ICON"),
                                                 RADIUS, List.of("0", "56", "120", "8-0-120-56"));
     accepted.forEach((setting, values) -> {
       values.forEach(value -> assertEquals(Map.of(setting, value),
@@ -547,23 +546,25 @@ class MyApplicationsSettingsServiceTest {
   void getDisplaySettingsReadsTheStoredCardsLook() {
     Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS",
                                                                                           STYLE_PRESET, "BUBBLES",
-                                                                                          RADIUS, "56",
+                                                                                          RADIUS, "32",
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
-                                                                                          BADGE_ANCHOR, "ITEM"));
+                                                                                          BORDER, "true"));
     assertEquals("BUBBLES", display.get(STYLE_PRESET));
-    assertEquals("56", display.get(RADIUS));
+    assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
-    assertEquals("ITEM", display.get(BADGE_ANCHOR));
+    assertEquals(true, display.get(BORDER));
   }
 
   @Test
   void getWritableSettingsValidatesTheIconSizeRange() {
-    assertEquals(Map.of(ICON_SIZE, "12"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "12")));
-    assertEquals(Map.of(ICON_SIZE, "60"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "60")));
+    assertEquals(Map.of(ICON_SIZE, "16"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "16")));
+    assertEquals(Map.of(ICON_SIZE, "80"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "80")));
+    // A size stored before the minimum was raised
+    assertEquals(Map.of(ICON_SIZE, "16"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "12")));
     assertEquals(Map.of(ICON_SIZE, "32"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "032")));
-    for (String value : List.of("11", "61", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
+    for (String value : List.of("11", "81", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
       assertEquals(Map.of(), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, value)), value);
     }
   }
@@ -604,10 +605,10 @@ class MyApplicationsSettingsServiceTest {
     assertNull(MyApplicationsSettingsService.getDisplayFlag(null));
 
     assertEquals(Integer.valueOf(45), MyApplicationsSettingsService.getIconSize("45"));
-    assertEquals(Integer.valueOf(12), MyApplicationsSettingsService.getIconSize("12"));
-    assertEquals(Integer.valueOf(60), MyApplicationsSettingsService.getIconSize("60"));
+    assertEquals(Integer.valueOf(16), MyApplicationsSettingsService.getIconSize("12"));
+    assertEquals(Integer.valueOf(80), MyApplicationsSettingsService.getIconSize("80"));
     assertNull(MyApplicationsSettingsService.getIconSize("11"));
-    assertNull(MyApplicationsSettingsService.getIconSize("61"));
+    assertNull(MyApplicationsSettingsService.getIconSize("81"));
     assertNull(MyApplicationsSettingsService.getIconSize("45);alert(1"));
     assertNull(MyApplicationsSettingsService.getIconSize(null));
 
@@ -1518,7 +1519,7 @@ class MyApplicationsSettingsServiceTest {
   void getDisplaySettingsReadsAValidStoredValueOverTheTemplateDefault() {
     Map<String, String> preferences = Map.of(TEMPLATE, "ROW",
                                              SHOW_ICON, "true",
-                                             ICON_SIZE, "61",
+                                             ICON_SIZE, "81",
                                              COLOR, "#AABBCC",
                                              OUTLINED, "maybe",
                                              H_ALIGN, "END",
@@ -1561,7 +1562,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(RADIUS, "8");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");
-    display.put(BADGE_ANCHOR, "ICON");
+    display.put(BORDER, false);
     display.put(H_ALIGN, hAlign);
     display.put(V_ALIGN, vAlign);
     return display;

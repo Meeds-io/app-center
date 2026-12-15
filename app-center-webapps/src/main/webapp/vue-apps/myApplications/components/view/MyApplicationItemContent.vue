@@ -73,8 +73,8 @@
       <template #activator="{ on, attrs }">
         <span
           ref="name"
-          :class="[nameClass, !symbolColor && nameColorClass]"
-          :style="symbolColor && {color: symbolColor}"
+          :class="[nameClass, !nameColor && nameColorClass]"
+          :style="nameColor && {color: nameColor}"
           v-bind="attrs"
           v-on="on">
           {{ application.title }}
@@ -85,7 +85,7 @@
   </div>
 </template>
 <script>
-import {getItemCounterSpacing, getSymbolColor, isCards, isCounterOnItem, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getItemCounterSpacing, getNameColor, getSymbolColor, isCards, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -133,12 +133,15 @@ export default {
     symbolColor() {
       return getSymbolColor(this.displaySettings, this.application);
     },
+    nameColor() {
+      return getNameColor(this.displaySettings, this.application);
+    },
     // The preview of Cards shows where the counters go
     badgeShown() {
       return !this.preview || isCards(this.displaySettings);
     },
     itemCounterSpacing() {
-      return isCounterOnItem(this.displaySettings) ? getItemCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
+      return isCards(this.displaySettings) ? getItemCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
     },
     horizontal() {
       return this.template === 'ROW' || this.template === 'COLUMN';

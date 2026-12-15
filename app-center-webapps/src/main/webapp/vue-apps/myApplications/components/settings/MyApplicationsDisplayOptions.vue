@@ -160,6 +160,7 @@ export default {
         // A column lists one app per line
         this.display.template !== 'COLUMN' && {key: 'listInRow', label: 'myApplications.listInRow.label'},
         !this.cards && {key: 'showIcon', label: 'myApplications.showIcons.label'},
+        !this.cards && {key: 'appColors', label: 'myApplications.appColors.label'},
         !this.cards && {key: 'showName', label: 'myApplications.showName.label'},
         this.display.template === 'ROW' && {key: 'outlined', label: 'myApplications.outlined.label'},
       ].filter(Boolean);
