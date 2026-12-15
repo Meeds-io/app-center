@@ -137,6 +137,10 @@ public class ApplicationEntity {
   @Column(name = "CONTEXT_SPACE_ID")
   private Long                                  contextSpaceId;
 
+  /** The color of the application's icon, #RRGGBB, null for none. */
+  @Column(name = "COLOR")
+  private String                                color;
+
   @lombok.ToString.Exclude
   @lombok.EqualsAndHashCode.Exclude
   @OneToMany(fetch = FetchType.LAZY, mappedBy = "application", cascade = CascadeType.REMOVE)

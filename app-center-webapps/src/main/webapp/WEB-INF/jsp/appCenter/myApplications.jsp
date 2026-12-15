@@ -40,6 +40,11 @@
   Boolean showName = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_NAME, null));
   String color = MyApplicationsSettingsService.getColor(preferences.getValue(MyApplicationsSettingsService.COLOR, null));
   Boolean outlined = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.OUTLINED, null));
+  String stylePreset = MyApplicationsSettingsService.getStylePreset(preferences.getValue(MyApplicationsSettingsService.STYLE_PRESET, null));
+  String radius = MyApplicationsSettingsService.getRadius(preferences.getValue(MyApplicationsSettingsService.RADIUS, null));
+  Boolean appColors = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.APP_COLORS, null));
+  String namePosition = MyApplicationsSettingsService.getNamePosition(preferences.getValue(MyApplicationsSettingsService.NAME_POSITION, null));
+  String badgeAnchor = MyApplicationsSettingsService.getBadgeAnchor(preferences.getValue(MyApplicationsSettingsService.BADGE_ANCHOR, null));
   String hAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.H_ALIGN, null));
   String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
@@ -69,6 +74,11 @@
         showName: <%=showName%>,
         color: <%=scriptString(color)%>,
         outlined: <%=outlined%>,
+        stylePreset: <%=scriptString(stylePreset)%>,
+        radius: <%=scriptString(radius)%>,
+        appColors: <%=appColors%>,
+        namePosition: <%=scriptString(namePosition)%>,
+        badgeAnchor: <%=scriptString(badgeAnchor)%>,
         hAlign: <%=scriptString(hAlign)%>,
         vAlign: <%=scriptString(vAlign)%>,
         headerTitle: <%=scriptString(headerTitle)%>,

@@ -48,7 +48,7 @@
           :application="application"
           :display-settings="display"
           :preview="preview"
-          class="ma-1"
+          :class="itemMargin"
           @open-portlet="$emit('open-portlet', $event)" />
         <my-applications-see-more
           v-if="seeMoreDisplayed"
@@ -66,7 +66,7 @@
           :application="application"
           :display-settings="display"
           :preview="preview"
-          :class="isColumn ? 'my-1' : 'ma-1'"
+          :class="isColumn ? 'my-1' : itemMargin"
           @open-portlet="$emit('open-portlet', $event)" />
         <my-applications-see-more
           v-if="seeMoreDisplayed"
@@ -95,6 +95,8 @@
   </div>
 </template>
 <script>
+import {isCounterOnItem} from '../../myApplicationsDisplay.js';
+
 const MARGINS = {
   START: {horizontal: 'me-auto', vertical: 'mb-auto'},
   CENTER: {horizontal: 'mx-auto', vertical: 'my-auto'},
@@ -193,6 +195,10 @@ export default {
         // Wrapped lines are aligned as the group is, and the apps of a line share one height
         return `flex-wrap justify-${ALIGNMENTS[this.hAlign]} align-stretch`;
       }
+    },
+    // The list clips what goes over its edges: an item's counter needs 8px around it
+    itemMargin() {
+      return isCounterOnItem(this.display) ? 'ma-2' : 'ma-1';
     },
     // In a column, placed in its line as the apps are
     seeMoreClass() {

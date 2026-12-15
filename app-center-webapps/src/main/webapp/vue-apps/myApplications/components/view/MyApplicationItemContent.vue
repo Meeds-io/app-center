@@ -23,7 +23,7 @@
     :class="contentClass"
     class="d-flex align-center full-width">
     <app-center-badge
-      v-if="!preview && !cornerBadge"
+      v-if="badgeShown && !cornerBadge"
       :badge-name="application.badgeName"
       :class="horizontal ? 'align-self-start' : 'mx-auto'"
       top-spacing="-5px"
@@ -31,13 +31,13 @@
     <!-- With no icon, or one too narrow to carry it, the badge lies on the tile's top end corner, over its edges, so
          that it never covers the name: the corner of the tile, or of its lifted face, whichever is drawn -->
     <div
-      v-else-if="!preview"
+      v-else-if="badgeShown"
       class="position-absolute t-0"
       style="inset-inline-end: 0">
       <app-center-badge
         :badge-name="application.badgeName"
         :x-spacing="cornerBadgeXSpacing"
-        top-spacing="-5px" />
+        :top-spacing="itemCounterSpacing ? itemCounterSpacing.top : '-5px'" />
     </div>
     <div
       v-if="iconDisplayed"
@@ -54,6 +54,7 @@
       <v-icon
         v-else-if="application.icon"
         :size="iconPixels"
+        :color="symbolColor"
         class="d-flex align-center justify-center">
         {{ application.icon }}
       </v-icon>
@@ -72,7 +73,8 @@
       <template #activator="{ on, attrs }">
         <span
           ref="name"
-          :class="[nameClass, nameColorClass]"
+          :class="[nameClass, !symbolColor && nameColorClass]"
+          :style="symbolColor && {color: symbolColor}"
           v-bind="attrs"
           v-on="on">
           {{ application.title }}
@@ -83,7 +85,7 @@
   </div>
 </template>
 <script>
-import {isFilledTile} from '../../myApplicationsDisplay.js';
+import {getItemCounterSpacing, getSymbolColor, isCards, isCounterOnItem, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -122,10 +124,21 @@ export default {
     // Lifted, a tile with no fill of its own lies on the ground of the page's menus, so its name takes their text
     // color, the dark grey of their buttons
     nameColorClass() {
-      return this.lifted && !isFilledTile(this.displaySettings) ? 'dark-grey-color' : 'text-color';
+      return this.lifted && !isFilledTile(this.displaySettings, this.application) ? 'dark-grey-color' : 'text-color';
     },
     template() {
       return this.displaySettings?.template;
+    },
+    // Null where the page's own colors stay
+    symbolColor() {
+      return getSymbolColor(this.displaySettings, this.application);
+    },
+    // The preview of Cards shows where the counters go
+    badgeShown() {
+      return !this.preview || isCards(this.displaySettings);
+    },
+    itemCounterSpacing() {
+      return isCounterOnItem(this.displaySettings) ? getItemCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
     },
     horizontal() {
       return this.template === 'ROW' || this.template === 'COLUMN';
@@ -154,11 +167,14 @@ export default {
     // On the icon's corner, the 20px badge spans 12px to 32px past the icon's start: in Row and Column, an icon
     // under 24px would leave it over the name
     cornerBadge() {
-      return !this.iconDisplayed || (this.horizontal && this.iconPixels < 24);
+      return !!this.itemCounterSpacing || !this.iconDisplayed || (this.horizontal && this.iconPixels < 24);
     },
     // Past the tile's 1px border, the 20px badge goes 4px over its top and its end, the room the tile's margin leaves
     // before the list clips. A column's app spans the list, which clips at its end: its badge ends on the tile's end
     cornerBadgeXSpacing() {
+      if (this.itemCounterSpacing) {
+        return this.itemCounterSpacing.x;
+      }
       return this.template === 'COLUMN' ? '-19px' : '-15px';
     },
     iconClass() {

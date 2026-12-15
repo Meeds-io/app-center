@@ -35,10 +35,11 @@
       :style="cardStyle"
       :width="template ? null : width"
       :max-width="template ? templateMaxWidth : maxWidth"
-      :min-width="template === 'CARDS' ? 114 : null"
+      :min-width="template === 'CARDS' ? cardWidth : null"
+      :min-height="bubble && !nameBelow ? cardWidth : null"
       :height="template ? null : height"
       :max-height="template ? null : maxHeight"
-      :elevation="hover && !lift ? 2 : 0"
+      :elevation="hover && !lift && !nameBelow ? 2 : 0"
       link
       flat
       @keydown.enter="openApplication"
@@ -49,8 +50,15 @@
         v-if="!preview"
         ref="placementMenu"
         :application="application" />
+      <my-application-item-shape
+        v-if="nameBelow"
+        :application="application"
+        :display-settings="displaySettings"
+        :preview="preview"
+        :hover="hover"
+        :focused="isFocused" />
       <my-application-item-face
-        v-if="template"
+        v-else-if="template"
         ref="face"
         :application="application"
         :display-settings="displaySettings"
@@ -65,7 +73,7 @@
   </v-hover>
 </template>
 <script>
-import {getLiftedSlotStyle, getTileClass, getTileStyle} from '../../myApplicationsDisplay.js';
+import {getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isNameBelow} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -143,13 +151,30 @@ export default {
       if (this.template === 'COLUMN') {
         return null;
       }
-      return this.template === 'CARDS' ? 114 : 240;
+      return this.template === 'CARDS' ? this.cardWidth : 240;
+    },
+    bubble() {
+      return this.template === 'CARDS' && this.displaySettings.stylePreset === 'BUBBLES';
+    },
+    // The name is under the item, which alone is filled, rounded and focused
+    nameBelow() {
+      return isNameBelow(this.displaySettings);
+    },
+    cardWidth() {
+      return this.nameBelow ? Math.max(114, getItemSize(this.displaySettings)) : 114;
     },
     cardClass() {
+      if (this.nameBelow) {
+        return 'd-flex align-start justify-center';
+      }
       return this.lift ? null : getTileClass(this.displaySettings, this.hover, this.isFocused);
     },
     cardStyle() {
-      return this.lift ? getLiftedSlotStyle(this.lift) : getTileStyle(this.displaySettings);
+      if (this.nameBelow) {
+        // The focus is shown on the item
+        return {backgroundColor: 'transparent', outline: 'none'};
+      }
+      return this.lift ? getLiftedSlotStyle(this.lift) : getTileStyle(this.displaySettings, this.application);
     },
   },
   methods: {

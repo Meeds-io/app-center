@@ -26,6 +26,7 @@ import AdminSetupMenu from './components/main/AdminSetupMenu.vue';
 import ApplicationFormDrawer from './components/drawer/ApplicationFormDrawer.vue';
 import ApplicationPermissions from './components/form/ApplicationPermissions.vue';
 import ApplicationImageInput from './components/form/ApplicationImageInput.vue';
+import ApplicationColorInput from './components/form/ApplicationColorInput.vue';
 
 import ApplicationIcon from './components/view/ApplicationIcon.vue';
 
@@ -39,6 +40,7 @@ const components = {
   'app-center-form-drawer': ApplicationFormDrawer,
   'app-center-permissions': ApplicationPermissions,
   'app-center-image-input': ApplicationImageInput,
+  'app-center-color-input': ApplicationColorInput,
   'app-center-icon': ApplicationIcon,
 };
 

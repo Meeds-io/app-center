@@ -21,24 +21,6 @@
 <template>
   <div>
     <template v-for="option in options">
-      <!-- The color comes before Outlined, which decides whether it fills or borders the tiles -->
-      <div
-        v-if="option.key === 'outlined'"
-        :key="`${option.key}-color`"
-        class="d-flex align-center justify-space-between mt-2">
-        <div class="v-label text-color align-start">
-          {{ $t('myApplications.color.label') }}
-        </div>
-        <div class="align-end">
-          <color-picker
-            :value="display.color"
-            :placeholder="colorPlaceholder"
-            :disabled="disabled"
-            swatch-size="28px"
-            resettable
-            @input="update('color', $event)" />
-        </div>
-      </div>
       <div
         :key="option.key"
         class="d-flex align-center justify-space-between mt-2">
@@ -81,7 +63,32 @@
           editable
           @input="update('iconSize', $event)" />
       </div>
+      <!-- In a Row, the color comes before Outlined, which decides whether it fills or borders the tiles -->
+      <div
+        v-if="option.key === 'showName'"
+        :key="`${option.key}-color`"
+        class="d-flex align-center justify-space-between mt-2">
+        <div class="v-label text-color align-start">
+          {{ $t('myApplications.color.label') }}
+        </div>
+        <div class="align-end">
+          <color-picker
+            :value="display.color"
+            :placeholder="colorPlaceholder"
+            :disabled="disabled"
+            swatch-size="28px"
+            resettable
+            @input="update('color', $event)" />
+        </div>
+      </div>
     </template>
+    <my-applications-cards-options
+      v-if="cards"
+      :display="display"
+      :version="version"
+      :disabled="disabled"
+      @update="update"
+      @select-preset="$emit('select-preset', $event)" />
     <div class="v-label text-color mt-4">
       {{ $t('myApplications.alignment.label') }}
     </div>
@@ -111,7 +118,7 @@
 </template>
 
 <script>
-import {MAX_ICON_SIZE, MIN_ICON_SIZE, getSkinBorderColor} from '../../myApplicationsDisplay.js';
+import {MAX_ICON_SIZE, MIN_ICON_SIZE, getSkinBorderColor, isCards, isOutlined} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -141,16 +148,20 @@ export default {
   computed: {
     // The color the tiles take while none is set: the skin's border when outlined, and no fill otherwise
     colorPlaceholder() {
-      return this.display.outlined ? this.skinBorderColor : null;
+      return isOutlined(this.display) ? this.skinBorderColor : null;
+    },
+    // Cards have options of their own for the look of their items
+    cards() {
+      return isCards(this.display);
     },
     options() {
       return [
         {key: 'showSeeMore', label: 'myApplications.showSeeMore.label'},
         // A column lists one app per line
         this.display.template !== 'COLUMN' && {key: 'listInRow', label: 'myApplications.listInRow.label'},
-        {key: 'showIcon', label: 'myApplications.showIcons.label'},
-        {key: 'showName', label: 'myApplications.showName.label'},
-        {key: 'outlined', label: 'myApplications.outlined.label'},
+        !this.cards && {key: 'showIcon', label: 'myApplications.showIcons.label'},
+        !this.cards && {key: 'showName', label: 'myApplications.showName.label'},
+        this.display.template === 'ROW' && {key: 'outlined', label: 'myApplications.outlined.label'},
       ].filter(Boolean);
     },
     axes() {

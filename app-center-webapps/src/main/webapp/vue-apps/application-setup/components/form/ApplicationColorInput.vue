@@ -1,0 +1,86 @@
+<!--
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+-->
+
+<template>
+  <div
+    :aria-label="$t('appCenter.adminSetupForm.appColor')"
+    class="d-flex flex-wrap align-center"
+    role="group">
+    <v-btn
+      :title="$t('appCenter.adminSetupForm.appColor.none')"
+      :aria-label="$t('appCenter.adminSetupForm.appColor.none')"
+      :aria-pressed="String(!value)"
+      :class="!value && 'border-color-black'"
+      class="application-color-none border-color me-2"
+      width="28"
+      height="28"
+      icon
+      @click="$emit('input', null)">
+      <v-icon size="14" class="icon-default-color">fa-ban</v-icon>
+    </v-btn>
+    <v-btn
+      v-for="color in suggestedColors"
+      :key="color"
+      :title="color"
+      :aria-label="color"
+      :aria-pressed="String(isSelected(color))"
+      :color="color"
+      class="application-color-suggestion me-2"
+      width="28"
+      height="28"
+      min-width="28"
+      depressed
+      fab
+      @click="$emit('input', color)">
+      <v-icon
+        v-if="isSelected(color)"
+        color="white"
+        size="14">
+        fa-check
+      </v-icon>
+    </v-btn>
+    <color-picker
+      :value="value"
+      :aria-label="$t('appCenter.adminSetupForm.appColor.custom')"
+      class="application-color-custom"
+      swatch-size="28px"
+      opaque
+      @input="$emit('input', $event)" />
+  </div>
+</template>
+<script>
+export default {
+  props: {
+    // #RRGGBB, null for none
+    value: {
+      type: String,
+      default: null,
+    },
+  },
+  data: () => ({
+    suggestedColors: ['#7B61FF', '#F07A4A', '#E0569B', '#2F9E8F', '#3F8EDE', '#F2B134', '#D64545', '#6B7A8F'],
+  }),
+  methods: {
+    isSelected(color) {
+      return this.value?.toUpperCase() === color;
+    },
+  },
+};
+</script>

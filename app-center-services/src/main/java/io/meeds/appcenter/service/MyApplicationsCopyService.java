@@ -463,6 +463,7 @@ public class MyApplicationsCopyService {
     copy.setHelpPageURL(application.getHelpPageURL());
     copy.setIcon(application.getIcon());
     copy.setBadgeName(application.getBadgeName());
+    copy.setColor(application.getColor());
     copy.setSameTab(application.isSameTab());
     copy.setMobile(application.isMobile());
     copy.setAllowDetach(application.isAllowDetach());
@@ -633,6 +634,7 @@ public class MyApplicationsCopyService {
     form.setHelpPageURL(copiedApplication.getHelpPageURL());
     form.setIcon(copiedApplication.getIcon());
     form.setBadgeName(copiedApplication.getBadgeName());
+    form.setColor(copiedApplication.getColor());
     form.setSameTab(copiedApplication.isSameTab());
     form.setMobile(copiedApplication.isMobile());
     form.setAllowDetach(copiedApplication.isAllowDetach());

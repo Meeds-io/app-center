@@ -62,6 +62,7 @@
         :applications="previewApplications"
         :display="display"
         :show-see-more="seeMorePlacement === 'LIST'"
+        :style="previewStyle"
         preview />
       <div v-else class="text-sub-title text-center py-2">
         {{ $t('myApplications.noApps.label') }}
@@ -100,6 +101,7 @@
       :version="version"
       :disabled="disabled"
       :allow-hide="allowHide"
+      @select-preset="$emit('select-preset', $event)"
       @update:display="$emit('update:display', $event)"
       @update:allow-hide="$emit('update:allow-hide', $event)" />
     <!-- The legacy layout has no display options: the option follows the header -->
@@ -112,7 +114,7 @@
 </template>
 
 <script>
-import {TEMPLATES, getSeeMorePlacement} from '../../myApplicationsDisplay.js';
+import {TEMPLATES, getSeeMorePlacement, isCards} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -165,6 +167,10 @@ export default {
   computed: {
     seeMorePlacement() {
       return getSeeMorePlacement(this.display, this.showHeader);
+    },
+    // Three bubbles fit in the drawer
+    previewStyle() {
+      return isCards(this.display) && {zoom: 0.8};
     },
     template: {
       get() {

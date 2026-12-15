@@ -237,6 +237,13 @@
           @icon="application.icon = $event"
           @reset="resetImage" />
         <template v-if="!personal">
+          <div class="mb-2">
+            {{ $t('appCenter.adminSetupForm.appColor') }}
+          </div>
+          <app-center-color-input
+            :value="application.color"
+            class="mb-4"
+            @input="$set(application, 'color', $event)" />
           <div class="text-header mb-2">
             {{ $t('appCenter.adminSetupForm.advancedOptions') }}
           </div>
