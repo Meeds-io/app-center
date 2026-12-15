@@ -75,7 +75,8 @@ export default {
     },
   },
   data: () => ({
-    suggestedColors: ['#7B61FF', '#F07A4A', '#E0569B', '#2F9E8F', '#3F8EDE', '#F2B134', '#D64545', '#6B7A8F'],
+    // Dark enough for a white symbol to contrast with each at 4.5:1
+    suggestedColors: ['#7257FF', '#CE4811', '#D82980', '#278276', '#2376CA', '#9D6B0A', '#D43D3D', '#68768A'],
   }),
   methods: {
     isSelected(color) {
