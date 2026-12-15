@@ -39,6 +39,7 @@ const BORDER_COLOR_VARIABLE = '--allPagesBorderColor';
 // The hexadecimal shapes the color picker parses
 const PICKER_HEX_COLOR = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
+// listInRow is read in CARDS only: a row is one line, a column one app per line.
 // The configuration each template comes with. An empty color is none: a transparent tile, with the skin's border color when outlined.
 // Mirrored by MyApplicationsSettingsService.TEMPLATE_DEFAULTS for the layout tools, whose test reads this block: keep one "key: value," per line
 const TEMPLATE_DEFAULTS = {
@@ -81,7 +82,6 @@ const TEMPLATE_DEFAULTS = {
   COLUMN: {
     showHeader: true,
     showSeeMore: true,
-    // Not applicable: a column lists one app per line
     listInRow: true,
     showIcon: true,
     iconSize: 32,
@@ -161,6 +161,10 @@ export function getDisplaySettings(settings) {
 export function getTemplateDisplaySettings(template) {
   const display = getDisplaySettings({template});
   return template === 'CARDS' ? applyPreset(display, 'TILES') : display;
+}
+
+export function getPresetRadius(stylePreset) {
+  return PRESET_SETTINGS[stylePreset].radius;
 }
 
 export function applyPreset(display, stylePreset) {
@@ -294,9 +298,12 @@ function parseColor(color) {
   return channels && [1, 2, 3].map(index => parseInt(channels[index], 16)).concat(channels[4] ? parseInt(channels[4], 16) / 255 : 1);
 }
 
-// Shaded away from the symbol's color only: the symbol contrasts with every part at least as much as with the color itself
+// Shaded away from the symbol's color only: the symbol contrasts with every part at least as much as with the color itself.
+// Flat when mostly transparent, the symbol keeping the page's color, light or dark
 function getGradient(color, rgba) {
-  const [from, to] = getReadableColor(color) === WHITE ? [color, mixColor(rgba, 0, 0.2)] : [mixColor(rgba, 255, 0.2), color];
+  const readableColor = getReadableColor(color);
+  const from = readableColor && readableColor !== WHITE ? mixColor(rgba, 255, 0.2) : color;
+  const to = readableColor === WHITE ? mixColor(rgba, 0, 0.2) : color;
   return `linear-gradient(135deg, ${from}, ${to})`;
 }
 

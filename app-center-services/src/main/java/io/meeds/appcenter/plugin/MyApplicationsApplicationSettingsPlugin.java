@@ -288,7 +288,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                        + " half the item size or more makes a circle, whose name is below it"));
     properties.put(APP_COLORS,
                    booleanSchema("Colors each icon with its app's own color, the names and the uploaded images being unchanged; with"
-                       + " the BUBBLES style_preset, fills the item with it instead, color being the one of an app without any"));
+                       + " the BUBBLES style_preset, fills the item with it instead unless transparent, color being the one of an app without any"));
     properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
     properties.put(TRANSPARENT,
                    booleanSchema("CARDS template only: no fill and no border around the items, whatever color and border say"));
