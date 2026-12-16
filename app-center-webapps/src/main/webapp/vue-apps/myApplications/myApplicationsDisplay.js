@@ -125,6 +125,10 @@ const PRESET_SETTINGS = {
 const BUBBLE_SIZE = 64;
 const TILE_ICON_SPACING = 40;
 
+// A Row's tile: the line of its name, and its vertical padding and borders
+const NAME_LINE_HEIGHT = 22;
+const PILL_SPACING = 18;
+
 // Translucent white, dimmer on a dark page: the skin sets the color scheme
 const ITEM_BORDER = '0 0 0 8px light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.12))';
 
@@ -209,12 +213,23 @@ export function isBordered(display) {
   return isCards(display) && !!display.border && !display.transparent;
 }
 
+// A tile, or a bubble with no fill, may show no edge: its counter stays on the icon
+export function isCounterOnEdge(display) {
+  return display?.template === 'ROW' || (isBubbles(display) && !display.transparent);
+}
+
+// At the top end corner. A Row's tile is a pill: half its height, its icon's or its name's line within its padding
+function getEdgeRadius(display, rtl) {
+  if (display.template === 'ROW') {
+    return (Math.max(display.showIcon ? getIconSize(display) : 0, NAME_LINE_HEIGHT) + PILL_SPACING) / 2;
+  }
+  return Math.min(getCorners(display.radius)[rtl ? 0 : 1], getItemSize(display) / 2);
+}
+
 // The top and x spacing of a counter centered on the item's rounded edge, at the top end corner. The item's 1px border
 // is out of the box the counter is placed in
-export function getItemCounterSpacing(display, rtl) {
-  const corners = getCorners(display.radius);
-  const radius = Math.min(rtl ? corners[0] : corners[1], getItemSize(display) / 2);
-  const inset = Math.round(radius * (1 - Math.SQRT1_2)) - 1;
+export function getEdgeCounterSpacing(display, rtl) {
+  const inset = Math.round(getEdgeRadius(display, rtl) * (1 - Math.SQRT1_2)) - 1;
   return {top: `${inset - 10}px`, x: `${-inset - 10}px`};
 }
 
