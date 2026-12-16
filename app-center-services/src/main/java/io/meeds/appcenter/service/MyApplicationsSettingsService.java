@@ -149,7 +149,10 @@ public class MyApplicationsSettingsService {
   /** The corners of a card, in pixels: one value, or top left, top right, bottom right and bottom left joined by '-'. */
   public static final String  RADIUS                    = "radius";
 
-  /** Whether each app's own color is used: on its icon, or as the fill of a bubble, COLOR being the one of an app without any. */
+  /**
+   * Whether each app's own color is used: on its icon, or as the fill of a bubble or of a Row's tile not outlined,
+   * COLOR being the one of an app without any
+   */
   public static final String  APP_COLORS                = "appColors";
 
   public static final String  NAME_POSITION             = "namePosition";
