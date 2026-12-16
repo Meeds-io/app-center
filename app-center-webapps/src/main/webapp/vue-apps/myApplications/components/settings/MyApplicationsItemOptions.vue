@@ -182,7 +182,8 @@ export default {
     },
   },
   created() {
-    this.primaryColor = getSkinPrimaryColor();
+    // color-picker offers no transparency from a color without its own
+    this.primaryColor = `${getSkinPrimaryColor()}FF`;
     this.skinBorderColor = getSkinBorderColor();
   },
   methods: {
