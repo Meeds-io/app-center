@@ -26,10 +26,10 @@
       v-if="badgeShown && !cornerBadge"
       :badge-name="application.badgeName"
       :class="horizontal ? 'align-self-start' : 'mx-auto'"
-      top-spacing="-5px"
-      x-spacing="12px" />
-    <!-- With no icon, or one too narrow to carry it, the badge lies on the tile's top end corner, over its edges, so
-         that it never covers the name: the corner of the tile, or of its lifted face, whichever is drawn -->
+      :x-spacing="iconBadgeXSpacing"
+      top-spacing="-5px" />
+    <!-- In a Row, on a filled bubble, with no icon, or with one too narrow to carry it, the badge lies on the top end
+         corner, over its edges: the corner of the tile, or of its lifted face, whichever is drawn -->
     <div
       v-else-if="badgeShown"
       class="position-absolute t-0"
@@ -37,7 +37,7 @@
       <app-center-badge
         :badge-name="application.badgeName"
         :x-spacing="cornerBadgeXSpacing"
-        :top-spacing="itemCounterSpacing ? itemCounterSpacing.top : '-5px'" />
+        :top-spacing="edgeCounterSpacing ? edgeCounterSpacing.top : '-5px'" />
     </div>
     <div
       v-if="iconDisplayed"
@@ -85,7 +85,7 @@
   </div>
 </template>
 <script>
-import {getIconSize, getItemCounterSpacing, getNameColor, getSymbolColor, isCards, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -140,8 +140,8 @@ export default {
     badgeShown() {
       return !this.preview || isCards(this.displaySettings);
     },
-    itemCounterSpacing() {
-      return isCards(this.displaySettings) ? getItemCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
+    edgeCounterSpacing() {
+      return isCards(this.displaySettings) || this.template === 'ROW' ? getEdgeCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
     },
     horizontal() {
       return this.template === 'ROW' || this.template === 'COLUMN';
@@ -167,18 +167,18 @@ export default {
     iconBoxStyle() {
       return this.horizontal && {minWidth: `${this.iconPixels}px`};
     },
-    // On the icon's corner, the 20px badge spans 12px to 32px past the icon's start: in Row and Column, an icon
-    // under 24px would leave it over the name
-    cornerBadge() {
-      return !!this.itemCounterSpacing || !this.iconDisplayed || (this.horizontal && this.iconPixels < 24);
+    // Over the icon's top end corner: from the icon's start in Column, where the 20px badge ends before the name, else
+    // from the icon's center
+    iconBadgeXSpacing() {
+      return `${this.horizontal ? this.iconPixels - 12 : Math.floor(this.iconPixels / 2) - 10}px`;
     },
-    // Past the tile's 1px border, the 20px badge goes 4px over its top and its end, the room the tile's margin leaves
-    // before the list clips. A column's app spans the list, which clips at its end: its badge ends on the tile's end
+    // In Column, the badge would hide an icon under 24px
+    cornerBadge() {
+      return isCounterOnEdge(this.displaySettings) || !this.iconDisplayed || (this.template === 'COLUMN' && this.iconPixels < 24);
+    },
+    // A column's app spans the list, which clips at its end: its badge ends on the tile's end
     cornerBadgeXSpacing() {
-      if (this.itemCounterSpacing) {
-        return this.itemCounterSpacing.x;
-      }
-      return this.template === 'COLUMN' ? '-19px' : '-15px';
+      return this.edgeCounterSpacing ? this.edgeCounterSpacing.x : '-19px';
     },
     iconClass() {
       return this.horizontal ? 'flex-grow-0' : 'mx-auto';
