@@ -74,7 +74,7 @@
       @input="$emit('update', 'appColors', $event)" />
     <my-applications-option v-if="!cards || !display.transparent" :label="colorLabel">
       <color-picker
-        :value="display.color"
+        :value="pickerColor"
         :placeholder="colorPlaceholder"
         :disabled="disabled"
         :aria-label="colorLabel"
@@ -119,6 +119,7 @@ import {
   isCircle,
   isNameBelow,
   isOutlined,
+  withAlpha,
 } from '../../myApplicationsDisplay.js';
 
 export default {
@@ -152,6 +153,9 @@ export default {
     filledBubbles() {
       return this.cards && this.display.stylePreset === 'BUBBLES' && !this.display.transparent;
     },
+    pickerColor() {
+      return withAlpha(this.display.color);
+    },
     iconSize() {
       return getIconSize(this.display);
     },
@@ -182,8 +186,7 @@ export default {
     },
   },
   created() {
-    // color-picker offers no transparency from a color without its own
-    this.primaryColor = `${getSkinPrimaryColor()}FF`;
+    this.primaryColor = withAlpha(getSkinPrimaryColor());
     this.skinBorderColor = getSkinBorderColor();
   },
   methods: {

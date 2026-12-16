@@ -329,6 +329,11 @@ function mixColor(rgba, channel, ratio) {
   return `rgba(${rgba.slice(0, 3).map(value => Math.round(value + (channel - value) * ratio)).join(', ')}, ${rgba[3]})`;
 }
 
+// color-picker offers no transparency from a #RRGGBB color
+export function withAlpha(color) {
+  return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
+}
+
 // The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
   if (!skinPrimaryColor) {
@@ -434,9 +439,9 @@ export function getLiftedSlotStyle(size) {
   };
 }
 
-// A tile filled with a color
+// A tile filled with a color, a fully transparent one being none
 export function isFilledTile(displaySettings, application) {
-  return !!displaySettings && !isOutlined(displaySettings) && !!getItemColor(displaySettings, application);
+  return !!displaySettings && !isOutlined(displaySettings) && !!parseColor(getItemColor(displaySettings, application))?.[3];
 }
 
 // The style of a tile lifted over the page: what lies under it must not show through, so it is painted on the
