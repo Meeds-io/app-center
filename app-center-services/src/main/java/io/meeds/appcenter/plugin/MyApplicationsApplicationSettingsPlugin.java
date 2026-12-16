@@ -260,7 +260,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " resets them to the template's defaults; changing it to CARDS sets, for the options not given"
                                   + " along, radius " + MyApplicationsSettingsService.NEW_LIST_RADIUS + ", icon_size "
                                   + MyApplicationsSettingsService.CARDS_ICON_SIZE
-                                  + ", app_colors true, name_position BELOW, transparent false, border true and no color"));
+                                  + ", app_colors true, name_position BELOW, transparent false, border true, and removes a fully transparent color"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
@@ -578,6 +578,15 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     }
   }
 
+  /** The list's color is kept, unless fully transparent, as the drawer's pick does */
+  private Map<String, String> getCardsLook(String color) {
+    Map<String, String> look = new HashMap<>(MyApplicationsSettingsService.CARDS_LOOK);
+    if (color != null && color.matches("#[0-9A-Fa-f]{6}00")) {
+      look.put(MyApplicationsSettingsService.COLOR, "");
+    }
+    return look;
+  }
+
   /**
    * The template, then each display option against the template the view
    * will read it with, the given one or the stored one: refused while none
@@ -593,7 +602,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
       if (!template.equals(storedTemplate)) {
         posted.put(MyApplicationsSettingsService.TEMPLATE, template);
         if (MyApplicationsSettingsService.TEMPLATE_CARDS.equals(template)) {
-          look = MyApplicationsSettingsService.CARDS_LOOK;
+          look = getCardsLook(stored.get(MyApplicationsSettingsService.COLOR));
           posted.putAll(look);
         }
       }

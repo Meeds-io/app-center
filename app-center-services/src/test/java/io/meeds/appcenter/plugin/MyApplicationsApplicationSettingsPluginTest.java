@@ -718,10 +718,10 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                                          "transparent", "false", "border", "true"));
 
     // The options given along win over the look of the cards
-    ApplicationSettingsContext toRoundCards = context(Map.of("template", "COLUMN", "iconSize", "40"), false);
+    ApplicationSettingsContext toRoundCards = context(Map.of("template", "COLUMN", "iconSize", "40", "color", "#AABBCC"), false);
     plugin.apply(toRoundCards, Map.of("template", "CARDS", "radius", "32", "icon_size", 26, "border", false));
     verify(applicationSettingsService).updatePreferences(toRoundCards,
-                                                         Map.of("template", "CARDS", "compact", "true", "color", "", "radius", "32", "iconSize", "26",
+                                                         Map.of("template", "CARDS", "compact", "true", "radius", "32", "iconSize", "26",
                                                                 "appColors", "true", "namePosition", "BELOW",
                                                                 "transparent", "false", "border", "false"));
 
