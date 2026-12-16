@@ -711,9 +711,9 @@ class MyApplicationsApplicationSettingsPluginTest {
    */
   @Test
   void testTemplateChangeIsComparedAgainstTheNewTemplateDefaults() throws Exception {
-    ApplicationSettingsContext toCards = context(Map.of("template", "ROW"), false);
+    ApplicationSettingsContext toCards = context(Map.of("template", "ROW", "color", "#FFFFFF00"), false);
     plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false", "compact", "true", "radius", "8", "iconSize", "26",
+    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false", "compact", "true", "color", "", "radius", "8", "iconSize", "26",
                                                                          "appColors", "true", "namePosition", "BELOW",
                                                                          "transparent", "false", "border", "true"));
 
@@ -721,7 +721,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext toRoundCards = context(Map.of("template", "COLUMN", "iconSize", "40"), false);
     plugin.apply(toRoundCards, Map.of("template", "CARDS", "radius", "32", "icon_size", 26, "border", false));
     verify(applicationSettingsService).updatePreferences(toRoundCards,
-                                                         Map.of("template", "CARDS", "compact", "true", "radius", "32", "iconSize", "26",
+                                                         Map.of("template", "CARDS", "compact", "true", "color", "", "radius", "32", "iconSize", "26",
                                                                 "appColors", "true", "namePosition", "BELOW",
                                                                 "transparent", "false", "border", "false"));
 

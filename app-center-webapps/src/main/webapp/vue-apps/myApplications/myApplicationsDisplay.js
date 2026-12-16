@@ -107,6 +107,7 @@ const CARDS_LOOK = {
   compact: true,
   radius: NEW_LIST_RADIUS,
   iconSize: 26,
+  color: '',
   appColors: true,
   namePosition: 'BELOW',
   transparent: false,
@@ -134,7 +135,7 @@ const DEFAULT_PRIMARY_COLOR = '#3F8487';
 
 // Read once: a theme change reloads the page
 let skinPrimaryColor = null;
-let skinIconColor = null;
+const skinIconColors = new WeakMap();
 
 const TILE_ALIGNMENTS = {
   START: 'align-start',
@@ -182,9 +183,9 @@ export function getItemSize(display) {
   return getIconSize(display) + (display.compact ? CARD_ICON_SPACING : LARGE_CARD_ICON_SPACING);
 }
 
-// The room of a name in a compact card, under its icon
+// A compact card has room for a name under its icon
 export function getItemMinHeight(display) {
-  return isCompact(display) && !isNameBelow(display) ? getItemSize(display) + NAME_HEIGHT : null;
+  return isCompact(display) && !isNameBelow(display) ? getItemSize(display) + (display.showName ? NAME_HEIGHT : 0) : null;
 }
 
 export function isCircle(display) {
@@ -237,10 +238,10 @@ function getSolidColor(color) {
 }
 
 // The color of an app's symbol, null where the page's own stays
-export function getSymbolColor(display, application) {
+export function getSymbolColor(display, application, skinIconColor) {
   const fill = getItemColor(display, application);
   if (fill && display.template !== 'COLUMN') {
-    return getReadableIconColor(fill);
+    return getReadableIconColor(fill, skinIconColor);
   }
   const appColor = display?.appColors ? getSolidColor(getAppColor(display, application)) : null;
   const readableColor = getReadableColor(fill);
@@ -248,9 +249,9 @@ export function getSymbolColor(display, application) {
 }
 
 // A light fill keeps the skin's icon color while it shows enough
-function getReadableIconColor(fill) {
+function getReadableIconColor(fill, skinIconColor) {
   const readableColor = getReadableColor(fill);
-  return readableColor === BLACK && isShown(getSkinIconColor(), fill) ? getSkinIconColor() : readableColor;
+  return readableColor === BLACK && isShown(skinIconColor, fill) ? skinIconColor : readableColor;
 }
 
 // The color of a name written over the fill of a card or a pill, null elsewhere: the page's text color stays
@@ -351,16 +352,19 @@ export function getSkinPrimaryColor() {
   return skinPrimaryColor;
 }
 
-// The color of the skin's icon-default-color class, which the theme may change
-function getSkinIconColor() {
-  skinIconColor = skinIconColor || readColor(probe => probe.className = 'icon-default-color');
-  return skinIconColor;
+// The color of the skin's icon-default-color class where the application is: its page and its own style may set it
+export function getSkinIconColor(appElement) {
+  const container = appElement?.parentElement || document.body;
+  if (!skinIconColors.has(container)) {
+    skinIconColors.set(container, readColor(probe => probe.className = 'icon-default-color', container));
+  }
+  return skinIconColors.get(container);
 }
 
-function readColor(setColor) {
+function readColor(setColor, container = document.body) {
   const probe = document.createElement('span');
   setColor(probe);
-  document.body.appendChild(probe);
+  container.appendChild(probe);
   const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
   probe.remove();
   return channels

@@ -305,6 +305,8 @@ public class MyApplicationsSettingsService {
                                                                   NEW_LIST_RADIUS,
                                                                   ICON_SIZE,
                                                                   String.valueOf(CARDS_ICON_SIZE),
+                                                                  COLOR,
+                                                                  "",
                                                                   APP_COLORS,
                                                                   "true",
                                                                   NAME_POSITION,

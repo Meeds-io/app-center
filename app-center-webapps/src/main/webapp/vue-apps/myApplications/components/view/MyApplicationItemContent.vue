@@ -85,7 +85,7 @@
   </div>
 </template>
 <script>
-import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getEdgeCounterSpacing, getIconSize, getNameColor, getSkinIconColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -131,7 +131,7 @@ export default {
     },
     // Null where the page's own colors stay
     symbolColor() {
-      return getSymbolColor(this.displaySettings, this.application);
+      return getSymbolColor(this.displaySettings, this.application, getSkinIconColor(this.$root.$el));
     },
     nameColor() {
       return getNameColor(this.displaySettings, this.application);
