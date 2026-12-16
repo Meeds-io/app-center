@@ -58,7 +58,7 @@
           class="mt-2 pa-0"
           hide-details
           mandatory
-          @change="update(axis.key, $event)">
+          @change="updateAlignment(axis.key, $event)">
           <v-radio
             v-for="alignment in alignments"
             :key="alignment"
@@ -76,6 +76,7 @@
 
 <script>
 import {MIN_ICON_SIZE, getMaxIconSize, isCards} from '../../myApplicationsDisplay.js';
+import {syncRadios} from '../../syncRadios.js';
 
 export default {
   props: {
@@ -137,6 +138,10 @@ export default {
         return;
       }
       this.$emit('update:display', {...this.display, [key]: value});
+    },
+    updateAlignment(key, alignment) {
+      this.update(key, alignment);
+      syncRadios(this.$el);
     },
   },
 };

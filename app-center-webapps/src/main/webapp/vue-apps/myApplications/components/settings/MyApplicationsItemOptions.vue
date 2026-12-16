@@ -82,28 +82,10 @@
         resettable
         @input="$emit('update', 'color', $event)" />
     </my-applications-option>
-    <div class="text-color font-weight-bold mt-4">
-      {{ $t('myApplications.group.names') }}
-    </div>
-    <my-applications-option
-      :label="$t('myApplications.showName.label')"
-      :value="display.showName"
+    <my-applications-name-options
+      :display="display"
       :disabled="disabled"
-      @input="$emit('update', 'showName', $event)" />
-    <my-applications-option
-      v-if="cards"
-      :label="$t('myApplications.namePosition.label')"
-      :hint="circle ? $t('myApplications.namePosition.circleHint') : null">
-      <select
-        :value="nameBelow ? 'BELOW' : 'INSIDE'"
-        :disabled="disabled || !display.showName"
-        :aria-label="$t('myApplications.namePosition.label')"
-        class="width-auto ignore-vuetify-classes my-0"
-        @change="$emit('update', 'namePosition', $event.target.value)">
-        <option :disabled="circle" value="INSIDE">{{ $t('myApplications.namePosition.INSIDE') }}</option>
-        <option value="BELOW">{{ $t('myApplications.namePosition.BELOW') }}</option>
-      </select>
-    </my-applications-option>
+      @update="(key, value) => $emit('update', key, value)" />
   </div>
 </template>
 
@@ -116,8 +98,6 @@ import {
   getSkinPrimaryColor,
   isAppFilledRow,
   isCards,
-  isCircle,
-  isNameBelow,
   isOutlined,
   withAlpha,
 } from '../../myApplicationsDisplay.js';
@@ -161,12 +141,6 @@ export default {
     },
     maxIconSize() {
       return getMaxIconSize(this.display);
-    },
-    circle() {
-      return isCircle(this.display);
-    },
-    nameBelow() {
-      return isNameBelow(this.display);
     },
     appColorsHint() {
       if (this.display.template === 'ROW' && !isOutlined(this.display)) {
