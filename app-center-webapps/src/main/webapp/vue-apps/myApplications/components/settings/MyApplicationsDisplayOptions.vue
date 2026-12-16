@@ -46,32 +46,36 @@
       {{ $t('myApplications.alignment.label') }}
     </div>
     <div class="d-flex">
-      <v-radio-group
+      <div
         v-for="axis in axes"
         :key="axis.key"
-        :value="display[axis.key]"
-        :disabled="disabled"
         :aria-label="$t(axis.label)"
-        class="col-6 mt-2 pa-0"
-        hide-details
-        mandatory
-        @change="update(axis.key, $event)">
-        <v-radio
-          v-for="alignment in alignments"
-          :key="alignment"
-          :value="alignment"
-          class="ma-0 pa-0">
-          <template #label>
-            <span class="text-body">{{ $t(axis.alignmentLabels[alignment]) }}</span>
-          </template>
-        </v-radio>
-      </v-radio-group>
+        class="col-6 pa-0"
+        role="group">
+        <v-radio-group
+          :value="display[axis.key]"
+          :disabled="disabled"
+          class="mt-2 pa-0"
+          hide-details
+          mandatory
+          @change="update(axis.key, $event)">
+          <v-radio
+            v-for="alignment in alignments"
+            :key="alignment"
+            :value="alignment"
+            class="ma-0 pa-0">
+            <template #label>
+              <span class="text-body">{{ $t(axis.alignmentLabels[alignment]) }}</span>
+            </template>
+          </v-radio>
+        </v-radio-group>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
-import {MAX_ICON_SIZE, MIN_ICON_SIZE, isCards} from '../../myApplicationsDisplay.js';
+import {MIN_ICON_SIZE, getMaxIconSize, isCards} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -127,8 +131,9 @@ export default {
   },
   methods: {
     update(key, value) {
-      // number-input emits its min or its max for a size typed beyond them: a size that is not a whole number is not kept
-      if (key === 'iconSize' && !(Number.isInteger(value) && value >= MIN_ICON_SIZE && value <= MAX_ICON_SIZE)) {
+      // number-input has no disabled state, and emits what is typed, a decimal or no number included
+      if (this.disabled
+        || (key === 'iconSize' && !(Number.isInteger(value) && value >= MIN_ICON_SIZE && value <= getMaxIconSize(this.display)))) {
         return;
       }
       this.$emit('update:display', {...this.display, [key]: value});

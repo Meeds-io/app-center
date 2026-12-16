@@ -32,42 +32,13 @@
         :value="display.outlined"
         :disabled="disabled"
         @input="$emit('update', 'outlined', $event)" />
-      <template v-else>
-        <my-applications-option :label="$t('myApplications.stylePreset.label')">
-          <select
-            :value="display.stylePreset"
-            :disabled="disabled"
-            :aria-label="$t('myApplications.stylePreset.label')"
-            class="width-auto ignore-vuetify-classes my-0"
-            @change="$emit('select-preset', $event.target.value)">
-            <option
-              v-for="preset in presets"
-              :key="preset"
-              :value="preset">
-              {{ $t(`myApplications.stylePreset.${preset}`) }}
-            </option>
-          </select>
-        </my-applications-option>
-        <my-applications-radius-input
-          :key="`radius-${version}`"
-          :value="display.radius"
-          :default-value="defaultRadius"
-          :disabled="disabled"
-          @input="$emit('update', 'radius', $event)" />
-        <my-applications-option
-          :label="$t('myApplications.transparent.label')"
-          :hint="$t('myApplications.transparent.hint')"
-          :value="display.transparent"
-          :disabled="disabled"
-          @input="$emit('update', 'transparent', $event)" />
-        <my-applications-option
-          v-if="!display.transparent"
-          :label="$t('myApplications.border.label')"
-          :hint="$t('myApplications.border.hint')"
-          :value="display.border"
-          :disabled="disabled"
-          @input="$emit('update', 'border', $event)" />
-      </template>
+      <my-applications-cards-options
+        v-else
+        :display="display"
+        :version="version"
+        :disabled="disabled"
+        @update="(key, value) => $emit('update', key, value)"
+        @select-preset="$emit('select-preset', $event)" />
     </template>
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.group.icon') }}
@@ -82,11 +53,13 @@
       <!-- number-input reads its value only when created: renewed when the settings are replaced -->
       <number-input
         :key="`iconSize-${version}`"
-        :value="display.iconSize"
+        :value="iconSize"
         :min="minIconSize"
         :max="maxIconSize"
         :step="1"
-        :disabled="disabled"
+        :label="$t('myApplications.iconSize.label')"
+        :minus-title="$t('myApplications.decrease', {0: $t('myApplications.iconSize.label')})"
+        :plus-title="$t('myApplications.increase', {0: $t('myApplications.iconSize.label')})"
         editable
         @input="$emit('update', 'iconSize', $event)" />
     </my-applications-option>
@@ -136,10 +109,9 @@
 
 <script>
 import {
-  MAX_ICON_SIZE,
   MIN_ICON_SIZE,
-  PRESETS,
-  getPresetRadius,
+  getIconSize,
+  getMaxIconSize,
   getSkinBorderColor,
   getSkinPrimaryColor,
   isCards,
@@ -165,9 +137,7 @@ export default {
     },
   },
   data: () => ({
-    presets: PRESETS,
     minIconSize: MIN_ICON_SIZE,
-    maxIconSize: MAX_ICON_SIZE,
     primaryColor: null,
     skinBorderColor: null,
   }),
@@ -181,8 +151,11 @@ export default {
     filledBubbles() {
       return this.cards && this.display.stylePreset === 'BUBBLES' && !this.display.transparent;
     },
-    defaultRadius() {
-      return getPresetRadius(this.display.stylePreset);
+    iconSize() {
+      return getIconSize(this.display);
+    },
+    maxIconSize() {
+      return getMaxIconSize(this.display);
     },
     circle() {
       return isCircle(this.display);

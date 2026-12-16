@@ -221,6 +221,7 @@ class MyApplicationsCopyServiceTest {
   void getCopyPreferencesCarriesTheWindowApplicationsAndHeaderTitleInPlaceOfItsSetting() throws Exception {
     Application owned = contextApplication(1L, SETTING_NAME);
     owned.setImageFileId(9L);
+    owned.setColor("#7257FF");
     when(applicationCenterService.getApplicationImageInputStream(1L)).thenReturn(new ByteArrayInputStream(PNG));
     givenLabels(APP_TYPE, "1", "title", Map.of(Locale.FRENCH, "Wiki fr", Locale.ENGLISH, "Wiki"));
     givenLabels(APP_TYPE, "1", "description", Map.of(Locale.ENGLISH, "<b>Wiki</b>"));
@@ -246,6 +247,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals(Map.of("fr", "Wiki fr", "en", "Wiki"), copy.getTitles());
     assertEquals(Map.of("en", "<b>Wiki</b>"), copy.getDescriptions());
     assertArrayEquals(PNG, Base64.getDecoder().decode(copy.getIllustration()));
+    assertEquals("#7257FF", copy.getColor());
     // Every application is in the user's audience: no settings right to read
     verify(myApplicationsSettingsService, never()).canEditSettings(any(), any());
   }
@@ -626,6 +628,7 @@ class MyApplicationsCopyServiceTest {
     copiedApplication.setTitles(Map.of("fr", "Wiki fr"));
     copiedApplication.setDescriptions(Map.of("en", "<b>Wiki</b>"));
     copiedApplication.setIllustration(Base64.getEncoder().encodeToString(PNG));
+    copiedApplication.setColor("#7257FF");
     appCenterApplication(2L);
     contextApplication(3L, OTHER_NAME);
     when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
@@ -642,6 +645,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals(ApplicationType.LINK, form.getValue().getType());
     assertEquals("https://wiki.example.org/1", form.getValue().getUrl());
     assertTrue(form.getValue().isSameTab());
+    assertEquals("#7257FF", form.getValue().getColor());
     assertArrayEquals(PNG, illustration.getValue());
     verify(translationService).saveTranslationLabels(APP_TYPE, "41", "title", Map.of(Locale.FRENCH, "Wiki fr"), false);
     verify(translationService).saveTranslationLabels(APP_TYPE, "41", "description", Map.of(Locale.ENGLISH, "<b>Wiki</b>"), true);

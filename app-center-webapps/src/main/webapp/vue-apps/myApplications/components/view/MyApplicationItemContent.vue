@@ -85,7 +85,7 @@
   </div>
 </template>
 <script>
-import {getItemCounterSpacing, getNameColor, getSymbolColor, isCards, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getIconSize, getItemCounterSpacing, getNameColor, getSymbolColor, isCards, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -160,7 +160,7 @@ export default {
       return !this.template || this.displaySettings.showName;
     },
     iconPixels() {
-      return this.template ? this.displaySettings.iconSize : 45;
+      return this.template ? getIconSize(this.displaySettings) : 45;
     },
     // In Row and Column, a glyph narrower than its size, or an image smaller than it, is centered in a box of the
     // icon's size, so that the name never starts before the size plus its 8px margin
