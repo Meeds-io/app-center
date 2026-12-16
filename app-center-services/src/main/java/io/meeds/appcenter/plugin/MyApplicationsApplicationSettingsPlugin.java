@@ -262,7 +262,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                    enumSchema(TEMPLATES,
                               "How the apps are displayed; absent, the legacy layout, which no template replaces until one is set."
                                   + " Setting a template keeps the other display options as stored, where the drawer's pick"
-                                  + " resets them to the template's defaults"));
+                                  + " resets them to the template's defaults, CARDS taking the TILES style_preset with its radius 8"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
