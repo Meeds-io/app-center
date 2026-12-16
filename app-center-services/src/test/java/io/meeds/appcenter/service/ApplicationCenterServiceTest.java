@@ -815,7 +815,7 @@ public class ApplicationCenterServiceTest {
 
   @Test
   void createAndUpdateApplicationCheckItsColor() {
-    for (String color : List.of("red", "#FFF", "#7B61FF80", "#7B61FG", "#7B61FF;")) {
+    for (String color : List.of("red", "#FFF", "#7B61FF8", "#7B61FG", "#7B61FF;")) {
       Application application = application();
       application.setColor(color);
       assertEquals(ApplicationCenterService.INVALID_COLOR_MESSAGE,
@@ -1840,6 +1840,7 @@ public class ApplicationCenterServiceTest {
     assertEquals("fas fa-star", createdContextApplication(form -> form.setIcon("fas fa-star")).getIcon());
     assertNull(createdContextApplication(form -> form.setIcon(" ")).getIcon());
     assertEquals("#7257FF", createdContextApplication(form -> form.setColor("#7257FF")).getColor());
+    assertEquals("#7257FF80", createdContextApplication(form -> form.setColor("#7257FF80")).getColor());
     assertNull(createdContextApplication(form -> form.setHelpPageURL(" ")).getHelpPageURL());
 
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star\"><img src=x>"));

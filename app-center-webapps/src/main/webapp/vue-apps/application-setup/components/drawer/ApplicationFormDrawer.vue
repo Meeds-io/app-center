@@ -245,11 +245,14 @@
             class="text-subtitle mb-4">
             {{ $t('appCenter.adminSetupForm.appColor.image') }}
           </div>
-          <app-center-color-input
-            v-else
-            :value="application.color"
-            class="mb-4"
-            @input="$set(application, 'color', $event)" />
+          <div v-else class="mb-4">
+            <app-center-color-input
+              :value="application.color"
+              @input="$set(application, 'color', $event)" />
+            <div class="text-subtitle mt-2">
+              {{ $t('appCenter.adminSetupForm.appColor.hint') }}
+            </div>
+          </div>
           <div class="text-header mb-2">
             {{ $t('appCenter.adminSetupForm.advancedOptions') }}
           </div>

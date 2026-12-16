@@ -231,7 +231,7 @@ public class ApplicationCenterService {
   /** Name of the font icon of an application */
   private static final Pattern     ICON_PATTERN                        = Pattern.compile("^[a-z0-9 -]{1,100}$");
 
-  private static final Pattern     COLOR_PATTERN                       = Pattern.compile("^#[0-9A-Fa-f]{6}$");
+  private static final Pattern     COLOR_PATTERN                       = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
   /** Lengths of the AC_APPLICATION columns a Shortcuts portlet form fills */
   private static final int         MAX_TITLE_LENGTH                    = 250;
