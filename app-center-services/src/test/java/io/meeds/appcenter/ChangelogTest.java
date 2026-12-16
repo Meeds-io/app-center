@@ -99,6 +99,10 @@ class ChangelogTest {
         assertNull(columnValue(connection, id, "CONTEXT_SPACE_ID"));
         assertNull(columnValue(connection, id, "COLOR"));
       }
+      try (Statement statement = connection.createStatement()) {
+        statement.executeUpdate("UPDATE AC_APPLICATION SET COLOR = '#7B61FF80' WHERE ID = 1");
+      }
+      assertEquals("#7B61FF80", columnValue(connection, 1, "COLOR"));
 
       ChangeSet executedChangeSet = liquibase.getDatabaseChangeLog()
                                              .getChangeSets()

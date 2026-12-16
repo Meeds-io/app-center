@@ -236,7 +236,7 @@
 
   <changeSet author="appCenter" id="1.0.0-exo-97498-01">
     <addColumn tableName="AC_APPLICATION">
-      <column name="COLOR" type="VARCHAR(7)" />
+      <column name="COLOR" type="VARCHAR(9)" />
     </addColumn>
   </changeSet>
 

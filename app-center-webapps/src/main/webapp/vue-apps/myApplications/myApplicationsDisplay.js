@@ -231,6 +231,11 @@ export function getItemColor(display, application) {
   return !isOutlined(display) && display?.color || '';
 }
 
+// The color an icon takes from an app's: solid, so that a transparent fill never hides it, null when fully transparent
+function getSolidColor(color) {
+  return parseColor(color)?.[3] ? color.substring(0, 7) : null;
+}
+
 // The color of an app's symbol, null where the page's own stays. Over a fill it contrasts with too little, an app's
 // color gives way to the most readable one
 export function getSymbolColor(display, application) {
@@ -240,7 +245,7 @@ export function getSymbolColor(display, application) {
   } else if (!display?.appColors) {
     return null;
   }
-  const appColor = getAppColor(display, application);
+  const appColor = getSolidColor(getAppColor(display, application));
   const readableColor = getReadableColor(fill);
   if (appColor) {
     return !readableColor || getContrast(getLuminance(appColor), getLuminance(fill)) >= MIN_APP_COLOR_CONTRAST ? appColor : readableColor;

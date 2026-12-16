@@ -106,7 +106,7 @@ public class Application {
    */
   private Long            contextSpaceId;
 
-  /** The color of the application's icon, #RRGGBB, null for none. */
+  /** The application's color, #RRGGBB or #RRGGBBAA, null for none. */
   private String          color;
 
   /**

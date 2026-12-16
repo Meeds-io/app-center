@@ -57,18 +57,17 @@
       </v-icon>
     </v-btn>
     <color-picker
-      :value="value"
+      :value="pickerColor"
       :label="$t('appCenter.adminSetupForm.appColor.custom')"
       class="application-color-custom text-start mt-2"
       swatch-size="30px"
-      opaque
       @input="$emit('input', $event)" />
   </div>
 </template>
 <script>
 export default {
   props: {
-    // #RRGGBB, null for none
+    // #RRGGBB or #RRGGBBAA, null for none
     value: {
       type: String,
       default: null,
@@ -87,9 +86,15 @@ export default {
       gray: '#68768A',
     },
   }),
+  computed: {
+    // color-picker offers no transparency from a #RRGGBB color
+    pickerColor() {
+      return this.value?.length === 7 ? `${this.value}FF` : this.value;
+    },
+  },
   methods: {
     isSelected(color) {
-      return this.value?.toUpperCase() === color;
+      return this.pickerColor?.toUpperCase() === `${color}FF`;
     },
   },
 };

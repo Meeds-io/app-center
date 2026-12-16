@@ -137,7 +137,7 @@ public class ApplicationEntity {
   @Column(name = "CONTEXT_SPACE_ID")
   private Long                                  contextSpaceId;
 
-  /** The color of the application's icon, #RRGGBB, null for none. */
+  /** The application's color, #RRGGBB or #RRGGBBAA, null for none. */
   @Column(name = "COLOR")
   private String                                color;
 
