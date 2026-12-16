@@ -139,18 +139,18 @@ public class MyApplicationsSettingsService {
 
   public static final String  OUTLINED                  = "outlined";
 
-  /** The look last applied to the CARDS template's items, which fixes their size and fill: TILES or BUBBLES. */
-  public static final String  STYLE_PRESET              = "stylePreset";
+  /** Whether the cards follow the size of their icon: not set for a list that keeps the cards it was made with. */
+  public static final String  COMPACT                   = "compact";
 
-  public static final String  PRESET_TILES              = "TILES";
+  public static final String  NEW_LIST_RADIUS           = "8";
 
-  public static final String  PRESET_BUBBLES            = "BUBBLES";
+  public static final int     CARDS_ICON_SIZE           = 26;
 
   /** The corners of a card, in pixels: one value, or top left, top right, bottom right and bottom left joined by '-'. */
   public static final String  RADIUS                    = "radius";
 
   /**
-   * Whether each app's own color is used: on its icon, or as the fill of a bubble or of a Row's tile not outlined,
+   * Whether each app's own color is used: on its icon, or as the fill of a card or of a Row's tile not outlined,
    * COLOR being the one of an app without any
    */
   public static final String  APP_COLORS                = "appColors";
@@ -258,7 +258,7 @@ public class MyApplicationsSettingsService {
                                                                    SHOW_NAME,
                                                                    COLOR,
                                                                    OUTLINED,
-                                                                   STYLE_PRESET,
+                                                                   COMPACT,
                                                                    RADIUS,
                                                                    APP_COLORS,
                                                                    NAME_POSITION,
@@ -272,6 +272,7 @@ public class MyApplicationsSettingsService {
                                                                    SHOW_ICON,
                                                                    SHOW_NAME,
                                                                    OUTLINED,
+                                                                   COMPACT,
                                                                    APP_COLORS,
                                                                    TRANSPARENT,
                                                                    BORDER);
@@ -292,12 +293,26 @@ public class MyApplicationsSettingsService {
 
   /** The reader of each setting of the CARDS template that holds a text, null for an invalid one. */
   private static final Map<String, UnaryOperator<String>> TEXT_READERS =
-                                                                       Map.of(STYLE_PRESET,
-                                                                              MyApplicationsSettingsService::getStylePreset,
-                                                                              RADIUS,
+                                                                       Map.of(RADIUS,
                                                                               MyApplicationsSettingsService::getRadius,
                                                                               NAME_POSITION,
                                                                               MyApplicationsSettingsService::getNamePosition);
+
+  /** What picking the CARDS template sets, as the drawer does: myApplicationsDisplay.js CARDS_LOOK. */
+  public static final Map<String, String> CARDS_LOOK     = Map.of(COMPACT,
+                                                                  "true",
+                                                                  RADIUS,
+                                                                  NEW_LIST_RADIUS,
+                                                                  ICON_SIZE,
+                                                                  String.valueOf(CARDS_ICON_SIZE),
+                                                                  APP_COLORS,
+                                                                  "true",
+                                                                  NAME_POSITION,
+                                                                  NAME_BELOW,
+                                                                  TRANSPARENT,
+                                                                  "false",
+                                                                  BORDER,
+                                                                  "true");
 
   private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
 
@@ -660,10 +675,6 @@ public class MyApplicationsSettingsService {
     return storedValue != null && COLOR_VALUE.matcher(storedValue).matches() ? storedValue : "";
   }
 
-  public static String getStylePreset(String storedValue) {
-    return StringUtils.equalsAny(storedValue, PRESET_TILES, PRESET_BUBBLES) ? storedValue : null;
-  }
-
   public static String getNamePosition(String storedValue) {
     return StringUtils.equalsAny(storedValue, NAME_INSIDE, NAME_BELOW) ? storedValue : null;
   }
@@ -784,7 +795,7 @@ public class MyApplicationsSettingsService {
     defaults.put(SHOW_NAME, showName);
     defaults.put(COLOR, "");
     defaults.put(OUTLINED, outlined);
-    defaults.put(STYLE_PRESET, PRESET_TILES);
+    defaults.put(COMPACT, false);
     defaults.put(RADIUS, "4");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);

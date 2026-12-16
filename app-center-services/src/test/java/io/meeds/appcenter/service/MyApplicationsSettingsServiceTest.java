@@ -23,6 +23,7 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.APP_COLOR
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.COMPACT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.H_ALIGN;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.HEADER_TITLE_FIELD;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.ICON_SIZE;
@@ -33,7 +34,6 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.RADIUS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_ICON;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_NAME;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_SEE_MORE;
-import static io.meeds.appcenter.service.MyApplicationsSettingsService.STYLE_PRESET;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.TEMPLATE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.TRANSPARENT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.V_ALIGN;
@@ -519,7 +519,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, APP_COLORS, TRANSPARENT, BORDER)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, COMPACT, APP_COLORS, TRANSPARENT, BORDER)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -530,8 +530,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheCardsLook() {
-    Map<String, List<String>> accepted = Map.of(STYLE_PRESET, List.of("TILES", "BUBBLES"),
-                                                NAME_POSITION, List.of("INSIDE", "BELOW"),
+    Map<String, List<String>> accepted = Map.of(NAME_POSITION, List.of("INSIDE", "BELOW"),
                                                 RADIUS, List.of("0", "56", "120", "8-0-120-56"));
     accepted.forEach((setting, values) -> {
       values.forEach(value -> assertEquals(Map.of(setting, value),
@@ -546,13 +545,13 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void getDisplaySettingsReadsTheStoredCardsLook() {
     Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS",
-                                                                                          STYLE_PRESET, "BUBBLES",
+                                                                                          COMPACT, "true",
                                                                                           RADIUS, "32",
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
                                                                                           TRANSPARENT, "true",
                                                                                           BORDER, "true"));
-    assertEquals("BUBBLES", display.get(STYLE_PRESET));
+    assertEquals(true, display.get(COMPACT));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
@@ -1517,6 +1516,22 @@ class MyApplicationsSettingsServiceTest {
   }
 
   @Test
+  void theCardsLookMatchesTheOneTheViewPicks() throws IOException {
+    String script = Files.readString(DISPLAY_SCRIPT);
+    Matcher radius = Pattern.compile("const NEW_LIST_RADIUS = '(\\d+)'").matcher(script);
+    assertTrue(radius.find(), "NEW_LIST_RADIUS not found in " + DISPLAY_SCRIPT);
+    Matcher block = Pattern.compile("const CARDS_LOOK = \\{(.*?)\\n\\};", Pattern.DOTALL).matcher(script);
+    assertTrue(block.find(), "CARDS_LOOK not found in " + DISPLAY_SCRIPT);
+    Map<String, String> expected = new HashMap<>();
+    Matcher setting = Pattern.compile("\\n  (\\w+): ([^,\\n]+),").matcher(block.group(1));
+    while (setting.find()) {
+      String value = setting.group(2);
+      expected.put(setting.group(1), "NEW_LIST_RADIUS".equals(value) ? radius.group(1) : String.valueOf(scriptValue(value)));
+    }
+    assertEquals(expected, MyApplicationsSettingsService.CARDS_LOOK);
+  }
+
+  @Test
   void getDisplaySettingsReadsAValidStoredValueOverTheTemplateDefault() {
     Map<String, String> preferences = Map.of(TEMPLATE, "ROW",
                                              SHOW_ICON, "true",
@@ -1559,7 +1574,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(SHOW_NAME, showName);
     display.put(COLOR, color);
     display.put(OUTLINED, outlined);
-    display.put(STYLE_PRESET, "TILES");
+    display.put(COMPACT, false);
     display.put(RADIUS, "4");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");

@@ -40,7 +40,7 @@
   Boolean showName = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_NAME, null));
   String color = MyApplicationsSettingsService.getColor(preferences.getValue(MyApplicationsSettingsService.COLOR, null));
   Boolean outlined = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.OUTLINED, null));
-  String stylePreset = MyApplicationsSettingsService.getStylePreset(preferences.getValue(MyApplicationsSettingsService.STYLE_PRESET, null));
+  Boolean compact = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.COMPACT, null));
   String radius = MyApplicationsSettingsService.getRadius(preferences.getValue(MyApplicationsSettingsService.RADIUS, null));
   Boolean appColors = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.APP_COLORS, null));
   String namePosition = MyApplicationsSettingsService.getNamePosition(preferences.getValue(MyApplicationsSettingsService.NAME_POSITION, null));
@@ -75,7 +75,7 @@
         showName: <%=showName%>,
         color: <%=scriptString(color)%>,
         outlined: <%=outlined%>,
-        stylePreset: <%=scriptString(stylePreset)%>,
+        compact: <%=compact%>,
         radius: <%=scriptString(radius)%>,
         appColors: <%=appColors%>,
         namePosition: <%=scriptString(namePosition)%>,

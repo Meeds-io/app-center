@@ -89,7 +89,6 @@
                 :disabled="isSaving"
                 @update:header-title="updateFieldValue"
                 @translations-updated="translationUpdated"
-                @select-preset="selectPreset"
                 @select-template="selectTemplate" />
             </div>
           </v-slide-y-transition>
@@ -117,7 +116,7 @@
 </template>
 
 <script>
-import {applyPreset, getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isSameDisplay} from '../../myApplicationsDisplay.js';
+import {getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isSameDisplay} from '../../myApplicationsDisplay.js';
 
 export default {
   data() {
@@ -254,10 +253,6 @@ export default {
     selectTemplate(template) {
       this.display = getTemplateDisplaySettings(template);
       this.showHeader = getTemplateShowHeader(template);
-      this.displayVersion++;
-    },
-    selectPreset(stylePreset) {
-      this.display = applyPreset(this.display, stylePreset);
       this.displayVersion++;
     },
     updateFieldValue(value) {
