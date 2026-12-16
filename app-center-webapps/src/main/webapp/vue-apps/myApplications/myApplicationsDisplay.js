@@ -434,7 +434,7 @@ export function getLiftedSlotStyle(size) {
   };
 }
 
-// A tile filled with its color, whose name keeps the page's text color over it
+// A tile filled with a color
 export function isFilledTile(displaySettings, application) {
   return !!displaySettings && !isOutlined(displaySettings) && !!getItemColor(displaySettings, application);
 }
