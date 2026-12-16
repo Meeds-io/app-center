@@ -242,7 +242,7 @@
           </div>
           <div
             v-if="imageIcon"
-            class="text-sub-title mb-4">
+            class="text-subtitle mb-4">
             {{ $t('appCenter.adminSetupForm.appColor.image') }}
           </div>
           <app-center-color-input
