@@ -785,7 +785,7 @@ public class MyApplicationsSettingsService {
     defaults.put(COLOR, "");
     defaults.put(OUTLINED, outlined);
     defaults.put(STYLE_PRESET, PRESET_TILES);
-    defaults.put(RADIUS, "8");
+    defaults.put(RADIUS, "4");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);
     defaults.put(TRANSPARENT, false);

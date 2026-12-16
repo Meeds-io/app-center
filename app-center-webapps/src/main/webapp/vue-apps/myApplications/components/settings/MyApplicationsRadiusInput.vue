@@ -20,14 +20,15 @@
 
 <!-- The layout's Rounded corners choice without its on/off switch, which social's styling inputs always show -->
 <template>
-  <div>
+  <div
+    :aria-label="$t('myApplications.radius.label')"
+    role="group">
     <my-applications-option
       :label="$t('myApplications.radius.label')"
       :hint="$t('myApplications.radius.hint', {0: defaultValue})" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
-      :aria-label="$t('myApplications.radius.label')"
       class="mt-2 pa-0"
       hide-details
       mandatory
@@ -42,6 +43,8 @@
           v-if="!different"
           :value="corners[0]"
           :label="$t('myApplications.radius.label')"
+          :minus-title="$t('myApplications.decrease', {0: $t('myApplications.radius.label')})"
+          :plus-title="$t('myApplications.increase', {0: $t('myApplications.radius.label')})"
           :max="maxRadius"
           :step="1"
           editable
@@ -62,6 +65,8 @@
         <number-input
           :value="corners[index]"
           :label="$t(`myApplications.radius.${corner}`)"
+          :minus-title="$t('myApplications.decrease', {0: $t(`myApplications.radius.${corner}`)})"
+          :plus-title="$t('myApplications.increase', {0: $t(`myApplications.radius.${corner}`)})"
           :max="maxRadius"
           :step="1"
           editable
@@ -79,7 +84,7 @@ export default {
     // One radius, or the four corners joined by '-', top left first then clockwise
     value: {
       type: String,
-      default: '8',
+      default: '4',
     },
     // The corners of the style preset, named in the hint
     defaultValue: {

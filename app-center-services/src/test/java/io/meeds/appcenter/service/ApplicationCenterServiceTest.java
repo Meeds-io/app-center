@@ -1839,6 +1839,7 @@ public class ApplicationCenterServiceTest {
     assertNull(createdContextApplication(form -> form.setBadgeName("unknown")).getBadgeName());
     assertEquals("fas fa-star", createdContextApplication(form -> form.setIcon("fas fa-star")).getIcon());
     assertNull(createdContextApplication(form -> form.setIcon(" ")).getIcon());
+    assertEquals("#7257FF", createdContextApplication(form -> form.setColor("#7257FF")).getColor());
     assertNull(createdContextApplication(form -> form.setHelpPageURL(" ")).getHelpPageURL());
 
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star\"><img src=x>"));

@@ -1562,7 +1562,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(COLOR, color);
     display.put(OUTLINED, outlined);
     display.put(STYLE_PRESET, "TILES");
-    display.put(RADIUS, "8");
+    display.put(RADIUS, "4");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");
     display.put(TRANSPARENT, false);

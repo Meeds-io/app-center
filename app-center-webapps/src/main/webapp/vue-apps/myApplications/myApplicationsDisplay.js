@@ -24,6 +24,9 @@ export const TEMPLATES = ['ROW', 'CARDS', 'COLUMN'];
 export const MIN_ICON_SIZE = 16;
 export const MAX_ICON_SIZE = 80;
 
+// A larger icon touches the edge of a bubble
+const MAX_BUBBLE_ICON_SIZE = 40;
+
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
   'stylePreset', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hAlign', 'vAlign'];
@@ -39,9 +42,8 @@ const BORDER_COLOR_VARIABLE = '--allPagesBorderColor';
 // The hexadecimal shapes the color picker parses
 const PICKER_HEX_COLOR = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-// listInRow is read in CARDS only: a row is one line, a column one app per line.
-// The configuration each template comes with. An empty color is none: a transparent tile, with the skin's border color when outlined.
-// Mirrored by MyApplicationsSettingsService.TEMPLATE_DEFAULTS for the layout tools, whose test reads this block: keep one "key: value," per line
+// What a setting not stored takes: an empty color is none, 4 the corners a tile had before they could be set.
+// Mirrored by MyApplicationsSettingsService.TEMPLATE_DEFAULTS, whose test reads this block: keep one "key: value," per line
 const TEMPLATE_DEFAULTS = {
   ROW: {
     showHeader: false,
@@ -53,7 +55,7 @@ const TEMPLATE_DEFAULTS = {
     color: '',
     outlined: true,
     stylePreset: 'TILES',
-    radius: '8',
+    radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
     transparent: false,
@@ -71,7 +73,7 @@ const TEMPLATE_DEFAULTS = {
     color: '',
     outlined: false,
     stylePreset: 'TILES',
-    radius: '8',
+    radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
     transparent: false,
@@ -89,7 +91,7 @@ const TEMPLATE_DEFAULTS = {
     color: '',
     outlined: false,
     stylePreset: 'TILES',
-    radius: '8',
+    radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
     transparent: false,
@@ -158,6 +160,7 @@ export function getDisplaySettings(settings) {
   }, {template});
 }
 
+// What picking a template sets: the Cards come with the look of a preset
 export function getTemplateDisplaySettings(template) {
   const display = getDisplaySettings({template});
   return template === 'CARDS' ? applyPreset(display, 'TILES') : display;
@@ -179,6 +182,14 @@ export function isCards(display) {
 export function getCorners(radius) {
   const corners = String(radius).split('-').map(Number);
   return corners.length === 4 ? corners : Array(4).fill(corners[0]);
+}
+
+export function getMaxIconSize(display) {
+  return isBubbles(display) ? MAX_BUBBLE_ICON_SIZE : MAX_ICON_SIZE;
+}
+
+export function getIconSize(display) {
+  return Math.min(display.iconSize, getMaxIconSize(display));
 }
 
 export function getItemSize(display) {

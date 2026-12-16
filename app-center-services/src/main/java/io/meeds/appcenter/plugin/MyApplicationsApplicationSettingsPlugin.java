@@ -269,7 +269,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(ICON_SIZE,
                    integerSchema(MyApplicationsSettingsService.MIN_ICON_SIZE,
                                  MyApplicationsSettingsService.MAX_ICON_SIZE,
-                                 "Icon size in pixels, kept while the icons are hidden"));
+                                 "Icon size in pixels, kept while the icons are hidden, shown at most 40 with the BUBBLES style_preset"));
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
                    stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"

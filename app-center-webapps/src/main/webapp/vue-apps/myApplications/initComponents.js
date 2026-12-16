@@ -33,6 +33,7 @@ import MyApplicationsSettingsDrawer from './components/settings/MyApplicationsSe
 import MyApplicationsListingStep from './components/settings/MyApplicationsListingStep.vue';
 import MyApplicationsDisplayStep from './components/settings/MyApplicationsDisplayStep.vue';
 import MyApplicationsDisplayOptions from './components/settings/MyApplicationsDisplayOptions.vue';
+import MyApplicationsCardsOptions from './components/settings/MyApplicationsCardsOptions.vue';
 import MyApplicationsItemOptions from './components/settings/MyApplicationsItemOptions.vue';
 import MyApplicationsOption from './components/settings/MyApplicationsOption.vue';
 import MyApplicationsRadiusInput from './components/settings/MyApplicationsRadiusInput.vue';
@@ -58,6 +59,7 @@ const components = {
   'my-applications-listing-step': MyApplicationsListingStep,
   'my-applications-display-step': MyApplicationsDisplayStep,
   'my-applications-display-options': MyApplicationsDisplayOptions,
+  'my-applications-cards-options': MyApplicationsCardsOptions,
   'my-applications-item-options': MyApplicationsItemOptions,
   'my-applications-option': MyApplicationsOption,
   'my-applications-radius-input': MyApplicationsRadiusInput,

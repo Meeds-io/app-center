@@ -36,10 +36,10 @@
       <v-icon size="14" class="icon-default-color">fa-ban</v-icon>
     </v-btn>
     <v-btn
-      v-for="color in suggestedColors"
+      v-for="(color, name) in suggestedColors"
       :key="color"
-      :title="color"
-      :aria-label="color"
+      :title="$t(`appCenter.adminSetupForm.appColor.${name}`)"
+      :aria-label="$t(`appCenter.adminSetupForm.appColor.${name}`)"
       :aria-pressed="String(isSelected(color))"
       :color="color"
       class="application-color-suggestion me-2"
@@ -76,7 +76,16 @@ export default {
   },
   data: () => ({
     // Dark enough for a white symbol to contrast with each at 4.5:1
-    suggestedColors: ['#7257FF', '#CE4811', '#D82980', '#278276', '#2376CA', '#9D6B0A', '#D43D3D', '#68768A'],
+    suggestedColors: {
+      purple: '#7257FF',
+      orange: '#CE4811',
+      pink: '#D82980',
+      teal: '#278276',
+      blue: '#2376CA',
+      ochre: '#9D6B0A',
+      red: '#D43D3D',
+      gray: '#68768A',
+    },
   }),
   methods: {
     isSelected(color) {
