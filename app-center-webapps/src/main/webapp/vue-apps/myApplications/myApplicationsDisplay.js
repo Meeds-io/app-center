@@ -218,22 +218,24 @@ export function getItemCounterSpacing(display, rtl) {
   return {top: `${inset - 10}px`, x: `${-inset - 10}px`};
 }
 
-// The color an item is filled with, empty for none. A bubble takes its app's own when asked for, else the list's, else
-// the skin's primary color
+// The color an item is filled with, empty for none. A bubble or a Row's tile takes its app's own when asked for, else the
+// list's, a bubble else taking the skin's primary color
 export function getItemColor(display, application) {
   if (isCards(display) && display.transparent) {
     return '';
-  } else if (!isBubbles(display)) {
-    return !isOutlined(display) && display?.color || '';
+  } else if (isBubbles(display)) {
+    return getAppColor(display, application) || display.color || getSkinPrimaryColor();
+  } else if (isAppFilledRow(display)) {
+    return getAppColor(display, application) || display.color || '';
   }
-  return getAppColor(display, application) || display.color || getSkinPrimaryColor();
+  return !isOutlined(display) && display?.color || '';
 }
 
 // The color of an app's symbol, null where the page's own stays. Over a fill it contrasts with too little, an app's
 // color gives way to the most readable one
 export function getSymbolColor(display, application) {
   const fill = getItemColor(display, application);
-  if (fill && isBubbles(display)) {
+  if (fill && (isBubbles(display) || isAppFilledRow(display))) {
     return getReadableColor(fill);
   } else if (!display?.appColors) {
     return null;
@@ -246,9 +248,14 @@ export function getSymbolColor(display, application) {
   return isCards(display) ? readableColor : null;
 }
 
-// The color of a name written in a bubble, null elsewhere: the page's text color stays
+// The color of a name written in a bubble, or over its app's color, null elsewhere: the page's text color stays
 export function getNameColor(display, application) {
-  return isBubbles(display) ? getReadableColor(getItemColor(display, application)) : null;
+  return isBubbles(display) || isAppFilledRow(display) ? getReadableColor(getItemColor(display, application)) : null;
+}
+
+// A Row not outlined fills its tiles with the apps' colors when asked for
+export function isAppFilledRow(display) {
+  return display?.template === 'ROW' && !display.outlined && !!display.appColors;
 }
 
 function isBubbles(display) {
@@ -394,7 +401,7 @@ export function getTileStyle(displaySettings, application) {
   } else {
     // No border, yet the room of the focus border so that focusing it moves nothing. Without a color, no fill
     // either, set inline: in the settings drawer, a clickable card is white otherwise
-    return {border: 'thin solid transparent', backgroundColor: displaySettings.color || 'transparent'};
+    return {border: 'thin solid transparent', backgroundColor: getItemColor(displaySettings, application) || 'transparent'};
   }
 }
 

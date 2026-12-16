@@ -68,7 +68,7 @@
     </div>
     <my-applications-option
       :label="$t('myApplications.appColors.label')"
-      :hint="filledBubbles ? $t('myApplications.appColors.bubblesHint') : $t('myApplications.appColors.hint')"
+      :hint="appColorsHint"
       :value="display.appColors"
       :disabled="disabled"
       @input="$emit('update', 'appColors', $event)" />
@@ -114,6 +114,7 @@ import {
   getMaxIconSize,
   getSkinBorderColor,
   getSkinPrimaryColor,
+  isAppFilledRow,
   isCards,
   isCircle,
   isNameBelow,
@@ -163,8 +164,14 @@ export default {
     nameBelow() {
       return isNameBelow(this.display);
     },
+    appColorsHint() {
+      if (this.display.template === 'ROW' && !isOutlined(this.display)) {
+        return this.$t('myApplications.appColors.rowHint');
+      }
+      return this.filledBubbles ? this.$t('myApplications.appColors.bubblesHint') : this.$t('myApplications.appColors.hint');
+    },
     colorLabel() {
-      return this.filledBubbles && this.display.appColors ? this.$t('myApplications.fallbackColor.label') : this.$t('myApplications.color.label');
+      return isAppFilledRow(this.display) || (this.filledBubbles && this.display.appColors) ? this.$t('myApplications.fallbackColor.label') : this.$t('myApplications.color.label');
     },
     // The color the items take while none is set: the theme's for the bubbles, the skin's border when outlined, none otherwise
     colorPlaceholder() {
