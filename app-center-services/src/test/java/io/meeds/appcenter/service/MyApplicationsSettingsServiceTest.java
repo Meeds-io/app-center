@@ -562,12 +562,10 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheIconSizeRange() {
-    assertEquals(Map.of(ICON_SIZE, "16"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "16")));
-    assertEquals(Map.of(ICON_SIZE, "80"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "80")));
-    // A size stored before the minimum was raised
-    assertEquals(Map.of(ICON_SIZE, "16"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "12")));
+    assertEquals(Map.of(ICON_SIZE, "12"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "12")));
+    assertEquals(Map.of(ICON_SIZE, "60"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "60")));
     assertEquals(Map.of(ICON_SIZE, "32"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "032")));
-    for (String value : List.of("11", "81", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
+    for (String value : List.of("11", "61", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
       assertEquals(Map.of(), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, value)), value);
     }
   }
@@ -608,10 +606,10 @@ class MyApplicationsSettingsServiceTest {
     assertNull(MyApplicationsSettingsService.getDisplayFlag(null));
 
     assertEquals(Integer.valueOf(45), MyApplicationsSettingsService.getIconSize("45"));
-    assertEquals(Integer.valueOf(16), MyApplicationsSettingsService.getIconSize("12"));
-    assertEquals(Integer.valueOf(80), MyApplicationsSettingsService.getIconSize("80"));
+    assertEquals(Integer.valueOf(12), MyApplicationsSettingsService.getIconSize("12"));
+    assertEquals(Integer.valueOf(60), MyApplicationsSettingsService.getIconSize("60"));
     assertNull(MyApplicationsSettingsService.getIconSize("11"));
-    assertNull(MyApplicationsSettingsService.getIconSize("81"));
+    assertNull(MyApplicationsSettingsService.getIconSize("61"));
     assertNull(MyApplicationsSettingsService.getIconSize("45);alert(1"));
     assertNull(MyApplicationsSettingsService.getIconSize(null));
 
@@ -1522,7 +1520,7 @@ class MyApplicationsSettingsServiceTest {
   void getDisplaySettingsReadsAValidStoredValueOverTheTemplateDefault() {
     Map<String, String> preferences = Map.of(TEMPLATE, "ROW",
                                              SHOW_ICON, "true",
-                                             ICON_SIZE, "81",
+                                             ICON_SIZE, "61",
                                              COLOR, "#AABBCC",
                                              OUTLINED, "maybe",
                                              H_ALIGN, "END",

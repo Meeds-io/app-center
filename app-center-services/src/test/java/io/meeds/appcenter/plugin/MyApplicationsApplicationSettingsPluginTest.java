@@ -218,8 +218,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(1, maxApps.get("minimum"));
     assertEquals(100, maxApps.get("maximum"));
     Map<String, Object> iconSize = (Map<String, Object>) properties.get("icon_size");
-    assertEquals(16, iconSize.get("minimum"));
-    assertEquals(80, iconSize.get("maximum"));
+    assertEquals(12, iconSize.get("minimum"));
+    assertEquals(60, iconSize.get("maximum"));
     assertEquals("array", ((Map<String, Object>) properties.get("application_ids")).get("type"));
     assertEquals("array", ((Map<String, Object>) properties.get("category_ids")).get("type"));
     assertEquals("string", ((Map<String, Object>) properties.get("color")).get("type"));
@@ -327,7 +327,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("template", "List"), "value is not accepted for template");
     assertRefused(context, Map.of("show_icon", "true"), "value is not accepted for show_icon");
     assertRefused(context, Map.of("icon_size", 11), "value is not accepted for icon_size");
-    assertRefused(context, Map.of("icon_size", 81), "value is not accepted for icon_size");
+    assertRefused(context, Map.of("icon_size", 61), "value is not accepted for icon_size");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
     assertRefused(context, Map.of("color", "#ABC"), "value is not accepted for color");
     assertRefused(context, Map.of("color", 0), "value is not accepted for color");
@@ -354,8 +354,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext context = context(Map.of("template", "ROW"), false);
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 1)));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 100)));
-    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 16, "color", "", "h_align", "START")));
-    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 80, "color", "#aabbccdd", "v_align", "END")));
+    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 12, "color", "", "h_align", "START")));
+    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 60, "color", "#aabbccdd", "v_align", "END")));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("header_title", Map.of("en", "x".repeat(255)))));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("category_ids", List.of(8, "9"))));
   }

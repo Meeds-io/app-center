@@ -174,12 +174,9 @@ public class MyApplicationsSettingsService {
 
   public static final String  ALIGN_END                 = "END";
 
-  public static final int     MIN_ICON_SIZE             = 16;
+  public static final int     MIN_ICON_SIZE             = 12;
 
-  public static final int     MAX_ICON_SIZE             = 80;
-
-  /** The least size stored before {@link #MIN_ICON_SIZE} was raised, read as that minimum. */
-  private static final int    LEGACY_MIN_ICON_SIZE      = 12;
+  public static final int     MAX_ICON_SIZE             = 60;
 
   public static final int     MAX_RADIUS                = 120;
 
@@ -647,7 +644,7 @@ public class MyApplicationsSettingsService {
       return null;
     }
     int value = Integer.parseInt(storedValue);
-    return value >= LEGACY_MIN_ICON_SIZE && value <= MAX_ICON_SIZE ? Math.max(value, MIN_ICON_SIZE) : null;
+    return value >= MIN_ICON_SIZE && value <= MAX_ICON_SIZE ? value : null;
   }
 
   /**

@@ -21,8 +21,8 @@
 export const TEMPLATES = ['ROW', 'CARDS', 'COLUMN'];
 
 // The server's MIN_ICON_SIZE and MAX_ICON_SIZE
-export const MIN_ICON_SIZE = 16;
-export const MAX_ICON_SIZE = 80;
+export const MIN_ICON_SIZE = 12;
+export const MAX_ICON_SIZE = 60;
 
 // A larger icon touches the edge of a bubble
 const MAX_BUBBLE_ICON_SIZE = 40;
