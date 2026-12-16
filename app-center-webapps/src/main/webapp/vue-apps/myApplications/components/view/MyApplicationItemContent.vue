@@ -55,7 +55,6 @@
         v-else-if="application.icon"
         :size="iconPixels"
         :color="symbolColor"
-        :class="skinIconColor && 'icon-default-color'"
         class="d-flex align-center justify-center">
         {{ application.icon }}
       </v-icon>
@@ -86,7 +85,7 @@
   </div>
 </template>
 <script>
-import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile, isSkinIconColor} from '../../myApplicationsDisplay.js';
+import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -133,9 +132,6 @@ export default {
     // Null where the page's own colors stay
     symbolColor() {
       return getSymbolColor(this.displaySettings, this.application);
-    },
-    skinIconColor() {
-      return isSkinIconColor(this.displaySettings, this.application);
     },
     nameColor() {
       return getNameColor(this.displaySettings, this.application);

@@ -129,12 +129,12 @@ const WHITE = '#FFFFFF';
 const BLACK = '#000000';
 const MIN_ICON_CONTRAST = 3;
 
-// The skin's colors, with their defaults
-const PRIMARY_COLOR = ['--allPagesPrimaryColor', '#3F8487'];
-const ICON_COLOR = ['--allPagesGreyColorLighten1', '#707070'];
+// The skin's @primaryColorDefault
+const DEFAULT_PRIMARY_COLOR = '#3F8487';
 
 // Read once: a theme change reloads the page
-const skinColors = {};
+let skinPrimaryColor = null;
+let skinIconColor = null;
 
 const TILE_ALIGNMENTS = {
   START: 'align-start',
@@ -224,7 +224,7 @@ export function getEdgeCounterSpacing(display, rtl) {
 // list's, a card else taking the skin's primary color
 export function getItemColor(display, application) {
   if (isFilledCards(display)) {
-    return getAppColor(display, application) || display.color || getSkinColor(PRIMARY_COLOR);
+    return getAppColor(display, application) || display.color || getSkinPrimaryColor();
   } else if (isAppFilledRow(display)) {
     return getAppColor(display, application) || display.color || '';
   }
@@ -240,17 +240,17 @@ function getSolidColor(color) {
 export function getSymbolColor(display, application) {
   const fill = getItemColor(display, application);
   if (fill && display.template !== 'COLUMN') {
-    return isSkinIconColor(display, application) ? null : getReadableColor(fill);
+    return getReadableIconColor(fill);
   }
   const appColor = display?.appColors ? getSolidColor(getAppColor(display, application)) : null;
   const readableColor = getReadableColor(fill);
   return appColor && readableColor && !isShown(appColor, fill) ? readableColor : appColor;
 }
 
-// A card or a pill with a light fill keeps the skin's icon color while it shows enough
-export function isSkinIconColor(display, application) {
-  const fill = getItemColor(display, application);
-  return display?.template !== 'COLUMN' && getReadableColor(fill) === BLACK && isShown(getSkinColor(ICON_COLOR), fill);
+// A light fill keeps the skin's icon color while it shows enough
+function getReadableIconColor(fill) {
+  const readableColor = getReadableColor(fill);
+  return readableColor === BLACK && isShown(getSkinIconColor(), fill) ? getSkinIconColor() : readableColor;
 }
 
 // The color of a name written over the fill of a card or a pill, null elsewhere: the page's text color stays
@@ -345,23 +345,27 @@ export function withAlpha(color) {
   return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
 }
 
+// The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
-  return getSkinColor(PRIMARY_COLOR);
+  skinPrimaryColor = skinPrimaryColor || readColor(probe => probe.style.color = `var(--allPagesPrimaryColor, ${DEFAULT_PRIMARY_COLOR})`);
+  return skinPrimaryColor;
 }
 
-// As #RRGGBB, whatever the shape the stylesheet gives the color in
-function getSkinColor([variable, defaultColor]) {
-  if (!skinColors[variable]) {
-    const probe = document.createElement('span');
-    probe.style.color = `var(${variable}, ${defaultColor})`;
-    document.body.appendChild(probe);
-    const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
-    probe.remove();
-    skinColors[variable] = channels
-      ? `#${channels.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()}`
-      : defaultColor;
-  }
-  return skinColors[variable];
+// The color of the skin's icon-default-color class, which the theme may change
+function getSkinIconColor() {
+  skinIconColor = skinIconColor || readColor(probe => probe.className = 'icon-default-color');
+  return skinIconColor;
+}
+
+function readColor(setColor) {
+  const probe = document.createElement('span');
+  setColor(probe);
+  document.body.appendChild(probe);
+  const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
+  probe.remove();
+  return channels
+    ? `#${channels.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()}`
+    : DEFAULT_PRIMARY_COLOR;
 }
 
 export function getTemplateShowHeader(template) {

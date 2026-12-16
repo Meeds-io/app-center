@@ -272,7 +272,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
                    stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"
-                       + " with the skin's border color when outlined, or the theme's primary color in CARDS filled with their app's color"));
+                       + " with the skin's border color when outlined, or the theme's primary color in CARDS, but a list made"
+                       + " before its cards followed their icon, filled with it only when app_colors is on"));
     properties.put(OUTLINED, booleanSchema("ROW template only: borders the tiles with the color instead of filling them"));
     properties.put(RADIUS,
                    stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
