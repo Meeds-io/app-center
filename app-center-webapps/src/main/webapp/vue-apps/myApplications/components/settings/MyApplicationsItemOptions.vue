@@ -61,7 +61,7 @@
         :minus-title="$t('myApplications.decrease', {0: $t('myApplications.iconSize.label')})"
         :plus-title="$t('myApplications.increase', {0: $t('myApplications.iconSize.label')})"
         editable
-        @input="$emit('update', 'iconSize', $event)" />
+        @input="setIconSize" />
     </my-applications-option>
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.color.label') }}
@@ -177,6 +177,14 @@ export default {
   created() {
     this.primaryColor = getSkinPrimaryColor();
     this.skinBorderColor = getSkinBorderColor();
+  },
+  methods: {
+    // number-input emits its value once created: a larger stored size is kept until edited
+    setIconSize(iconSize) {
+      if (iconSize !== this.iconSize) {
+        this.$emit('update', 'iconSize', iconSize);
+      }
+    },
   },
 };
 </script>
