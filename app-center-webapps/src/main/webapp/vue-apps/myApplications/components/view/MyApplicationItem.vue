@@ -36,7 +36,7 @@
       :width="template ? null : width"
       :max-width="template ? templateMaxWidth : maxWidth"
       :min-width="template === 'CARDS' ? cardWidth : null"
-      :min-height="bubbleMinHeight"
+      :min-height="minHeight"
       :height="template ? null : height"
       :max-height="template ? null : maxHeight"
       :elevation="elevation"
@@ -73,7 +73,7 @@
   </v-hover>
 </template>
 <script>
-import {getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
+import {getItemMinHeight, getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -153,10 +153,8 @@ export default {
       }
       return this.template === 'CARDS' ? this.cardWidth : 240;
     },
-    // The room of a name in a bubble, under its symbol
-    bubbleMinHeight() {
-      return this.template === 'CARDS' && this.displaySettings.stylePreset === 'BUBBLES' && !this.nameBelow
-        ? getItemSize(this.displaySettings) + 24 : null;
+    minHeight() {
+      return getItemMinHeight(this.displaySettings);
     },
     // The item's border is a shadow, which any elevation, 0 included, would replace
     elevation() {

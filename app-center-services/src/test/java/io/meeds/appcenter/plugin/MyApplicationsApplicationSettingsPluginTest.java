@@ -200,7 +200,6 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "show_name",
                          "color",
                          "outlined",
-                         "style_preset",
                          "radius",
                          "app_colors",
                          "name_position",
@@ -332,7 +331,6 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("color", "#ABC"), "value is not accepted for color");
     assertRefused(context, Map.of("color", 0), "value is not accepted for color");
     assertRefused(context, Map.of("h_align", "LEFT"), "value is not accepted for h_align");
-    assertRefused(context, Map.of("style_preset", "CUSTOM"), "value is not accepted for style_preset");
     assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("app_colors", "true"), "value is not accepted for app_colors");
@@ -688,19 +686,17 @@ class MyApplicationsApplicationSettingsPluginTest {
   }
 
   @Test
-  void testApplyWritesTheBubblesLook() throws Exception {
+  void testApplyWritesTheCardsLook() throws Exception {
     ApplicationSettingsContext context = context(Map.of("template", "CARDS"), false);
     plugin.apply(context,
-                 Map.of("style_preset", "BUBBLES",
-                        "radius", "32",
+                 Map.of("radius", "32",
                         "icon_size", 26,
                         "app_colors", true,
                         "name_position", "BELOW",
                         "transparent", true,
                         "border", true));
     verify(applicationSettingsService).updatePreferences(context,
-                                                         Map.of("stylePreset", "BUBBLES",
-                                                                "radius", "32",
+                                                         Map.of("radius", "32",
                                                                 "iconSize", "26",
                                                                 "appColors", "true",
                                                                 "namePosition", "BELOW",
@@ -717,7 +713,17 @@ class MyApplicationsApplicationSettingsPluginTest {
   void testTemplateChangeIsComparedAgainstTheNewTemplateDefaults() throws Exception {
     ApplicationSettingsContext toCards = context(Map.of("template", "ROW"), false);
     plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false"));
+    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false", "compact", "true", "radius", "8", "iconSize", "26",
+                                                                         "appColors", "true", "namePosition", "BELOW",
+                                                                         "transparent", "false", "border", "true"));
+
+    // The options given along win over the look of the cards
+    ApplicationSettingsContext toRoundCards = context(Map.of("template", "COLUMN", "iconSize", "40"), false);
+    plugin.apply(toRoundCards, Map.of("template", "CARDS", "radius", "32", "icon_size", 26, "border", false));
+    verify(applicationSettingsService).updatePreferences(toRoundCards,
+                                                         Map.of("template", "CARDS", "compact", "true", "radius", "32", "iconSize", "26",
+                                                                "appColors", "true", "namePosition", "BELOW",
+                                                                "transparent", "false", "border", "false"));
 
     ApplicationSettingsContext toColumn = context(Map.of("template", "ROW", "iconSize", "40"), false);
     plugin.apply(toColumn, Map.of("template", "COLUMN", "show_see_more", true, "h_align", "START", "icon_size", 40));

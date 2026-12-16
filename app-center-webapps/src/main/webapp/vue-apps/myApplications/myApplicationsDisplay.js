@@ -24,17 +24,17 @@ export const TEMPLATES = ['ROW', 'CARDS', 'COLUMN'];
 export const MIN_ICON_SIZE = 12;
 export const MAX_ICON_SIZE = 60;
 
-// A larger icon touches the edge of a bubble
-const MAX_BUBBLE_ICON_SIZE = 40;
+const MAX_CARD_ICON_SIZE = 40;
 
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
-  'stylePreset', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hAlign', 'vAlign'];
-
-export const PRESETS = ['BUBBLES', 'TILES'];
+  'compact', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hAlign', 'vAlign'];
 
 // The server's MAX_RADIUS
 export const MAX_RADIUS = 120;
+
+// The server's NEW_LIST_RADIUS
+export const NEW_LIST_RADIUS = '8';
 
 // The skin's border color, which an outlined tile takes while it has no color of its own
 const BORDER_COLOR_VARIABLE = '--allPagesBorderColor';
@@ -54,7 +54,7 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: true,
-    stylePreset: 'TILES',
+    compact: false,
     radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
@@ -72,7 +72,7 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: false,
-    stylePreset: 'TILES',
+    compact: false,
     radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
@@ -90,7 +90,7 @@ const TEMPLATE_DEFAULTS = {
     showName: true,
     color: '',
     outlined: false,
-    stylePreset: 'TILES',
+    compact: false,
     radius: '4',
     appColors: false,
     namePosition: 'INSIDE',
@@ -101,29 +101,22 @@ const TEMPLATE_DEFAULTS = {
   },
 };
 
-// The item look a preset of the Cards template sets
-const PRESET_SETTINGS = {
-  BUBBLES: {
-    radius: '32',
-    iconSize: 26,
-    appColors: true,
-    namePosition: 'BELOW',
-    transparent: false,
-    border: true,
-  },
-  TILES: {
-    radius: '8',
-    iconSize: 45,
-    appColors: false,
-    namePosition: 'INSIDE',
-    transparent: false,
-    border: false,
-  },
+// What picking the Cards sets. Mirrored by MyApplicationsSettingsService.CARDS_LOOK. Compact cards follow their icon's
+// size, unlike the ones of a list made before
+const CARDS_LOOK = {
+  compact: true,
+  radius: NEW_LIST_RADIUS,
+  iconSize: 26,
+  appColors: true,
+  namePosition: 'BELOW',
+  transparent: false,
+  border: true,
 };
 
-// The size a preset gives its items, in pixels: a tile's follows its icon's
-const BUBBLE_SIZE = 64;
-const TILE_ICON_SPACING = 40;
+// The room around the icon of a card, and the one its name adds to it
+const CARD_ICON_SPACING = 38;
+const LARGE_CARD_ICON_SPACING = 40;
+const NAME_HEIGHT = 24;
 
 // A Row's tile: the line of its name, and its vertical padding and borders
 const NAME_LINE_HEIGHT = 22;
@@ -134,16 +127,14 @@ const ITEM_BORDER = '0 0 0 8px light-dark(rgba(255, 255, 255, 0.8), rgba(255, 25
 
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
-// The skin's @textColorDefault
-const DARK_TEXT_COLOR = '#20282C';
-const MIN_SYMBOL_CONTRAST = 4.5;
-const MIN_APP_COLOR_CONTRAST = 3;
+const MIN_ICON_CONTRAST = 3;
 
-// The skin's @primaryColorDefault
-const DEFAULT_PRIMARY_COLOR = '#3F8487';
+// The skin's colors, with their defaults
+const PRIMARY_COLOR = ['--allPagesPrimaryColor', '#3F8487'];
+const ICON_COLOR = ['--allPagesGreyColorLighten1', '#707070'];
 
 // Read once: a theme change reloads the page
-let skinPrimaryColor = null;
+const skinColors = {};
 
 const TILE_ALIGNMENTS = {
   START: 'align-start',
@@ -164,18 +155,9 @@ export function getDisplaySettings(settings) {
   }, {template});
 }
 
-// What picking a template sets: the Cards come with the look of a preset
+// What picking a template sets
 export function getTemplateDisplaySettings(template) {
-  const display = getDisplaySettings({template});
-  return template === 'CARDS' ? applyPreset(display, 'TILES') : display;
-}
-
-export function getPresetRadius(stylePreset) {
-  return PRESET_SETTINGS[stylePreset].radius;
-}
-
-export function applyPreset(display, stylePreset) {
-  return {...display, ...PRESET_SETTINGS[stylePreset], stylePreset};
+  return {...getDisplaySettings({template}), ...(template === 'CARDS' && CARDS_LOOK)};
 }
 
 export function isCards(display) {
@@ -189,7 +171,7 @@ export function getCorners(radius) {
 }
 
 export function getMaxIconSize(display) {
-  return isBubbles(display) ? MAX_BUBBLE_ICON_SIZE : MAX_ICON_SIZE;
+  return isCompact(display) ? MAX_CARD_ICON_SIZE : MAX_ICON_SIZE;
 }
 
 export function getIconSize(display) {
@@ -197,7 +179,12 @@ export function getIconSize(display) {
 }
 
 export function getItemSize(display) {
-  return display.stylePreset === 'BUBBLES' ? BUBBLE_SIZE : display.iconSize + TILE_ICON_SPACING;
+  return getIconSize(display) + (display.compact ? CARD_ICON_SPACING : LARGE_CARD_ICON_SPACING);
+}
+
+// The room of a name in a compact card, under its icon
+export function getItemMinHeight(display) {
+  return isCompact(display) && !isNameBelow(display) ? getItemSize(display) + NAME_HEIGHT : null;
 }
 
 export function isCircle(display) {
@@ -213,9 +200,9 @@ export function isBordered(display) {
   return isCards(display) && !!display.border && !display.transparent;
 }
 
-// A tile, or a bubble with no fill, may show no edge: its counter stays on the icon
+// A card with no fill may show no edge: its counter stays on the icon
 export function isCounterOnEdge(display) {
-  return display?.template === 'ROW' || (isBubbles(display) && !display.transparent);
+  return display?.template === 'ROW' || isFilledCards(display);
 }
 
 // At the top end corner. A Row's tile is a pill: half its height, its icon's or its name's line within its padding
@@ -233,17 +220,15 @@ export function getEdgeCounterSpacing(display, rtl) {
   return {top: `${inset - 10}px`, x: `${-inset - 10}px`};
 }
 
-// The color an item is filled with, empty for none. A bubble or a Row's tile takes its app's own when asked for, else the
-// list's, a bubble else taking the skin's primary color
+// The color an item is filled with, empty for none. A card or a Row's tile takes its app's own when asked for, else the
+// list's, a card else taking the skin's primary color
 export function getItemColor(display, application) {
-  if (isCards(display) && display.transparent) {
-    return '';
-  } else if (isBubbles(display)) {
-    return getAppColor(display, application) || display.color || getSkinPrimaryColor();
+  if (isFilledCards(display)) {
+    return getAppColor(display, application) || display.color || getSkinColor(PRIMARY_COLOR);
   } else if (isAppFilledRow(display)) {
     return getAppColor(display, application) || display.color || '';
   }
-  return !isOutlined(display) && display?.color || '';
+  return !isCards(display) && !isOutlined(display) && display?.color || '';
 }
 
 // The color an icon takes from an app's: solid, so that a transparent fill never hides it, null when fully transparent
@@ -251,26 +236,30 @@ function getSolidColor(color) {
   return parseColor(color)?.[3] ? color.substring(0, 7) : null;
 }
 
-// The color of an app's symbol, null where the page's own stays. Over a fill it contrasts with too little, an app's
-// color gives way to the most readable one
+// The color of an app's symbol, null where the page's own stays
 export function getSymbolColor(display, application) {
   const fill = getItemColor(display, application);
-  if (fill && (isBubbles(display) || isAppFilledRow(display))) {
-    return getReadableColor(fill);
-  } else if (!display?.appColors) {
-    return null;
+  if (fill && display.template !== 'COLUMN') {
+    return isSkinIconColor(display, application) ? null : getReadableColor(fill);
   }
-  const appColor = getSolidColor(getAppColor(display, application));
+  const appColor = display?.appColors ? getSolidColor(getAppColor(display, application)) : null;
   const readableColor = getReadableColor(fill);
-  if (appColor && (!parseColor(fill)?.[3] || getContrast(getLuminance(appColor), getLuminance(fill)) >= MIN_APP_COLOR_CONTRAST)) {
-    return appColor;
-  }
-  return appColor || isCards(display) ? readableColor : null;
+  return appColor && readableColor && !isShown(appColor, fill) ? readableColor : appColor;
 }
 
-// The color of a name written in a bubble, or over its app's color, null elsewhere: the page's text color stays
+// A card or a pill with a light fill keeps the skin's icon color while it shows enough
+export function isSkinIconColor(display, application) {
+  const fill = getItemColor(display, application);
+  return display?.template !== 'COLUMN' && getReadableColor(fill) === BLACK && isShown(getSkinColor(ICON_COLOR), fill);
+}
+
+// The color of a name written over the fill of a card or a pill, null elsewhere: the page's text color stays
 export function getNameColor(display, application) {
-  return isBubbles(display) || isAppFilledRow(display) ? getReadableColor(getItemColor(display, application)) : null;
+  return display?.template === 'COLUMN' ? null : getReadableColor(getItemColor(display, application));
+}
+
+function isShown(iconColor, fill) {
+  return getContrast(getLuminance(iconColor), getLuminance(fill)) >= MIN_ICON_CONTRAST;
 }
 
 // A Row not outlined fills its tiles with the apps' colors when asked for
@@ -278,8 +267,13 @@ export function isAppFilledRow(display) {
   return display?.template === 'ROW' && !display.outlined && !!display.appColors;
 }
 
-function isBubbles(display) {
-  return isCards(display) && display.stylePreset === 'BUBBLES';
+function isCompact(display) {
+  return isCards(display) && !!display.compact;
+}
+
+// A list that keeps its cards as they were made fills them when a color is asked for only
+export function isFilledCards(display) {
+  return isCards(display) && !display.transparent && !!(display.compact || display.appColors || display.color);
 }
 
 // An uploaded image has no color of its own
@@ -287,19 +281,15 @@ function getAppColor(display, application) {
   return display.appColors && !application?.imageUrl && application?.color || null;
 }
 
-// White or the dark text color, whichever contrasts more with the fill, or black where neither reaches 4.5:1. Null over
-// no fill, or one that lets more than half of the page through
+// White or black, whichever contrasts more with the fill. Null over no fill, or one that lets more than half of the page
+// through
 function getReadableColor(fill) {
   const rgba = parseColor(fill);
   if (!rgba || rgba[3] < 0.5) {
     return null;
   }
   const luminance = getLuminance(fill);
-  const contrasts = [WHITE, DARK_TEXT_COLOR, BLACK].map(color => getContrast(getLuminance(color), luminance));
-  if (Math.max(contrasts[0], contrasts[1]) >= MIN_SYMBOL_CONTRAST) {
-    return contrasts[0] >= contrasts[1] ? WHITE : DARK_TEXT_COLOR;
-  }
-  return BLACK;
+  return getContrast(getLuminance(WHITE), luminance) >= getContrast(getLuminance(BLACK), luminance) ? WHITE : BLACK;
 }
 
 function getContrast(luminance, otherLuminance) {
@@ -318,12 +308,12 @@ function getLuminance(color) {
 // The style of an item of the Cards template
 export function getItemStyle(display, application) {
   const color = getItemColor(display, application);
-  const rgba = isBubbles(display) && parseColor(color);
+  const gradient = color && display.appColors;
   return {
     // The room of the focus border, so that focusing an item moves nothing. The fill goes under it
     border: 'thin solid transparent',
-    backgroundColor: !rgba && color || 'transparent',
-    backgroundImage: rgba ? getGradient(color, rgba) : 'none',
+    backgroundColor: !gradient && color || 'transparent',
+    backgroundImage: gradient ? getGradient(color) : 'none',
     backgroundOrigin: 'border-box',
     borderRadius: getCorners(display.radius).map(corner => `${corner}px`).join(' '),
     ...(isBordered(display) && {boxShadow: ITEM_BORDER}),
@@ -338,9 +328,10 @@ function parseColor(color) {
 
 // Shaded away from the symbol's color only: the symbol contrasts with every part at least as much as with the color itself.
 // Flat when mostly transparent, the symbol keeping the page's color, light or dark
-function getGradient(color, rgba) {
+function getGradient(color) {
+  const rgba = parseColor(color);
   const readableColor = getReadableColor(color);
-  const from = readableColor && readableColor !== WHITE ? mixColor(rgba, 255, 0.2) : color;
+  const from = readableColor === BLACK ? mixColor(rgba, 255, 0.2) : color;
   const to = readableColor === WHITE ? mixColor(rgba, 0, 0.2) : color;
   return `linear-gradient(135deg, ${from}, ${to})`;
 }
@@ -354,19 +345,23 @@ export function withAlpha(color) {
   return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
 }
 
-// The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
-  if (!skinPrimaryColor) {
+  return getSkinColor(PRIMARY_COLOR);
+}
+
+// As #RRGGBB, whatever the shape the stylesheet gives the color in
+function getSkinColor([variable, defaultColor]) {
+  if (!skinColors[variable]) {
     const probe = document.createElement('span');
-    probe.style.color = `var(--allPagesPrimaryColor, ${DEFAULT_PRIMARY_COLOR})`;
+    probe.style.color = `var(${variable}, ${defaultColor})`;
     document.body.appendChild(probe);
     const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
     probe.remove();
-    skinPrimaryColor = channels
+    skinColors[variable] = channels
       ? `#${channels.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()}`
-      : DEFAULT_PRIMARY_COLOR;
+      : defaultColor;
   }
-  return skinPrimaryColor;
+  return skinColors[variable];
 }
 
 export function getTemplateShowHeader(template) {

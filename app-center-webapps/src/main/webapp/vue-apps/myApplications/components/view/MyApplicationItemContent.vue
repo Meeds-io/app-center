@@ -28,7 +28,7 @@
       :class="horizontal ? 'align-self-start' : 'mx-auto'"
       :x-spacing="iconBadgeXSpacing"
       top-spacing="-5px" />
-    <!-- In a Row, on a filled bubble, with no icon, or with one too narrow to carry it, the badge lies on the top end
+    <!-- In a Row, on a filled card, with no icon, or with one too narrow to carry it, the badge lies on the top end
          corner, over its edges: the corner of the tile, or of its lifted face, whichever is drawn -->
     <div
       v-else-if="badgeShown"
@@ -55,6 +55,7 @@
         v-else-if="application.icon"
         :size="iconPixels"
         :color="symbolColor"
+        :class="skinIconColor && 'icon-default-color'"
         class="d-flex align-center justify-center">
         {{ application.icon }}
       </v-icon>
@@ -85,7 +86,7 @@
   </div>
 </template>
 <script>
-import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getEdgeCounterSpacing, getIconSize, getNameColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile, isSkinIconColor} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -132,6 +133,9 @@ export default {
     // Null where the page's own colors stay
     symbolColor() {
       return getSymbolColor(this.displaySettings, this.application);
+    },
+    skinIconColor() {
+      return isSkinIconColor(this.displaySettings, this.application);
     },
     nameColor() {
       return getNameColor(this.displaySettings, this.application);

@@ -130,8 +130,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               OUTLINED                  = "outlined";
 
-  public static final String               STYLE_PRESET              = "style_preset";
-
   public static final String               RADIUS                    = "radius";
 
   public static final String               APP_COLORS                = "app_colors";
@@ -157,9 +155,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   public static final int                  HEADER_MAX_LENGTH         = 255;
 
   private static final int                 COLOR_MAX_LENGTH          = 9;
-
-  private static final List<String>        STYLE_PRESETS             = List.of(MyApplicationsSettingsService.PRESET_TILES,
-                                                                               MyApplicationsSettingsService.PRESET_BUBBLES);
 
   private static final List<String>        NAME_POSITIONS            = List.of(MyApplicationsSettingsService.NAME_INSIDE,
                                                                                MyApplicationsSettingsService.NAME_BELOW);
@@ -262,33 +257,30 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                    enumSchema(TEMPLATES,
                               "How the apps are displayed; absent, the legacy layout, which no template replaces until one is set."
                                   + " Setting a template keeps the other display options as stored, where the drawer's pick"
-                                  + " resets them to the template's defaults, CARDS taking the TILES style_preset with its radius 8"));
+                                  + " resets them to the template's defaults; changing it to CARDS sets, for the options not given"
+                                  + " along, radius " + MyApplicationsSettingsService.NEW_LIST_RADIUS + ", icon_size "
+                                  + MyApplicationsSettingsService.CARDS_ICON_SIZE
+                                  + ", app_colors true, name_position BELOW, transparent false and border true"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
     properties.put(ICON_SIZE,
                    integerSchema(MyApplicationsSettingsService.MIN_ICON_SIZE,
                                  MyApplicationsSettingsService.MAX_ICON_SIZE,
-                                 "Icon size in pixels, kept while the icons are hidden, shown at most 40 with the BUBBLES style_preset"));
+                                 "Icon size in pixels, kept while the icons are hidden, shown at most 40 in CARDS, unless the list was"
+                                     + " made before its cards followed their icon"));
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
                    stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"
-                       + " with the skin's border color when outlined, or the theme's primary color with the BUBBLES style_preset"));
+                       + " with the skin's border color when outlined, or the theme's primary color in CARDS filled with their app's color"));
     properties.put(OUTLINED, booleanSchema("ROW template only: borders the tiles with the color instead of filling them"));
-    properties.put(STYLE_PRESET,
-                   enumSchema(STYLE_PRESETS,
-                              "CARDS template only: the item size and fill, TILES sized to its content with a flat color,"
-                                  + " BUBBLES 64 pixels, more with the name inside, with a gradient. The drawer's pick also sets, for BUBBLES, radius 32,"
-                                  + " icon_size 26, app_colors true, name_position BELOW, transparent false and border true; for TILES, radius 8,"
-                                  + " icon_size 45, app_colors false, name_position INSIDE, transparent false and border false."
-                                  + " Give them along"));
     properties.put(RADIUS,
                    stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
                        + ", one value or top left, top right, bottom right and bottom left joined by '-', such as 8-8-0-0;"
                        + " half the item size or more makes a circle, whose name is below it"));
     properties.put(APP_COLORS,
-                   booleanSchema("Colors each icon with its app's own color, the names and the uploaded images being unchanged; with"
-                       + " the BUBBLES style_preset, unless transparent, or in a ROW not outlined, fills the item with it instead, color being the one"
+                   booleanSchema("Colors each icon with its app's own color, the names and the uploaded images being unchanged; in"
+                       + " CARDS, unless transparent, or in a ROW not outlined, fills the item with it instead, color being the one"
                        + " of an app without any"));
     properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
     properties.put(TRANSPARENT,
@@ -593,14 +585,21 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   private void putDisplayOptions(Map<String, String> stored, Map<String, Object> settings, Map<String, String> posted) {
     String storedTemplate = MyApplicationsSettingsService.getTemplate(stored.get(MyApplicationsSettingsService.TEMPLATE));
     String template = storedTemplate;
+    Map<String, String> look = Map.of();
     Object templateValue = settings.get(TEMPLATE);
     if (templateValue != null) {
       template = toValue(templateValue, TEMPLATE, TEMPLATES);
       if (!template.equals(storedTemplate)) {
         posted.put(MyApplicationsSettingsService.TEMPLATE, template);
+        if (MyApplicationsSettingsService.TEMPLATE_CARDS.equals(template)) {
+          look = MyApplicationsSettingsService.CARDS_LOOK;
+          posted.putAll(look);
+        }
       }
     }
-    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(stored, template);
+    Map<String, String> preferences = new HashMap<>(stored);
+    preferences.putAll(look);
+    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(preferences, template);
     for (Map.Entry<String, String> option : DISPLAY_OPTIONS.entrySet()) {
       Object value = settings.get(option.getKey());
       if (value == null) {
@@ -623,7 +622,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                             MyApplicationsSettingsService.MAX_ICON_SIZE);
     case COLOR -> toText(value, option, COLOR_MAX_LENGTH);
     case H_ALIGN, V_ALIGN -> toValue(value, option, ALIGNMENTS);
-    case STYLE_PRESET -> toValue(value, option, STYLE_PRESETS);
     case NAME_POSITION -> toValue(value, option, NAME_POSITIONS);
     case RADIUS -> toRadius(value);
     default -> toBoolean(value, option);
@@ -900,7 +898,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(SHOW_NAME, MyApplicationsSettingsService.SHOW_NAME);
     options.put(COLOR, MyApplicationsSettingsService.COLOR);
     options.put(OUTLINED, MyApplicationsSettingsService.OUTLINED);
-    options.put(STYLE_PRESET, MyApplicationsSettingsService.STYLE_PRESET);
     options.put(RADIUS, MyApplicationsSettingsService.RADIUS);
     options.put(APP_COLORS, MyApplicationsSettingsService.APP_COLORS);
     options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);

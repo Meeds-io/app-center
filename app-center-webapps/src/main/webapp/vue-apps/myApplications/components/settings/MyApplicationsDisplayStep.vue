@@ -101,7 +101,6 @@
       :version="version"
       :disabled="disabled"
       :allow-hide="allowHide"
-      @select-preset="$emit('select-preset', $event)"
       @update:display="$emit('update:display', $event)"
       @update:allow-hide="$emit('update:allow-hide', $event)" />
     <!-- The legacy layout has no display options: the option follows the header -->
@@ -168,7 +167,7 @@ export default {
     seeMorePlacement() {
       return getSeeMorePlacement(this.display, this.showHeader);
     },
-    // Three bubbles fit in the drawer
+    // Three cards fit in the drawer
     previewStyle() {
       return isCards(this.display) && {zoom: 0.8};
     },

@@ -37,8 +37,7 @@
         :display="display"
         :version="version"
         :disabled="disabled"
-        @update="(key, value) => $emit('update', key, value)"
-        @select-preset="$emit('select-preset', $event)" />
+        @update="(key, value) => $emit('update', key, value)" />
     </template>
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.group.icon') }}
@@ -98,6 +97,7 @@ import {
   getSkinPrimaryColor,
   isAppFilledRow,
   isCards,
+  isFilledCards,
   isOutlined,
   withAlpha,
 } from '../../myApplicationsDisplay.js';
@@ -130,8 +130,8 @@ export default {
     column() {
       return this.display.template === 'COLUMN';
     },
-    filledBubbles() {
-      return this.cards && this.display.stylePreset === 'BUBBLES' && !this.display.transparent;
+    filledCards() {
+      return this.cards && !this.display.transparent;
     },
     pickerColor() {
       return withAlpha(this.display.color);
@@ -146,14 +146,14 @@ export default {
       if (this.display.template === 'ROW' && !isOutlined(this.display)) {
         return this.$t('myApplications.appColors.rowHint');
       }
-      return this.filledBubbles ? this.$t('myApplications.appColors.bubblesHint') : this.$t('myApplications.appColors.hint');
+      return this.filledCards ? this.$t('myApplications.appColors.cardsHint') : this.$t('myApplications.appColors.hint');
     },
     colorLabel() {
-      return isAppFilledRow(this.display) || (this.filledBubbles && this.display.appColors) ? this.$t('myApplications.fallbackColor.label') : this.$t('myApplications.color.label');
+      return isAppFilledRow(this.display) || (this.filledCards && this.display.appColors) ? this.$t('myApplications.fallbackColor.label') : this.$t('myApplications.color.label');
     },
-    // The color the items take while none is set: the theme's for the bubbles, the skin's border when outlined, none otherwise
+    // The color the items take while none is set: the theme's for the cards filled anyway, the skin's border when outlined, none otherwise
     colorPlaceholder() {
-      if (this.filledBubbles) {
+      if (isFilledCards(this.display)) {
         return this.primaryColor;
       }
       return isOutlined(this.display) ? this.skinBorderColor : null;

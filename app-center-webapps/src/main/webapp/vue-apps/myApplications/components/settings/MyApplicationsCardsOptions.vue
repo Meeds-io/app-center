@@ -21,25 +21,9 @@
 <!-- The look of an app in the Cards template -->
 <template>
   <div>
-    <my-applications-option :label="$t('myApplications.stylePreset.label')">
-      <select
-        :value="display.stylePreset"
-        :disabled="disabled"
-        :aria-label="$t('myApplications.stylePreset.label')"
-        class="width-auto ignore-vuetify-classes my-0"
-        @change="$emit('select-preset', $event.target.value)">
-        <option
-          v-for="preset in presets"
-          :key="preset"
-          :value="preset">
-          {{ $t(`myApplications.stylePreset.${preset}`) }}
-        </option>
-      </select>
-    </my-applications-option>
     <my-applications-radius-input
       :key="`radius-${version}`"
       :value="display.radius"
-      :default-value="defaultRadius"
       :disabled="disabled"
       @input="$emit('update', 'radius', $event)" />
     <my-applications-option
@@ -59,8 +43,6 @@
 </template>
 
 <script>
-import {PRESETS, getPresetRadius} from '../../myApplicationsDisplay.js';
-
 export default {
   props: {
     display: {
@@ -75,14 +57,6 @@ export default {
     disabled: {
       type: Boolean,
       default: false,
-    },
-  },
-  data: () => ({
-    presets: PRESETS,
-  }),
-  computed: {
-    defaultRadius() {
-      return getPresetRadius(this.display.stylePreset);
     },
   },
 };

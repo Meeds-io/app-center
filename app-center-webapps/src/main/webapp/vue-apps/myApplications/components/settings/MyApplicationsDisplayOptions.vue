@@ -40,8 +40,7 @@
       :display="display"
       :version="version"
       :disabled="disabled"
-      @update="update"
-      @select-preset="$emit('select-preset', $event)" />
+      @update="update" />
     <div class="v-label text-color mt-4">
       {{ $t('myApplications.alignment.label') }}
     </div>

@@ -25,7 +25,7 @@
     role="group">
     <my-applications-option
       :label="$t('myApplications.radius.label')"
-      :hint="$t('myApplications.radius.hint', {0: defaultValue})" />
+      :hint="$t('myApplications.radius.hint', {0: defaultRadius})" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
@@ -77,7 +77,7 @@
 </template>
 
 <script>
-import {MAX_RADIUS, getCorners} from '../../myApplicationsDisplay.js';
+import {MAX_RADIUS, NEW_LIST_RADIUS, getCorners} from '../../myApplicationsDisplay.js';
 import {syncRadios} from '../../syncRadios.js';
 
 export default {
@@ -87,11 +87,6 @@ export default {
       type: String,
       default: '4',
     },
-    // The corners of the style preset, named in the hint
-    defaultValue: {
-      type: String,
-      default: '8',
-    },
     disabled: {
       type: Boolean,
       default: false,
@@ -99,6 +94,7 @@ export default {
   },
   data: () => ({
     maxRadius: MAX_RADIUS,
+    defaultRadius: NEW_LIST_RADIUS,
     cornerNames: ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
   }),
   computed: {
