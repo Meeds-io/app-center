@@ -278,7 +278,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(STYLE_PRESET,
                    enumSchema(STYLE_PRESETS,
                               "CARDS template only: the item size and fill, TILES sized to its content with a flat color,"
-                                  + " BUBBLES 64 pixels with a gradient. The drawer's pick also sets, for BUBBLES, radius 32,"
+                                  + " BUBBLES 64 pixels, more with the name inside, with a gradient. The drawer's pick also sets, for BUBBLES, radius 32,"
                                   + " icon_size 26, app_colors true, name_position BELOW, transparent false and border true; for TILES, radius 8,"
                                   + " icon_size 45, app_colors false, name_position INSIDE, transparent false and border false."
                                   + " Give them along"));

@@ -262,10 +262,10 @@ export function getSymbolColor(display, application) {
   }
   const appColor = getSolidColor(getAppColor(display, application));
   const readableColor = getReadableColor(fill);
-  if (appColor) {
-    return !readableColor || getContrast(getLuminance(appColor), getLuminance(fill)) >= MIN_APP_COLOR_CONTRAST ? appColor : readableColor;
+  if (appColor && (!parseColor(fill)?.[3] || getContrast(getLuminance(appColor), getLuminance(fill)) >= MIN_APP_COLOR_CONTRAST)) {
+    return appColor;
   }
-  return isCards(display) ? readableColor : null;
+  return appColor || isCards(display) ? readableColor : null;
 }
 
 // The color of a name written in a bubble, or over its app's color, null elsewhere: the page's text color stays
