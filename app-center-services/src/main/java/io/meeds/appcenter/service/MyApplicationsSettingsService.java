@@ -132,7 +132,7 @@ public class MyApplicationsSettingsService {
   public static final String  SHOW_NAME                 = "showName";
 
   /**
-   * The tiles' color, empty for none: a transparent tile, with the skin's border color when outlined, or a bubble of
+   * The tiles' color, empty for none: a transparent tile, with the skin's border color when outlined, or a card of
    * the skin's primary color.
    */
   public static final String  COLOR                     = "color";
