@@ -169,10 +169,10 @@ export default {
     },
     cardWidth() {
       const size = getItemSize(this.displaySettings);
-      if (this.nameBelow) {
-        return this.displaySettings.showName ? Math.max(114, size) : size;
+      if (!this.displaySettings.showName && (this.nameBelow || this.displaySettings.compact)) {
+        return size;
       }
-      return 114;
+      return this.nameBelow ? Math.max(114, size) : 114;
     },
     cardClass() {
       if (this.nameBelow) {

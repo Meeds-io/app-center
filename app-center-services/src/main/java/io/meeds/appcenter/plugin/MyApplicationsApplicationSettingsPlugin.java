@@ -260,7 +260,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " resets them to the template's defaults; changing it to CARDS sets, for the options not given"
                                   + " along, radius " + MyApplicationsSettingsService.NEW_LIST_RADIUS + ", icon_size "
                                   + MyApplicationsSettingsService.CARDS_ICON_SIZE
-                                  + ", app_colors true, name_position BELOW, transparent false and border true"));
+                                  + ", app_colors true, name_position BELOW, transparent false, border true and no color"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
