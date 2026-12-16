@@ -95,7 +95,7 @@
             v-if="application.color && !application.imageUrl"
             :style="{backgroundColor: application.color, width: '10px', height: '10px'}"
             :title="$t('myApplications.appColor.tooltip')"
-            class="my-application-color flex-shrink-0 rounded-circle ms-2"></span>
+            class="my-application-color border-color flex-shrink-0 rounded-circle ms-2"></span>
           <div class="d-flex flex-shrink-0 ms-auto">
             <v-btn
               :style="!index && 'visibility: hidden'"
