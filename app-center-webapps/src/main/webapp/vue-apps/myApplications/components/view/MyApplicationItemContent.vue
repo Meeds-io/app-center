@@ -174,7 +174,7 @@ export default {
     },
     // In Column, the badge would hide an icon under 24px
     cornerBadge() {
-      return isCounterOnEdge(this.displaySettings) || !this.iconDisplayed || (this.template === 'COLUMN' && this.iconPixels < 24);
+      return isCounterOnEdge(this.displaySettings, this.application) || !this.iconDisplayed || (this.template === 'COLUMN' && this.iconPixels < 24);
     },
     // A column's app spans the list, which clips at its end: its badge ends on the tile's end
     cornerBadgeXSpacing() {

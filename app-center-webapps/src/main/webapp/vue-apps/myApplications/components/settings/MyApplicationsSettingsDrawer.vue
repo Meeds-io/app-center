@@ -251,7 +251,7 @@ export default {
     },
     // Each template comes with its own configuration, which every pick applies
     selectTemplate(template) {
-      this.display = getTemplateDisplaySettings(template);
+      this.display = getTemplateDisplaySettings(template, this.display?.color);
       this.showHeader = getTemplateShowHeader(template);
       this.displayVersion++;
     },

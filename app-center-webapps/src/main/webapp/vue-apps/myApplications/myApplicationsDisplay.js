@@ -107,7 +107,6 @@ const CARDS_LOOK = {
   compact: true,
   radius: NEW_LIST_RADIUS,
   iconSize: 26,
-  color: '',
   appColors: true,
   namePosition: 'BELOW',
   transparent: false,
@@ -156,9 +155,10 @@ export function getDisplaySettings(settings) {
   }, {template});
 }
 
-// What picking a template sets
-export function getTemplateDisplaySettings(template) {
-  return {...getDisplaySettings({template}), ...(template === 'CARDS' && CARDS_LOOK)};
+// What picking a template sets. The Cards keep the list's color, unless fully transparent
+export function getTemplateDisplaySettings(template, color) {
+  const display = getDisplaySettings({template});
+  return template === 'CARDS' ? {...display, ...CARDS_LOOK, color: getSolidColor(color) ? color : display.color} : display;
 }
 
 export function isCards(display) {
@@ -201,9 +201,9 @@ export function isBordered(display) {
   return isCards(display) && !!display.border && !display.transparent;
 }
 
-// A card with no fill may show no edge: its counter stays on the icon
-export function isCounterOnEdge(display) {
-  return display?.template === 'ROW' || isFilledCards(display);
+// A card with neither fill nor border shows no edge: its counter stays on the icon
+export function isCounterOnEdge(display, application) {
+  return display?.template === 'ROW' || isBordered(display) || (isCards(display) && isFilledTile(display, application));
 }
 
 // At the top end corner. A Row's tile is a pill: half its height, its icon's or its name's line within its padding
