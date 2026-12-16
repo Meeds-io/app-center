@@ -168,9 +168,9 @@ export default {
       return this.horizontal && {minWidth: `${this.iconPixels}px`};
     },
     // Over the icon's top end corner: from the icon's start in Column, where the 20px badge ends before the name, else
-    // from the icon's center
+    // from the icon's center, over a quarter of a small icon at most
     iconBadgeXSpacing() {
-      return `${this.horizontal ? this.iconPixels - 12 : Math.floor(this.iconPixels / 2) - 10}px`;
+      return `${this.horizontal ? this.iconPixels - 12 : Math.floor(this.iconPixels / 2) - Math.min(10, Math.floor(this.iconPixels / 4))}px`;
     },
     // In Column, the badge would hide an icon under 24px
     cornerBadge() {
