@@ -33,12 +33,12 @@
       :title="applicationDescription"
       :class="cardClass"
       :style="cardStyle"
-      :width="template ? null : width"
-      :max-width="template ? templateMaxWidth : maxWidth"
-      :min-width="template === 'CARDS' ? cardWidth : null"
+      :width="look ? null : width"
+      :max-width="look ? lookMaxWidth : maxWidth"
+      :min-width="cards ? cardWidth : null"
       :min-height="minHeight"
-      :height="template ? null : height"
-      :max-height="template ? null : maxHeight"
+      :height="look ? null : height"
+      :max-height="look ? null : maxHeight"
       :elevation="elevation"
       link
       flat
@@ -46,11 +46,6 @@
       @mousedown="onMouseDown"
       @focusin="onFocusIn"
       @focusout="onFocusOut">
-      <!-- Under the edge a raised tile leaves, so that the pointer over it stays on the tile -->
-      <div
-        v-if="raised"
-        class="position-absolute full-width"
-        style="top: 100%; left: 0; height: 4px;"></div>
       <app-center-placement-menu
         v-if="!preview"
         ref="placementMenu"
@@ -58,15 +53,14 @@
       <my-application-item-shape
         v-if="nameBelow"
         :application="application"
-        :display-settings="displaySettings"
+        :look="look"
         :preview="preview"
-        :hover="hover"
-        :focused="isFocused" />
+        :raised="hover && older" />
       <my-application-item-face
-        v-else-if="template"
+        v-else-if="look"
         ref="face"
         :application="application"
-        :display-settings="displaySettings"
+        :look="look"
         :preview="preview"
         :focused="isFocused"
         @lift="lift = $event" />
@@ -74,15 +68,11 @@
         v-else
         :application="application"
         :preview="preview" />
-      <div
-        v-if="shineStyle"
-        :style="shineStyle"
-        class="position-absolute"></div>
     </v-card>
   </v-hover>
 </template>
 <script>
-import {getHoverStyle, getItemMinHeight, getItemSize, getLiftedSlotStyle, getShineStyle, getTileClass, getTileStyle, isAnimated, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
+import {getAppColor, getCardMinHeight, getCardSize, getCardWidth, getTileClass} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -106,8 +96,8 @@ export default {
       type: String,
       default: null
     },
-    // The resolved display settings of a template, null for the legacy tile, left as it is
-    displaySettings: {
+    // The list's look, null for the legacy tile, left as it is
+    look: {
       type: Object,
       default: null
     },
@@ -152,58 +142,66 @@ export default {
         return {loading: this.loading};
       }
     },
-    template() {
-      return this.displaySettings?.template;
+    cards() {
+      return this.look?.layout === 'CARDS';
     },
     // A column's app spans its line
-    templateMaxWidth() {
-      if (this.template === 'COLUMN') {
+    lookMaxWidth() {
+      if (this.look.layout === 'COLUMN') {
         return null;
       }
-      return this.template === 'CARDS' ? this.cardWidth : 240;
+      return this.cards ? this.cardWidth : 240;
+    },
+    cardWidth() {
+      return getCardWidth(this.look, this.$itemLook);
     },
     minHeight() {
-      return getItemMinHeight(this.displaySettings);
+      return this.cards && !this.nameBelow ? getCardMinHeight(this.look, this.$itemLook) : null;
     },
-    // Whether the tile itself rises: not under its lifted face, which a moved tile would misplace
-    raised() {
-      return (this.hover || this.isFocused) && isAnimated(this.displaySettings) && !this.nameBelow && !this.lift;
+    // The name is under the item, which alone is drawn and moves
+    nameBelow() {
+      return this.cards && this.$itemLook.isNameBelow(this.look, getCardSize(this.look, this.$itemLook));
     },
-    shineStyle() {
-      return this.nameBelow ? null : getShineStyle(this.displaySettings, this.raised);
+    shape() {
+      return this.$itemLook.getShape(this.look, getAppColor(this.application));
     },
-    // The item's border and the animation's shadow are styles, which any elevation, 0 included, would replace
+    hoverClass() {
+      return this.look && this.$itemLook.getHoverClass(this.look);
+    },
+    // Raised by its shadow alone, as before the looks, until a hover effect is picked
+    older() {
+      return !!this.look && !this.look.compact && !this.hoverClass && !this.$itemLook.isBordered(this.look);
+    },
+    // An elevation, 0 included, would replace the light ring of an item, which is a shadow
     elevation() {
-      if ((isBordered(this.displaySettings) || isAnimated(this.displaySettings)) && !this.nameBelow && !this.lift) {
+      if (this.look && !this.older) {
         return null;
       }
       return this.hover && !this.lift && !this.nameBelow ? 2 : 0;
     },
-    // The name is under the item, which alone is filled, rounded and focused
-    nameBelow() {
-      return isNameBelow(this.displaySettings);
-    },
-    cardWidth() {
-      const size = getItemSize(this.displaySettings);
-      if (!this.displaySettings.showName && (this.nameBelow || this.displaySettings.compact)) {
-        return size;
-      }
-      return this.nameBelow ? Math.max(114, size) : 114;
-    },
     cardClass() {
-      if (this.nameBelow) {
-        return 'd-flex align-start justify-center';
+      if (!this.look) {
+        return {
+          'border-color-black': this.isFocused,
+          'transparent': !this.hover,
+          'light-grey-background-color': this.hover,
+        };
+      } else if (this.nameBelow) {
+        return 'hover-host transparent d-flex align-start justify-center';
+      } else if (this.lift) {
+        return 'hover-host transparent';
       }
-      return this.lift ? null : getTileClass(this.displaySettings, this.hover, this.isFocused);
+      // The line of a column is not drawn, its icon is
+      return [getTileClass(this.look), this.hoverClass, ...this.look.layout === 'COLUMN' ? ['transparent'] : this.shape.classes];
     },
     cardStyle() {
-      if (this.nameBelow) {
-        // The focus is shown on the item
-        return {backgroundColor: 'transparent', outline: 'none'};
+      if (!this.look || this.nameBelow) {
+        return null;
       }
+      // While its face is lifted over the page, the tile keeps its size in the line, and shows nothing
       return this.lift
-        ? getLiftedSlotStyle(this.lift)
-        : {...getTileStyle(this.displaySettings, this.application), ...getHoverStyle(this.displaySettings, this.raised)};
+        ? {width: `${this.lift.width}px`, height: `${this.lift.height}px`}
+        : this.look.layout !== 'COLUMN' && this.shape.style;
     },
   },
   methods: {

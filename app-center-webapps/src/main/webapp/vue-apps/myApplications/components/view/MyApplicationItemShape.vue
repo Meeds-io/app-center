@@ -18,24 +18,20 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 -->
 
-<!-- An item of the Cards template whose name is below it -->
+<!-- A card whose name is below it, which plays the hover effect while the whole item is hovered or focused -->
 <template>
   <div class="d-flex flex-column align-center full-width">
     <div
-      :class="[focused && 'border-color-black', elevated && 'elevation-2']"
-      :style="shapeStyle"
+      :class="[shape.classes, hoverClass, raised && 'elevation-2']"
+      :style="{...shape.style, width: `${size}px`, height: `${size}px`}"
       class="my-application-item-shape position-relative d-flex align-center border-box-sizing flex-shrink-0">
       <my-application-item-content
         :application="application"
-        :display-settings="shapeSettings"
+        :look="shapeLook"
         :preview="preview" />
-      <div
-        v-if="shineStyle"
-        :style="shineStyle"
-        class="position-absolute"></div>
     </div>
     <v-tooltip
-      v-if="displaySettings.showName"
+      v-if="look.showName"
       bottom>
       <template #activator="{ on }">
         <span
@@ -50,7 +46,7 @@
   </div>
 </template>
 <script>
-import {getHoverStyle, getItemSize, getItemStyle, getShineStyle, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
+import {getAppColor, getCardSize} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -58,7 +54,7 @@ export default {
       type: Object,
       default: null
     },
-    displaySettings: {
+    look: {
       type: Object,
       default: null
     },
@@ -66,37 +62,26 @@ export default {
       type: Boolean,
       default: false
     },
-    hover: {
-      type: Boolean,
-      default: false
-    },
-    focused: {
+    raised: {
       type: Boolean,
       default: false
     },
   },
   computed: {
-    // Drawn as a shadow, which an elevation would replace
+    size() {
+      return getCardSize(this.look, this.$itemLook);
+    },
     bordered() {
-      return isBordered(this.displaySettings);
+      return this.$itemLook.isBordered(this.look);
     },
-    elevated() {
-      return this.hover && !this.bordered && !isAnimated(this.displaySettings);
+    shape() {
+      return this.$itemLook.getShape(this.look, getAppColor(this.application));
     },
-    shapeSettings() {
-      return {...this.displaySettings, showName: false};
+    hoverClass() {
+      return this.$itemLook.getHoverClass(this.look);
     },
-    shineStyle() {
-      return getShineStyle(this.displaySettings, this.hover || this.focused);
-    },
-    shapeStyle() {
-      const size = `${getItemSize(this.displaySettings)}px`;
-      return {
-        ...getItemStyle(this.displaySettings, this.application),
-        ...getHoverStyle(this.displaySettings, this.hover || this.focused),
-        width: size,
-        height: size,
-      };
+    shapeLook() {
+      return {...this.look, showName: false};
     },
   },
 };

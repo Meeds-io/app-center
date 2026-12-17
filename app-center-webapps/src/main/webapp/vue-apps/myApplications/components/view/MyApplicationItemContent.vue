@@ -41,6 +41,7 @@
     </div>
     <div
       v-if="iconDisplayed"
+      :class="iconTile && iconTile.classes"
       :style="iconBoxStyle"
       class="d-flex align-center justify-center flex-shrink-0">
       <v-img
@@ -73,7 +74,7 @@
       <template #activator="{ on, attrs }">
         <span
           ref="name"
-          :class="[nameClass, !nameColor && nameColorClass]"
+          :class="[nameClass, !nameColor && (lifted ? 'dark-grey-color' : 'text-color')]"
           :style="nameColor && {color: nameColor}"
           v-bind="attrs"
           v-on="on">
@@ -85,7 +86,7 @@
   </div>
 </template>
 <script>
-import {getEdgeCounterSpacing, getIconSize, getNameColor, getSkinIconColor, getSymbolColor, isCards, isCounterOnEdge, isFilledTile} from '../../myApplicationsDisplay.js';
+import {getAppColor, getEdgeCounterSpacing, isCounterOnEdge} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -99,8 +100,8 @@ export default {
       type: Object,
       default: null
     },
-    // The resolved display settings of a template, null for the legacy tile
-    displaySettings: {
+    // The list's look, null for the legacy tile
+    look: {
       type: Object,
       default: null
     },
@@ -114,67 +115,73 @@ export default {
       type: Boolean,
       default: false
     },
-    // Drawn over the page as the page's menus are
+    // Drawn over the page as the page's menus are: a name with no fill under it takes their text color
     lifted: {
       type: Boolean,
       default: false
     },
   },
   computed: {
-    // Lifted, a tile with no fill of its own lies on the ground of the page's menus, so its name takes their text
-    // color, the dark grey of their buttons
-    nameColorClass() {
-      return this.lifted && !isFilledTile(this.displaySettings, this.application) ? 'dark-grey-color' : 'text-color';
+    layout() {
+      return this.look?.layout;
     },
-    template() {
-      return this.displaySettings?.template;
+    appColor() {
+      return getAppColor(this.application);
     },
     // Null where the page's own colors stay
     symbolColor() {
-      return getSymbolColor(this.displaySettings, this.application, getSkinIconColor(this.$root.$el));
+      return this.look && this.$itemLook.getIconColor(this.look, this.appColor, this.$itemLook.getSkinIconColor(this.$root.$el));
     },
     nameColor() {
-      return getNameColor(this.displaySettings, this.application);
+      return this.look && this.$itemLook.getNameColor(this.look, this.appColor);
     },
     // The preview of Cards shows where the counters go
     badgeShown() {
-      return !this.preview || isCards(this.displaySettings);
+      return !this.preview || this.layout === 'CARDS';
     },
     edgeCounterSpacing() {
-      return isCards(this.displaySettings) || this.template === 'ROW' ? getEdgeCounterSpacing(this.displaySettings, this.$vuetify.rtl) : null;
+      return this.layout === 'CARDS' || this.layout === 'ROW' ? getEdgeCounterSpacing(this.look, this.$vuetify.rtl, this.$itemLook) : null;
     },
     horizontal() {
-      return this.template === 'ROW' || this.template === 'COLUMN';
+      return this.layout === 'ROW' || this.layout === 'COLUMN';
     },
     // A column's app spans its line, and its icon and name are placed in it as Horizontal alignment says
     contentClass() {
-      if (this.template === 'COLUMN') {
-        return ['flex-row', LINE_ALIGNMENTS[this.displaySettings.hAlign] || 'justify-start'];
+      if (this.layout === 'COLUMN') {
+        return ['flex-row', LINE_ALIGNMENTS[this.look.hAlign] || 'justify-start'];
       }
       return this.horizontal ? 'flex-row' : 'flex-column justify-center';
     },
     iconDisplayed() {
-      return !this.template || this.displaySettings.showIcon;
+      return !this.look || this.look.showIcon;
     },
     nameDisplayed() {
-      return !this.template || this.displaySettings.showName;
+      return !this.look || this.look.showName;
     },
     iconPixels() {
-      return this.template ? getIconSize(this.displaySettings) : 45;
+      return this.look ? this.look.iconSize : 45;
+    },
+    // In Column, the style draws a tile behind the icon alone
+    iconTile() {
+      return this.layout === 'COLUMN' && this.look.style !== 'NONE' ? this.$itemLook.getShape(this.look, this.appColor) : null;
+    },
+    iconBoxSize() {
+      return this.iconTile ? this.$itemLook.getItemSize(this.look) : this.iconPixels;
     },
     // In Row and Column, a glyph narrower than its size, or an image smaller than it, is centered in a box of the
     // icon's size, so that the name never starts before the size plus its 8px margin
     iconBoxStyle() {
-      return this.horizontal && {minWidth: `${this.iconPixels}px`};
+      const size = `${this.iconBoxSize}px`;
+      return this.horizontal && {minWidth: size, ...this.iconTile && {...this.iconTile.style, width: size, height: size}};
     },
     // Over the icon's top end corner: from the icon's start in Column, where the 20px badge ends before the name, else
     // from the icon's center, over a quarter of a small icon at most
     iconBadgeXSpacing() {
-      return `${this.horizontal ? this.iconPixels - 12 : Math.floor(this.iconPixels / 2) - Math.min(10, Math.floor(this.iconPixels / 4))}px`;
+      return `${this.horizontal ? this.iconBoxSize - 12 : Math.floor(this.iconPixels / 2) - Math.min(10, Math.floor(this.iconPixels / 4))}px`;
     },
     // In Column, the badge would hide an icon under 24px
     cornerBadge() {
-      return isCounterOnEdge(this.displaySettings, this.application) || !this.iconDisplayed || (this.template === 'COLUMN' && this.iconPixels < 24);
+      return isCounterOnEdge(this.look, this.application, this.$itemLook) || !this.iconDisplayed || (this.layout === 'COLUMN' && this.iconBoxSize < 24);
     },
     // A column's app spans the list, which clips at its end: its badge ends on the tile's end
     cornerBadgeXSpacing() {
@@ -184,14 +191,14 @@ export default {
       return this.horizontal ? 'flex-grow-0' : 'mx-auto';
     },
     nameClass() {
-      if (!this.template) {
+      if (!this.look) {
         return ['text-truncate-2', this.iconDisplayed && 'mt-2'];
       }
       // One line, and the whole name on two lines at most while the app is hovered or focused
       const lines = this.expanded ? 'text-truncate-2' : 'text-truncate';
       if (this.horizontal) {
         // With the badge on the tile's corner, every name of a column ends before the badge's room on its tile's end
-        return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.template === 'COLUMN' && 'me-3'];
+        return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.layout === 'COLUMN' && 'me-3'];
       }
       // Centered in a column, a single line is as wide as its text unless bounded by the tile
       return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2'];

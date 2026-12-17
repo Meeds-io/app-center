@@ -22,22 +22,22 @@
      keeping its size in the line: the tile is this element's parent -->
 <template>
   <div :class="faceClass" :style="faceStyle">
-    <my-application-item-content
-      ref="content"
-      :application="application"
-      :display-settings="displaySettings"
-      :preview="preview"
-      :expanded="nameOpen"
-      :lifted="!!lift" />
-    <!-- The tile's own one lies under the lifted face -->
     <div
-      v-if="shineStyle"
-      :style="shineStyle"
-      class="position-absolute"></div>
+      :class="lift ? [tileClass, shape.classes, focused && 'border-color-black'] : 'full-width'"
+      :style="lift && shape.style"
+      class="border-box-sizing flex-grow-1">
+      <my-application-item-content
+        ref="content"
+        :application="application"
+        :look="look"
+        :preview="preview"
+        :expanded="nameOpen"
+        :lifted="!!lift" />
+    </div>
   </div>
 </template>
 <script>
-import {getHoverStyle, getLiftedTileStyle, getShineStyle, getTileClass, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
+import {getAppColor, getTileClass} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -45,8 +45,8 @@ export default {
       type: Object,
       default: null
     },
-    // The resolved display settings of a template
-    displaySettings: {
+    // The list's look
+    look: {
       type: Object,
       default: null
     },
@@ -68,20 +68,27 @@ export default {
   computed: {
     // A Row or Cards tile is lifted instead of growing, so that the other apps of its line keep their height
     liftable() {
-      return this.displaySettings.template === 'ROW' || this.displaySettings.template === 'CARDS';
+      return this.look.layout !== 'COLUMN';
     },
+    tileClass() {
+      return getTileClass(this.look);
+    },
+    shape() {
+      return this.$itemLook.getShape(this.look, getAppColor(this.application));
+    },
+    // What lies under a lifted face must not show through: it has the ground of the page's menus
     faceClass() {
-      const elevated = !isBordered(this.displaySettings) && !isAnimated(this.displaySettings);
-      return this.lift ? [getTileClass(this.displaySettings, true, this.focused), elevated && 'elevation-2'] : 'full-width';
-    },
-    shineStyle() {
-      return getShineStyle(this.displaySettings, !!this.lift);
+      if (!this.lift) {
+        return 'full-width';
+      }
+      const hoverClass = this.$itemLook.getHoverClass(this.look);
+      return ['d-flex align-stretch', hoverClass, this.look.layout === 'ROW' && 'rounded-pill', !hoverClass && 'elevation-2'];
     },
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it
       return this.lift && {
-        ...getLiftedTileStyle(this.displaySettings, this.application),
-        ...getHoverStyle(this.displaySettings, true),
+        backgroundColor: 'var(--allPagesBaseBackground, #FFFFFF)',
+        borderRadius: this.shape.style.borderRadius,
         position: 'fixed',
         top: `${this.lift.top}px`,
         left: `${this.lift.left}px`,
