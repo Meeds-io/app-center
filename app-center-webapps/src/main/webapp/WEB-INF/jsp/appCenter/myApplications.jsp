@@ -47,6 +47,7 @@
   Boolean transparent = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.TRANSPARENT, null));
   Boolean border = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.BORDER, null));
   Boolean hoverAnimation = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.HOVER_ANIMATION, null));
+  String hoverEffect = MyApplicationsSettingsService.getHoverEffect(preferences.getValue(MyApplicationsSettingsService.HOVER_EFFECT, null));
   String hAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.H_ALIGN, null));
   String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
@@ -83,6 +84,7 @@
         transparent: <%=transparent%>,
         border: <%=border%>,
         hoverAnimation: <%=hoverAnimation%>,
+        hoverEffect: <%=scriptString(hoverEffect)%>,
         hAlign: <%=scriptString(hAlign)%>,
         vAlign: <%=scriptString(vAlign)%>,
         headerTitle: <%=scriptString(headerTitle)%>,

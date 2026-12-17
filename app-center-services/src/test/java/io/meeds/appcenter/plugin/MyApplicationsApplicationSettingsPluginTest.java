@@ -206,6 +206,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "transparent",
                          "border",
                          "hover_animation",
+                         "hover_effect",
                          "h_align",
                          "v_align"),
                  List.copyOf(properties.keySet()));
@@ -339,6 +340,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("transparent", "true"), "value is not accepted for transparent");
     assertRefused(context, Map.of("border", "true"), "value is not accepted for border");
     assertRefused(context, Map.of("hover_animation", "true"), "value is not accepted for hover_animation");
+    assertRefused(context, Map.of("hover_effect", "lift"), "value is not accepted for hover_effect");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
     assertRefused(context, Map.of("header_title", Map.of("en", "x".repeat(256))), "value is not accepted for header_title");
@@ -698,7 +700,8 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "name_position", "BELOW",
                         "transparent", true,
                         "border", true,
-                        "hover_animation", true));
+                        "hover_animation", true,
+                        "hover_effect", "SHINE"));
     verify(applicationSettingsService).updatePreferences(context,
                                                          Map.of("radius", "32",
                                                                 "iconSize", "26",
@@ -706,7 +709,8 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                                 "namePosition", "BELOW",
                                                                 "transparent", "true",
                                                                 "border", "true",
-                                                                "hoverAnimation", "true"));
+                                                                "hoverAnimation", "true",
+                                                                "hoverEffect", "SHINE"));
   }
 
   /**
@@ -734,7 +738,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     plugin.apply(toRow, Map.of("template", "ROW"));
     verify(applicationSettingsService).updatePreferences(toRow, Map.of("template", "ROW", "hoverAnimation", "true"));
     ApplicationSettingsContext toStillRow = context(Map.of("template", "COLUMN"), false);
-    plugin.apply(toStillRow, Map.of("template", "ROW", "hover_animation", false));
+    plugin.apply(toStillRow, Map.of("template", "ROW", "hover_animation", false, "hover_effect", "LIFT"));
     verify(applicationSettingsService).updatePreferences(toStillRow, Map.of("template", "ROW", "hoverAnimation", "false"));
 
     ApplicationSettingsContext toColumn = context(Map.of("template", "ROW", "iconSize", "40"), false);

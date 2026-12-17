@@ -29,6 +29,10 @@
         :application="application"
         :display-settings="shapeSettings"
         :preview="preview" />
+      <div
+        v-if="shineStyle"
+        :style="shineStyle"
+        class="position-absolute"></div>
     </div>
     <v-tooltip
       v-if="displaySettings.showName"
@@ -46,7 +50,7 @@
   </div>
 </template>
 <script>
-import {getHoverStyle, getItemSize, getItemStyle, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getItemSize, getItemStyle, getShineStyle, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -81,6 +85,9 @@ export default {
     },
     shapeSettings() {
       return {...this.displaySettings, showName: false};
+    },
+    shineStyle() {
+      return getShineStyle(this.displaySettings, this.hover || this.focused);
     },
     shapeStyle() {
       const size = `${getItemSize(this.displaySettings)}px`;

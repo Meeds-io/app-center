@@ -142,6 +142,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               HOVER_ANIMATION           = "hover_animation";
 
+  public static final String               HOVER_EFFECT              = "hover_effect";
+
   public static final String               H_ALIGN                   = "h_align";
 
   public static final String               V_ALIGN                   = "v_align";
@@ -291,7 +293,11 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                    booleanSchema("CARDS template only: no fill and no border around the items, whatever color and border say"));
     properties.put(BORDER, booleanSchema("CARDS template only: draws a light ring of 8 pixels around each item"));
     properties.put(HOVER_ANIMATION,
-                   booleanSchema("CARDS and ROW templates: an app under the mouse or the keyboard focus rises slightly with a soft shadow"));
+                   booleanSchema("CARDS and ROW templates: an app moves under the mouse or the keyboard focus, as hover_effect says"));
+    properties.put(HOVER_EFFECT,
+                   enumSchema(MyApplicationsSettingsService.HOVER_EFFECTS,
+                              "The animation while hover_animation is on: LIFT rises slightly, with a shadow under a card, POP grows"
+                                  + " slightly, SHINE passes a light over the app"));
     properties.put(H_ALIGN,
                    enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
     properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "Vertical alignment of a tile's content, START being the top"));
@@ -640,6 +646,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     case COLOR -> toText(value, option, COLOR_MAX_LENGTH);
     case H_ALIGN, V_ALIGN -> toValue(value, option, ALIGNMENTS);
     case NAME_POSITION -> toValue(value, option, NAME_POSITIONS);
+    case HOVER_EFFECT -> toValue(value, option, MyApplicationsSettingsService.HOVER_EFFECTS);
     case RADIUS -> toRadius(value);
     default -> toBoolean(value, option);
     };
@@ -921,6 +928,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(TRANSPARENT, MyApplicationsSettingsService.TRANSPARENT);
     options.put(BORDER, MyApplicationsSettingsService.BORDER);
     options.put(HOVER_ANIMATION, MyApplicationsSettingsService.HOVER_ANIMATION);
+    options.put(HOVER_EFFECT, MyApplicationsSettingsService.HOVER_EFFECT);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);
     return options;

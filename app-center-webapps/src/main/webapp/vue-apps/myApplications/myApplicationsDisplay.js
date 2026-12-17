@@ -20,6 +20,9 @@
 
 export const TEMPLATES = ['ROW', 'CARDS', 'COLUMN'];
 
+// The server's HOVER_EFFECTS
+export const HOVER_EFFECTS = ['LIFT', 'POP', 'SHINE'];
+
 // The server's MIN_ICON_SIZE and MAX_ICON_SIZE
 export const MIN_ICON_SIZE = 12;
 export const MAX_ICON_SIZE = 60;
@@ -28,7 +31,8 @@ const MAX_CARD_ICON_SIZE = 40;
 
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
-  'compact', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hoverAnimation', 'hAlign', 'vAlign'];
+  'compact', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hoverAnimation', 'hoverEffect',
+  'hAlign', 'vAlign'];
 
 // The server's MAX_RADIUS
 export const MAX_RADIUS = 120;
@@ -61,6 +65,7 @@ const TEMPLATE_DEFAULTS = {
     transparent: false,
     border: false,
     hoverAnimation: false,
+    hoverEffect: 'LIFT',
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -80,6 +85,7 @@ const TEMPLATE_DEFAULTS = {
     transparent: false,
     border: false,
     hoverAnimation: false,
+    hoverEffect: 'LIFT',
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -99,6 +105,7 @@ const TEMPLATE_DEFAULTS = {
     transparent: false,
     border: false,
     hoverAnimation: false,
+    hoverEffect: 'LIFT',
     hAlign: 'START',
     vAlign: 'CENTER',
   },
@@ -218,20 +225,50 @@ export function isAnimated(display) {
 }
 
 // The style of an animated item, raised or at rest. The shadow fits in the item's margin and the list's padding.
-// A card's is a filter: a box shadow would replace its border
+// It is a filter: a box shadow would replace a card's border
 export function getHoverStyle(display, raised) {
   if (!isAnimated(display)) {
     return null;
   }
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const shadow = isCards(display)
-    ? {filter: `${still ? '' : 'brightness(1.05) '}drop-shadow(0 3px 4px rgba(20, 32, 58, 0.3))`}
-    : {...!still && {filter: 'brightness(1.05)'}, boxShadow: '0 3px 6px -2px rgba(20, 32, 58, 0.35)'};
+  const still = isMotionReduced();
+  if (display.hoverEffect === 'POP' || display.hoverEffect === 'SHINE') {
+    return display.hoverEffect === 'POP' && !still
+      ? {transition: 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)', ...raised && {transform: 'scale(1.07)'}}
+      : null;
+  }
   return {
-    transition: still ? 'none' : 'transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease',
-    ...raised && shadow,
+    transition: still ? 'none' : 'transform 0.28s cubic-bezier(0.25, 0.8, 0.5, 1), filter 0.28s cubic-bezier(0.25, 0.8, 0.5, 1)',
+    ...raised && isCards(display) && {filter: 'drop-shadow(0 3px 3px rgba(0, 0, 0, 0.2)) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.14))'},
     ...raised && !still && {transform: 'translateY(-3px)'},
   };
+}
+
+// The light that passes once over a raised item with the Shine effect, null with another
+export function getShineStyle(display, raised) {
+  if (!isAnimated(display) || display.hoverEffect !== 'SHINE' || isMotionReduced()) {
+    return null;
+  }
+  return {
+    inset: 0,
+    borderRadius: 'inherit',
+    pointerEvents: 'none',
+    background: 'linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%) no-repeat',
+    backgroundSize: '250% 100%',
+    backgroundPosition: raised ? '-50% 0' : '150% 0',
+    transition: raised ? 'background-position 0.7s ease-out' : 'none',
+  };
+}
+
+// The room an animated item needs in its list, which clips what goes over its edges. A popped pill widens more than its margin
+export function getHoverRoom(display) {
+  if (!isAnimated(display)) {
+    return '';
+  }
+  return display.hoverEffect === 'POP' && !isCards(display) ? 'py-1 px-2' : 'py-1';
+}
+
+function isMotionReduced() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // A card with neither fill nor border shows no edge: its counter stays on the icon

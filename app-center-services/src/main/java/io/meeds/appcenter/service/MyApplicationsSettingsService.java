@@ -167,8 +167,14 @@ public class MyApplicationsSettingsService {
   /** Whether a light ring surrounds each card. */
   public static final String  BORDER                    = "border";
 
-  /** Whether a card or a Row's tile rises under the mouse or the keyboard focus. */
+  /** Whether a card or a Row's tile moves under the mouse or the keyboard focus, as HOVER_EFFECT says. */
   public static final String  HOVER_ANIMATION           = "hoverAnimation";
+
+  public static final String  HOVER_EFFECT              = "hoverEffect";
+
+  public static final String  HOVER_LIFT                = "LIFT";
+
+  public static final List<String> HOVER_EFFECTS        = List.of(HOVER_LIFT, "POP", "SHINE");
 
   public static final String  H_ALIGN                   = "hAlign";
 
@@ -268,6 +274,7 @@ public class MyApplicationsSettingsService {
                                                                    TRANSPARENT,
                                                                    BORDER,
                                                                    HOVER_ANIMATION,
+                                                                   HOVER_EFFECT,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
 
@@ -296,12 +303,14 @@ public class MyApplicationsSettingsService {
                                                                                  TEMPLATE_COLUMN,
                                                                                  displayDefaults(true, true, true, 32, true, false, ALIGN_START, ALIGN_CENTER));
 
-  /** The reader of each setting of the CARDS template that holds a text, null for an invalid one. */
+  /** The reader of each setting that holds a text but the color and the alignments, null for an invalid one. */
   private static final Map<String, UnaryOperator<String>> TEXT_READERS =
                                                                        Map.of(RADIUS,
                                                                               MyApplicationsSettingsService::getRadius,
                                                                               NAME_POSITION,
-                                                                              MyApplicationsSettingsService::getNamePosition);
+                                                                              MyApplicationsSettingsService::getNamePosition,
+                                                                              HOVER_EFFECT,
+                                                                              MyApplicationsSettingsService::getHoverEffect);
 
   /** What picking the CARDS template sets, as the drawer does: myApplicationsDisplay.js CARDS_LOOK. */
   public static final Map<String, String> CARDS_LOOK     = Map.of(COMPACT,
@@ -690,6 +699,17 @@ public class MyApplicationsSettingsService {
   }
 
   /**
+   * Reads a stored hover effect.
+   *
+   * @param storedValue the hoverEffect preference
+   * @return the effect, null for any other value or none, which the
+   *         template's default replaces
+   */
+  public static String getHoverEffect(String storedValue) {
+    return storedValue != null && HOVER_EFFECTS.contains(storedValue) ? storedValue : null;
+  }
+
+  /**
    * Reads stored corners: one radius, or the four of {@link #RADIUS}.
    *
    * @param storedValue the radius preference
@@ -812,6 +832,7 @@ public class MyApplicationsSettingsService {
     defaults.put(TRANSPARENT, false);
     defaults.put(BORDER, false);
     defaults.put(HOVER_ANIMATION, false);
+    defaults.put(HOVER_EFFECT, HOVER_LIFT);
     defaults.put(H_ALIGN, hAlign);
     defaults.put(V_ALIGN, vAlign);
     return Collections.unmodifiableMap(defaults);
