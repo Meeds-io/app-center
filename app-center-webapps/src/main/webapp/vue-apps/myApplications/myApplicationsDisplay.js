@@ -217,7 +217,7 @@ export function isAnimated(display) {
   return !!display?.hoverAnimation && display.template !== 'COLUMN';
 }
 
-// The style of an animated item, raised or at rest. The shadow fits in the item's margin, which the list clips.
+// The style of an animated item, raised or at rest. The shadow fits in the item's margin and the list's padding.
 // A card's is a filter: a box shadow would replace its border
 export function getHoverStyle(display, raised) {
   if (!isAnimated(display)) {

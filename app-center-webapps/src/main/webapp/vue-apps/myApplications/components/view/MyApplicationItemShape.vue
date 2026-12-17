@@ -86,7 +86,7 @@ export default {
       const size = `${getItemSize(this.displaySettings)}px`;
       return {
         ...getItemStyle(this.displaySettings, this.application),
-        ...getHoverStyle(this.displaySettings, this.hover),
+        ...getHoverStyle(this.displaySettings, this.hover || this.focused),
         width: size,
         height: size,
       };
