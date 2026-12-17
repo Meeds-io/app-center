@@ -23,9 +23,7 @@
   <div
     :aria-label="$t('myApplications.radius.label')"
     role="group">
-    <my-applications-option
-      :label="$t('myApplications.radius.label')"
-      :hint="$t('myApplications.radius.hint', {0: defaultRadius})" />
+    <my-applications-option :label="$t('myApplications.radius.label')" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
@@ -77,7 +75,7 @@
 </template>
 
 <script>
-import {MAX_RADIUS, NEW_LIST_RADIUS, getCorners} from '../../myApplicationsDisplay.js';
+import {MAX_RADIUS, getCorners} from '../../myApplicationsDisplay.js';
 import {syncRadios} from '../../syncRadios.js';
 
 export default {
@@ -94,7 +92,6 @@ export default {
   },
   data: () => ({
     maxRadius: MAX_RADIUS,
-    defaultRadius: NEW_LIST_RADIUS,
     cornerNames: ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
   }),
   computed: {

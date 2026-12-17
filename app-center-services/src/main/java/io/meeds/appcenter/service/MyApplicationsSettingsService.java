@@ -167,6 +167,9 @@ public class MyApplicationsSettingsService {
   /** Whether a light ring surrounds each card. */
   public static final String  BORDER                    = "border";
 
+  /** Whether a card or a Row's tile rises under the mouse or the keyboard focus. */
+  public static final String  HOVER_ANIMATION           = "hoverAnimation";
+
   public static final String  H_ALIGN                   = "hAlign";
 
   public static final String  V_ALIGN                   = "vAlign";
@@ -264,6 +267,7 @@ public class MyApplicationsSettingsService {
                                                                    NAME_POSITION,
                                                                    TRANSPARENT,
                                                                    BORDER,
+                                                                   HOVER_ANIMATION,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
 
@@ -275,7 +279,8 @@ public class MyApplicationsSettingsService {
                                                                    COMPACT,
                                                                    APP_COLORS,
                                                                    TRANSPARENT,
-                                                                   BORDER);
+                                                                   BORDER,
+                                                                   HOVER_ANIMATION);
 
   /**
    * The configuration each template comes with, which the view applies to a
@@ -312,7 +317,12 @@ public class MyApplicationsSettingsService {
                                                                   TRANSPARENT,
                                                                   "false",
                                                                   BORDER,
+                                                                  "true",
+                                                                  HOVER_ANIMATION,
                                                                   "true");
+
+  /** What picking the ROW template sets besides its defaults, as the drawer does: myApplicationsDisplay.js ROW_LOOK. */
+  public static final Map<String, String> ROW_LOOK       = Map.of(HOVER_ANIMATION, "true");
 
   private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
 
@@ -633,7 +643,7 @@ public class MyApplicationsSettingsService {
 
   /**
    * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
-   * outlined, appColors, transparent or border.
+   * outlined, appColors, transparent, border or hoverAnimation.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -801,6 +811,7 @@ public class MyApplicationsSettingsService {
     defaults.put(NAME_POSITION, NAME_INSIDE);
     defaults.put(TRANSPARENT, false);
     defaults.put(BORDER, false);
+    defaults.put(HOVER_ANIMATION, false);
     defaults.put(H_ALIGN, hAlign);
     defaults.put(V_ALIGN, vAlign);
     return Collections.unmodifiableMap(defaults);

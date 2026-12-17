@@ -21,13 +21,8 @@
 <!-- A line of the display options: a label with its switch, or with the control given in the slot -->
 <template>
   <div class="d-flex align-center justify-space-between mt-2">
-    <div class="text-start me-2">
-      <div class="v-label text-color">
-        {{ label }}
-      </div>
-      <div v-if="hint" class="text-subtitle">
-        {{ hint }}
-      </div>
+    <div class="v-label text-color text-start me-2">
+      {{ label }}
     </div>
     <div v-if="$slots.default" class="flex-shrink-0">
       <slot></slot>
@@ -49,10 +44,6 @@
 export default {
   props: {
     label: {
-      type: String,
-      default: null,
-    },
-    hint: {
       type: String,
       default: null,
     },

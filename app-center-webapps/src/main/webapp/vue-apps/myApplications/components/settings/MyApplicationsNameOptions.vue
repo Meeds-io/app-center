@@ -31,8 +31,7 @@
       @input="$emit('update', 'showName', $event)" />
     <my-applications-option
       v-if="cards"
-      :label="$t('myApplications.namePosition.label')"
-      :hint="circle ? $t('myApplications.namePosition.circleHint') : null">
+      :label="$t('myApplications.namePosition.label')">
       <select
         :value="nameBelow ? 'BELOW' : 'INSIDE'"
         :disabled="disabled || !display.showName"
