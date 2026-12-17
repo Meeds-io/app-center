@@ -163,7 +163,7 @@ export default {
     },
     // Whether the tile itself rises: not under its lifted face, which a moved tile would misplace
     raised() {
-      return this.hover && isAnimated(this.displaySettings) && !this.nameBelow && !this.lift;
+      return (this.hover || this.isFocused) && isAnimated(this.displaySettings) && !this.nameBelow && !this.lift;
     },
     // The item's border and the animation's shadow are styles, which any elevation, 0 included, would replace
     elevation() {

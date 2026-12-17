@@ -95,7 +95,7 @@
   </div>
 </template>
 <script>
-import {isBordered, isCards} from '../../myApplicationsDisplay.js';
+import {isAnimated, isBordered, isCards} from '../../myApplicationsDisplay.js';
 
 const MARGINS = {
   START: {horizontal: 'me-auto', vertical: 'mb-auto'},
@@ -190,11 +190,15 @@ export default {
       } else if (this.inRow) {
         // The apps of a line share one height, the tallest one's: an app whose name opens on two lines is lifted
         // over the line instead of growing it
-        return 'flex-nowrap align-stretch';
+        return `flex-nowrap align-stretch ${this.raisedRoom}`;
       } else {
         // Wrapped lines are aligned as the group is, and the apps of a line share one height
-        return `flex-wrap justify-${ALIGNMENTS[this.hAlign]} align-stretch`;
+        return `flex-wrap justify-${ALIGNMENTS[this.hAlign]} align-stretch ${this.raisedRoom}`;
       }
+    },
+    // The list clips what goes over its edges: the counter of a raised app needs more than its margin
+    raisedRoom() {
+      return isAnimated(this.display) ? 'py-1' : '';
     },
     // The list clips what goes over its edges: a card's counter needs 8px around it, as does its border
     itemMargin() {
