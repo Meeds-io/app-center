@@ -56,6 +56,7 @@ class AppCenterJspScriptValuesTest {
                                                            "appColors",
                                                            "transparent",
                                                            "border",
+                                                           "hoverAnimation",
                                                            "canEdit",
                                                            "allowHide",
                                                            "hidden");
