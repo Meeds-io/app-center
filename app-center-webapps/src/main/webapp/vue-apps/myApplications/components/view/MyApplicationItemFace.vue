@@ -29,10 +29,15 @@
       :preview="preview"
       :expanded="nameOpen"
       :lifted="!!lift" />
+    <!-- The tile's own one lies under the lifted face -->
+    <div
+      v-if="shineStyle"
+      :style="shineStyle"
+      class="position-absolute"></div>
   </div>
 </template>
 <script>
-import {getHoverStyle, getLiftedTileStyle, getTileClass, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getLiftedTileStyle, getShineStyle, getTileClass, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -68,6 +73,9 @@ export default {
     faceClass() {
       const elevated = !isBordered(this.displaySettings) && !isAnimated(this.displaySettings);
       return this.lift ? [getTileClass(this.displaySettings, true, this.focused), elevated && 'elevation-2'] : 'full-width';
+    },
+    shineStyle() {
+      return getShineStyle(this.displaySettings, !!this.lift);
     },
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it
@@ -131,9 +139,13 @@ export default {
     place() {
       if (this.lift) {
         const face = this.$el.getBoundingClientRect();
-        // Without the rise of the animation, read as it runs
-        const rise = new DOMMatrixReadOnly(window.getComputedStyle(this.$el).transform).m42;
-        this.liftOrigin = {x: face.left - this.lift.left, y: face.top - rise - this.lift.top};
+        // Without the animation's rise or growth around the center, read as it runs
+        const {a: scale, f: rise} = new DOMMatrixReadOnly(window.getComputedStyle(this.$el).transform);
+        const growth = (1 - 1 / scale) / 2;
+        this.liftOrigin = {
+          x: face.left + face.width * growth - this.lift.left,
+          y: face.top + face.height * growth - rise - this.lift.top,
+        };
         this.setLift(this.liftedRect());
       }
     },

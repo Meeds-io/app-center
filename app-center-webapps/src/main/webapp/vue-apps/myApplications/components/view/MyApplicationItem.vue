@@ -74,11 +74,15 @@
         v-else
         :application="application"
         :preview="preview" />
+      <div
+        v-if="shineStyle"
+        :style="shineStyle"
+        class="position-absolute"></div>
     </v-card>
   </v-hover>
 </template>
 <script>
-import {getHoverStyle, getItemMinHeight, getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isAnimated, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getItemMinHeight, getItemSize, getLiftedSlotStyle, getShineStyle, getTileClass, getTileStyle, isAnimated, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -164,6 +168,9 @@ export default {
     // Whether the tile itself rises: not under its lifted face, which a moved tile would misplace
     raised() {
       return (this.hover || this.isFocused) && isAnimated(this.displaySettings) && !this.nameBelow && !this.lift;
+    },
+    shineStyle() {
+      return this.nameBelow ? null : getShineStyle(this.displaySettings, this.raised);
     },
     // The item's border and the animation's shadow are styles, which any elevation, 0 included, would replace
     elevation() {

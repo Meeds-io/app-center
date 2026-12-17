@@ -22,6 +22,7 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.APPLICATI
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APP_COLORS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_ANIMATION;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_EFFECT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COMPACT;
@@ -532,6 +533,7 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void getWritableSettingsValidatesTheCardsLook() {
     Map<String, List<String>> accepted = Map.of(NAME_POSITION, List.of("INSIDE", "BELOW"),
+                                                HOVER_EFFECT, List.of("LIFT", "POP", "SHINE"),
                                                 RADIUS, List.of("0", "56", "120", "8-0-120-56"));
     accepted.forEach((setting, values) -> {
       values.forEach(value -> assertEquals(Map.of(setting, value),
@@ -552,7 +554,8 @@ class MyApplicationsSettingsServiceTest {
                                                                                           NAME_POSITION, "BELOW",
                                                                                           TRANSPARENT, "true",
                                                                                           BORDER, "true",
-                                                                                          HOVER_ANIMATION, "true"));
+                                                                                          HOVER_ANIMATION, "true",
+                                                                                          HOVER_EFFECT, "POP"));
     assertEquals(true, display.get(COMPACT));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
@@ -560,6 +563,7 @@ class MyApplicationsSettingsServiceTest {
     assertEquals(true, display.get(TRANSPARENT));
     assertEquals(true, display.get(BORDER));
     assertEquals(true, display.get(HOVER_ANIMATION));
+    assertEquals("POP", display.get(HOVER_EFFECT));
   }
 
   @Test
@@ -1589,6 +1593,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(TRANSPARENT, false);
     display.put(BORDER, false);
     display.put(HOVER_ANIMATION, false);
+    display.put(HOVER_EFFECT, "LIFT");
     display.put(H_ALIGN, hAlign);
     display.put(V_ALIGN, vAlign);
     return display;

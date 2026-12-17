@@ -42,6 +42,22 @@
         :value="display.hoverAnimation"
         :disabled="disabled"
         @input="$emit('update', 'hoverAnimation', $event)" />
+      <my-applications-option v-if="display.hoverAnimation" :label="$t('myApplications.hoverEffect.label')">
+        <select
+          id="myApplicationsHoverEffect"
+          :value="display.hoverEffect"
+          :disabled="disabled"
+          :aria-label="$t('myApplications.hoverEffect.label')"
+          class="width-auto ignore-vuetify-classes my-0"
+          @change="$emit('update', 'hoverEffect', $event.target.value)">
+          <option
+            v-for="effect in hoverEffects"
+            :key="effect"
+            :value="effect">
+            {{ $t(`myApplications.hoverEffect.${effect}`) }}
+          </option>
+        </select>
+      </my-applications-option>
     </template>
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.group.icon') }}
@@ -93,6 +109,7 @@
 
 <script>
 import {
+  HOVER_EFFECTS,
   MIN_ICON_SIZE,
   getIconSize,
   getMaxIconSize,
@@ -122,6 +139,7 @@ export default {
     },
   },
   data: () => ({
+    hoverEffects: HOVER_EFFECTS,
     minIconSize: MIN_ICON_SIZE,
     primaryColor: null,
     skinBorderColor: null,

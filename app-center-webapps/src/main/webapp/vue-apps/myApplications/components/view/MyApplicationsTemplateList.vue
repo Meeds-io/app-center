@@ -95,7 +95,7 @@
   </div>
 </template>
 <script>
-import {isAnimated, isBordered, isCards} from '../../myApplicationsDisplay.js';
+import {getHoverRoom, isBordered, isCards} from '../../myApplicationsDisplay.js';
 
 const MARGINS = {
   START: {horizontal: 'me-auto', vertical: 'mb-auto'},
@@ -196,9 +196,8 @@ export default {
         return `flex-wrap justify-${ALIGNMENTS[this.hAlign]} align-stretch ${this.raisedRoom}`;
       }
     },
-    // The list clips what goes over its edges: the counter of a raised app needs more than its margin
     raisedRoom() {
-      return isAnimated(this.display) ? 'py-1' : '';
+      return getHoverRoom(this.display);
     },
     // The list clips what goes over its edges: a card's counter needs 8px around it, as does its border
     itemMargin() {
