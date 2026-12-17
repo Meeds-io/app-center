@@ -131,7 +131,7 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_NAME                 = "showName";
 
-  /** The apps' color, empty for none: the branding's primary one, or the page's in a list with no COMPACT. */
+  /** The apps' color, empty for none: the branding's icon color, or the page's in a list with no COMPACT. */
   public static final String  COLOR                     = "color";
 
   /** Read for a list stored before STYLE, to which it gives its ROW tiles' one: never written anymore. */

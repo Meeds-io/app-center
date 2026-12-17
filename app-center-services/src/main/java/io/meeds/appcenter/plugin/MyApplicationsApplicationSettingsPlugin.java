@@ -287,7 +287,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
                    stringSchema("Color of the apps, as app_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
-                       + " primary one"));
+                       + " icon color"));
     properties.put(STYLE,
                    enumSchema(MyApplicationsSettingsService.STYLES,
                               "How each card, each app of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
@@ -637,7 +637,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   /**
    * Stores the style a list made before the styles is drawn with, which the
    * view reads from the changed settings otherwise. As ItemLookOptions.vue in
-   * social, its apps without a color take the branding's one, but for cards
+   * social, its apps without a color take the icon color of the branding, but for cards
    */
   private void putFormerStyle(Map<String, String> stored, Map<String, Object> display, Map<String, String> posted) {
     boolean colored = COLOR_SETTINGS.stream().anyMatch(posted::containsKey);
