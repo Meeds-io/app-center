@@ -246,8 +246,9 @@
             {{ $t('appCenter.adminSetupForm.appColor.image') }}
           </div>
           <div v-else class="mb-4">
-            <app-center-color-input
+            <suggested-color-input
               :value="application.color"
+              :label="$t('appCenter.adminSetupForm.appColor')"
               @input="$set(application, 'color', $event)" />
             <div class="text-subtitle mt-2">
               {{ $t('appCenter.adminSetupForm.appColor.hint') }}

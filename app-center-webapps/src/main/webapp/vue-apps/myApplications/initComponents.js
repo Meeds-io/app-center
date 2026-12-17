@@ -22,7 +22,6 @@ import MyApplicationsList from './components/view/MyApplicationsList.vue';
 import MyApplicationsTemplateList from './components/view/MyApplicationsTemplateList.vue';
 import MyApplicationsToolbar from './components/view/MyApplicationsToolbar.vue';
 import MyApplicationsHideButton from './components/view/MyApplicationsHideButton.vue';
-import MyApplicationsAllowHideSwitch from './components/settings/MyApplicationsAllowHideSwitch.vue';
 import MyApplicationsSeeMore from './components/view/MyApplicationsSeeMore.vue';
 import MyApplicationsCog from './components/view/MyApplicationsCog.vue';
 import MyApplicationItem from './components/view/MyApplicationItem.vue';
@@ -32,12 +31,6 @@ import MyApplicationItemShape from './components/view/MyApplicationItemShape.vue
 import MyApplicationsSettingsDrawer from './components/settings/MyApplicationsSettingsDrawer.vue';
 import MyApplicationsListingStep from './components/settings/MyApplicationsListingStep.vue';
 import MyApplicationsDisplayStep from './components/settings/MyApplicationsDisplayStep.vue';
-import MyApplicationsDisplayOptions from './components/settings/MyApplicationsDisplayOptions.vue';
-import MyApplicationsCardsOptions from './components/settings/MyApplicationsCardsOptions.vue';
-import MyApplicationsItemOptions from './components/settings/MyApplicationsItemOptions.vue';
-import MyApplicationsNameOptions from './components/settings/MyApplicationsNameOptions.vue';
-import MyApplicationsOption from './components/settings/MyApplicationsOption.vue';
-import MyApplicationsRadiusInput from './components/settings/MyApplicationsRadiusInput.vue';
 import MyApplicationsApplicationSuggester from './components/settings/MyApplicationsApplicationSuggester.vue';
 import MyApplicationsCategoryList from './components/settings/MyApplicationsCategoryList.vue';
 
@@ -49,7 +42,6 @@ const components = {
   'my-applications-template-list': MyApplicationsTemplateList,
   'my-applications-toolbar': MyApplicationsToolbar,
   'my-applications-hide-button': MyApplicationsHideButton,
-  'my-applications-allow-hide-switch': MyApplicationsAllowHideSwitch,
   'my-applications-see-more': MyApplicationsSeeMore,
   'my-applications-cog': MyApplicationsCog,
   'my-application-item': MyApplicationItem,
@@ -59,12 +51,6 @@ const components = {
   'my-applications-settings-drawer': MyApplicationsSettingsDrawer,
   'my-applications-listing-step': MyApplicationsListingStep,
   'my-applications-display-step': MyApplicationsDisplayStep,
-  'my-applications-display-options': MyApplicationsDisplayOptions,
-  'my-applications-cards-options': MyApplicationsCardsOptions,
-  'my-applications-item-options': MyApplicationsItemOptions,
-  'my-applications-name-options': MyApplicationsNameOptions,
-  'my-applications-option': MyApplicationsOption,
-  'my-applications-radius-input': MyApplicationsRadiusInput,
   'my-applications-application-suggester': MyApplicationsApplicationSuggester,
   'my-applications-category-list': MyApplicationsCategoryList,
 };

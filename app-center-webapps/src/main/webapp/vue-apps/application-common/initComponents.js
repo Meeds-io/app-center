@@ -23,7 +23,6 @@ import AppShortcut from './components/AppShortcut.vue';
 import ApplicationFormDrawer from '../application-setup/components/drawer/ApplicationFormDrawer.vue';
 import ApplicationIcon from '../application-setup/components/view/ApplicationIcon.vue';
 import ApplicationImageInput from '../application-setup/components/form/ApplicationImageInput.vue';
-import ApplicationColorInput from '../application-setup/components/form/ApplicationColorInput.vue';
 import QuickActionSuggester from '../application-setup/components/form/QuickActionSuggester.vue';
 import PortletInstanceSuggester from '../application-setup/components/form/PortletInstanceSuggester.vue';
 
@@ -37,7 +36,6 @@ const components = {
   'app-center-form-drawer': ApplicationFormDrawer,
   'app-center-icon': ApplicationIcon,
   'app-center-image-input': ApplicationImageInput,
-  'app-center-color-input': ApplicationColorInput,
   'quick-action-suggester': QuickActionSuggester,
   'portlet-instance-suggester': PortletInstanceSuggester,
 };

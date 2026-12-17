@@ -21,7 +21,6 @@ package io.meeds.appcenter.service;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APPLICATION_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APP_COLORS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
-import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_ANIMATION;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_EFFECT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
@@ -37,7 +36,7 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_ICON
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_NAME;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.SHOW_SEE_MORE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.TEMPLATE;
-import static io.meeds.appcenter.service.MyApplicationsSettingsService.TRANSPARENT;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.STYLE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.V_ALIGN;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.LISTING_MODE;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.LISTING_MODE_FAVORITES;
@@ -78,6 +77,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -141,9 +141,6 @@ class MyApplicationsSettingsServiceTest {
   private static final String           SECTION_DRAFT_PAGE  = "portal::global::section_draft_7_testuser";
 
   private static final String           LEGACY_ID           = "4528710563";
-
-  private static final Path             DISPLAY_SCRIPT      =
-                                                       Path.of("../app-center-webapps/src/main/webapp/vue-apps/myApplications/myApplicationsDisplay.js");
 
   @MockitoBean
   private CMSService                    cmsService;
@@ -465,6 +462,7 @@ class MyApplicationsSettingsServiceTest {
     parameters.put(ICON_SIZE, " 45 ");
     parameters.put(SHOW_NAME, "true");
     parameters.put(COLOR, "#E1E8EE");
+    parameters.put(STYLE, " TINT ");
     parameters.put(OUTLINED, "false");
     parameters.put(H_ALIGN, "CENTER");
     parameters.put(V_ALIGN, "END");
@@ -477,7 +475,7 @@ class MyApplicationsSettingsServiceTest {
     expected.put(ICON_SIZE, "45");
     expected.put(SHOW_NAME, "true");
     expected.put(COLOR, "#E1E8EE");
-    expected.put(OUTLINED, "false");
+    expected.put(STYLE, "TINT");
     expected.put(H_ALIGN, "CENTER");
     expected.put(V_ALIGN, "END");
     assertEquals(expected, settingsService.getWritableSettings(PAGE_NAME, parameters));
@@ -494,7 +492,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(ICON_SIZE, "32");
     display.put(SHOW_NAME, "true");
     display.put(COLOR, "");
-    display.put(OUTLINED, "true");
+    display.put(STYLE, "OUTLINE");
     display.put(H_ALIGN, "CENTER");
     display.put(V_ALIGN, "CENTER");
 
@@ -521,7 +519,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, COMPACT, APP_COLORS, TRANSPARENT, BORDER, HOVER_ANIMATION)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, COMPACT, APP_COLORS, BORDER)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -533,7 +531,8 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void getWritableSettingsValidatesTheCardsLook() {
     Map<String, List<String>> accepted = Map.of(NAME_POSITION, List.of("INSIDE", "BELOW"),
-                                                HOVER_EFFECT, List.of("LIFT", "POP", "SHINE"),
+                                                HOVER_EFFECT, List.of("NONE", "LIFT", "POP", "SHINE"),
+                                                STYLE, List.of("NONE", "FILLED", "TINT", "OUTLINE"),
                                                 RADIUS, List.of("0", "56", "120", "8-0-120-56"));
     accepted.forEach((setting, values) -> {
       values.forEach(value -> assertEquals(Map.of(setting, value),
@@ -552,26 +551,24 @@ class MyApplicationsSettingsServiceTest {
                                                                                           RADIUS, "32",
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
-                                                                                          TRANSPARENT, "true",
+                                                                                          STYLE, "TINT",
                                                                                           BORDER, "true",
-                                                                                          HOVER_ANIMATION, "true",
                                                                                           HOVER_EFFECT, "POP"));
     assertEquals(true, display.get(COMPACT));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
-    assertEquals(true, display.get(TRANSPARENT));
+    assertEquals("TINT", display.get(STYLE));
     assertEquals(true, display.get(BORDER));
-    assertEquals(true, display.get(HOVER_ANIMATION));
     assertEquals("POP", display.get(HOVER_EFFECT));
   }
 
   @Test
   void getWritableSettingsValidatesTheIconSizeRange() {
     assertEquals(Map.of(ICON_SIZE, "12"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "12")));
-    assertEquals(Map.of(ICON_SIZE, "60"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "60")));
+    assertEquals(Map.of(ICON_SIZE, "80"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "80")));
     assertEquals(Map.of(ICON_SIZE, "32"), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, "032")));
-    for (String value : List.of("11", "61", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
+    for (String value : List.of("11", "81", "0", "-1", "1e1", "45px", "45.5", "", "4500")) {
       assertEquals(Map.of(), settingsService.getWritableSettings(PAGE_NAME, Map.of(ICON_SIZE, value)), value);
     }
   }
@@ -613,9 +610,9 @@ class MyApplicationsSettingsServiceTest {
 
     assertEquals(Integer.valueOf(45), MyApplicationsSettingsService.getIconSize("45"));
     assertEquals(Integer.valueOf(12), MyApplicationsSettingsService.getIconSize("12"));
-    assertEquals(Integer.valueOf(60), MyApplicationsSettingsService.getIconSize("60"));
+    assertEquals(Integer.valueOf(80), MyApplicationsSettingsService.getIconSize("80"));
     assertNull(MyApplicationsSettingsService.getIconSize("11"));
-    assertNull(MyApplicationsSettingsService.getIconSize("61"));
+    assertNull(MyApplicationsSettingsService.getIconSize("81"));
     assertNull(MyApplicationsSettingsService.getIconSize("45);alert(1"));
     assertNull(MyApplicationsSettingsService.getIconSize(null));
 
@@ -1476,97 +1473,92 @@ class MyApplicationsSettingsServiceTest {
     assertFalse(settingsService.canEditSiteLayoutWindowSettings(siteKey, USERNAME));
   }
 
-  /**
-   * The values of myApplicationsDisplay.js TEMPLATE_DEFAULTS, which the view
-   * applies to a setting stored null, unset or invalid: a change there moves
-   * these too
-   */
   @Test
-  void getDisplaySettingsAppliesTheTemplateDefaultsOfTheView() {
+  void getDisplaySettingsAppliesTheTemplateDefaults() {
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of()));
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "LIST")));
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW"), null));
 
-    assertEquals(display(false, true, false, 32, true, "", true, "CENTER", "CENTER"),
+    assertEquals(display(false, true, false, 32, true, "", "OUTLINE", "CENTER", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")));
-    assertEquals(display(false, true, true, 45, true, "", false, "CENTER", "CENTER"),
+    assertEquals(display(false, true, true, 45, true, "", "FILLED", "CENTER", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")));
-    assertEquals(display(true, true, true, 32, true, "", false, "START", "CENTER"),
+    assertEquals(display(true, true, true, 32, true, "", "NONE", "START", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")));
-    assertEquals(MyApplicationsSettingsService.DISPLAY_SETTINGS,
-                 List.copyOf(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")).keySet()));
+    assertEquals(Set.copyOf(MyApplicationsSettingsService.DISPLAY_SETTINGS),
+                 Set.copyOf(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")).keySet()));
   }
 
-  /**
-   * The defaults are the view's: read from myApplicationsDisplay.js
-   * TEMPLATE_DEFAULTS, so that a change there alone fails here
-   */
+  /** A list stored before the styles gets the one it is drawn with, until one is stored */
   @Test
-  void getDisplaySettingsMatchTheViewTemplateDefaults() throws IOException {
-    String script = Files.readString(DISPLAY_SCRIPT);
-    Matcher block = Pattern.compile("const TEMPLATE_DEFAULTS = \\{(.*?)\\n\\};", Pattern.DOTALL).matcher(script);
-    assertTrue(block.find(), "TEMPLATE_DEFAULTS not found in " + DISPLAY_SCRIPT);
-    Matcher template = Pattern.compile("\\n  (\\w+): \\{(.*?)\\n  \\}", Pattern.DOTALL).matcher(block.group(1));
-    int templates = 0;
-    while (template.find()) {
-      templates++;
-      Map<String, Object> expected = new HashMap<>();
-      Matcher setting = Pattern.compile("\\n    (\\w+): ([^,\\n]+),").matcher(template.group(2));
-      while (setting.find()) {
-        if (!"showHeader".equals(setting.group(1))) {
-          expected.put(setting.group(1), scriptValue(setting.group(2)));
-        }
-      }
-      assertEquals(expected, MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, template.group(1))), template.group(1));
-    }
-    assertEquals(3, templates);
+  void getDisplaySettingsGivesAFormerListItsStyle() {
+    assertStyle("NONE", true, Map.of(TEMPLATE, "ROW", OUTLINED, "false", LIST_IN_ROW, "false"));
+    assertStyle("FILLED", true, Map.of(TEMPLATE, "ROW", OUTLINED, "false", COLOR, "#AABBCC"));
+    assertStyle("OUTLINE", true, Map.of(TEMPLATE, "ROW", OUTLINED, "true", COLOR, "#AABBCC"));
+    assertStyle("FILLED", false, Map.of(TEMPLATE, "CARDS", OUTLINED, "true", LIST_IN_ROW, "false"));
+    assertStyle("NONE", true, Map.of(TEMPLATE, "COLUMN", OUTLINED, "true", COLOR, "#AABBCC"));
+    assertStyle("TINT", false, Map.of(TEMPLATE, "ROW", OUTLINED, "true", STYLE, "TINT", LIST_IN_ROW, "false"));
+  }
+
+  private static void assertStyle(String style, boolean listInRow, Map<String, String> preferences) {
+    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(preferences);
+    assertEquals(style, display.get(STYLE), preferences.toString());
+    assertEquals(listInRow, display.get(LIST_IN_ROW), preferences.toString());
   }
 
   @Test
-  void theLooksMatchTheOnesTheViewPicks() throws IOException {
-    assertEquals(readLook("CARDS_LOOK"), MyApplicationsSettingsService.CARDS_LOOK);
-    assertEquals(readLook("ROW_LOOK"), MyApplicationsSettingsService.ROW_LOOK);
+  void getPickedDisplayStartsAFormerListAnew() {
+    Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", COMPACT, "true", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
+                                                     RADIUS, "8", APP_COLORS, "true", BORDER, "true", H_ALIGN, "CENTER", V_ALIGN, "CENTER"));
+    cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "SHINE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
+                        NAME_POSITION, "BELOW"));
+    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
+    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "ROW", COLOR, "#AABBCC"), "CARDS"));
+    // No template yet: whatever its settings say, the list was never drawn with them
+    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(COMPACT, "true"), "CARDS"));
+    cards.put(COLOR, "");
+    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "ROW", COLOR, "#AABBCC00"), "CARDS"));
   }
 
-  private static Map<String, String> readLook(String name) throws IOException {
-    String script = Files.readString(DISPLAY_SCRIPT);
-    Matcher radius = Pattern.compile("const NEW_LIST_RADIUS = '(\\d+)'").matcher(script);
-    assertTrue(radius.find(), "NEW_LIST_RADIUS not found in " + DISPLAY_SCRIPT);
-    Matcher block = Pattern.compile("const " + name + " = \\{(.*?)\\n\\};", Pattern.DOTALL).matcher(script);
-    assertTrue(block.find(), name + " not found in " + DISPLAY_SCRIPT);
-    Map<String, String> expected = new HashMap<>();
-    Matcher setting = Pattern.compile("\\n  (\\w+): ([^,\\n]+),").matcher(block.group(1));
-    while (setting.find()) {
-      String value = setting.group(2);
-      expected.put(setting.group(1), "NEW_LIST_RADIUS".equals(value) ? radius.group(1) : String.valueOf(scriptValue(value)));
+  @Test
+  void getPickedDisplayKeepsWhatTheOtherTemplatesShare() {
+    Map<String, String> stored = Map.of(TEMPLATE, "CARDS", COMPACT, "true", RADIUS, "0", COLOR, "#AABBCC00");
+    assertEquals(Map.of(TEMPLATE, "ROW", STYLE, "NONE", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "20", SHOW_NAME, "true",
+                        NAME_POSITION, "BELOW"),
+                 MyApplicationsSettingsService.getPickedDisplay(stored, "ROW"));
+    assertEquals(Map.of(TEMPLATE, "COLUMN", STYLE, "NONE", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "32", SHOW_NAME, "true",
+                        NAME_POSITION, "BELOW"),
+                 MyApplicationsSettingsService.getPickedDisplay(stored, "COLUMN"));
+  }
+
+  /** A list added from the gallery starts as one whose Cards are picked, without a header */
+  @Test
+  void theGalleryAddsAListOfCards() throws IOException {
+    Map<String, String> preferences = new HashMap<>();
+    Matcher preference = Pattern.compile("\\{\"name\": \"(\\w+)\", \"value\": \"(\\w*)\"}")
+                                .matcher(Files.readString(Path.of("src/main/resources/portlet-instances.json")));
+    while (preference.find()) {
+      preferences.put(preference.group(1), preference.group(2));
     }
-    return expected;
+    Map<String, String> expected = new HashMap<>(MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
+    expected.put(SHOW_HEADER, "false");
+    assertEquals(expected, preferences);
   }
 
   @Test
   void getDisplaySettingsReadsAValidStoredValueOverTheTemplateDefault() {
     Map<String, String> preferences = Map.of(TEMPLATE, "ROW",
                                              SHOW_ICON, "true",
-                                             ICON_SIZE, "61",
+                                             ICON_SIZE, "81",
                                              COLOR, "#AABBCC",
                                              OUTLINED, "maybe",
                                              H_ALIGN, "END",
                                              V_ALIGN, "DOWN");
 
-    assertEquals(display(false, true, true, 32, true, "#AABBCC", true, "END", "CENTER"),
+    assertEquals(display(false, true, true, 32, true, "#AABBCC", "OUTLINE", "END", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(preferences));
-    assertEquals(display(false, true, true, 45, true, "#AABBCC", false, "END", "CENTER"),
+    assertEquals(display(false, true, true, 45, true, "#AABBCC", "FILLED", "END", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(preferences, "CARDS"));
-  }
-
-  private static Object scriptValue(String literal) {
-    String value = literal.trim();
-    if ("true".equals(value) || "false".equals(value)) {
-      return Boolean.valueOf(value);
-    } else if (value.startsWith("'")) {
-      return value.substring(1, value.length() - 1);
-    }
-    return Integer.valueOf(value);
   }
 
   private Map<String, Object> display(boolean showSeeMore, // NOSONAR
@@ -1575,7 +1567,7 @@ class MyApplicationsSettingsServiceTest {
                                       int iconSize,
                                       boolean showName,
                                       String color,
-                                      boolean outlined,
+                                      String style,
                                       String hAlign,
                                       String vAlign) {
     Map<String, Object> display = new HashMap<>();
@@ -1585,15 +1577,13 @@ class MyApplicationsSettingsServiceTest {
     display.put(ICON_SIZE, iconSize);
     display.put(SHOW_NAME, showName);
     display.put(COLOR, color);
-    display.put(OUTLINED, outlined);
+    display.put(STYLE, style);
     display.put(COMPACT, false);
     display.put(RADIUS, "4");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");
-    display.put(TRANSPARENT, false);
     display.put(BORDER, false);
-    display.put(HOVER_ANIMATION, false);
-    display.put(HOVER_EFFECT, "LIFT");
+    display.put(HOVER_EFFECT, "NONE");
     display.put(H_ALIGN, hAlign);
     display.put(V_ALIGN, vAlign);
     return display;

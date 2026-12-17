@@ -79,7 +79,7 @@
               <my-applications-display-step
                 :show-header.sync="showHeader"
                 :allow-hide.sync="allowHide"
-                :display.sync="display"
+                :display="display"
                 :version="displayVersion"
                 :preview-applications="previewApplications"
                 :setting-name="settingName"
@@ -89,6 +89,7 @@
                 :disabled="isSaving"
                 @update:header-title="updateFieldValue"
                 @translations-updated="translationUpdated"
+                @update-look="updateLook"
                 @select-template="selectTemplate" />
             </div>
           </v-slide-y-transition>
@@ -116,7 +117,7 @@
 </template>
 
 <script>
-import {getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isSameDisplay} from '../../myApplicationsDisplay.js';
+import {getDisplaySettings, isSameDisplay, toDisplaySettings, toLook} from '../../myApplicationsDisplay.js';
 
 export default {
   data() {
@@ -129,6 +130,8 @@ export default {
       display: null,
       // Renewed whenever the display settings are replaced rather than edited
       displayVersion: 0,
+      // The looks left since the drawer is opened, by template, with the header they had
+      visitedLooks: {},
       maxAppsToList: 4,
       listingMode: 'FAVORITES',
       selectionMode: 'MANUAL',
@@ -249,10 +252,23 @@ export default {
         this.translationsInitialized = true;
       }
     },
-    // Each template comes with its own configuration, which every pick applies
+    updateLook(values) {
+      this.display = toDisplaySettings({...toLook(this.display), ...values});
+    },
+    // A list with no template or made before the looks starts as a new one, with no header, and gets its own back with
+    // its template
     selectTemplate(template) {
-      this.display = getTemplateDisplaySettings(template, this.display?.color);
-      this.showHeader = getTemplateShowHeader(template);
+      const look = toLook(this.display);
+      const picked = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: false});
+      if (look) {
+        this.visitedLooks[look.layout] = {...look, showHeader: this.showHeader};
+      }
+      if (!picked.compact) {
+        this.showHeader = picked.showHeader;
+      } else if (!look?.compact) {
+        this.showHeader = false;
+      }
+      this.display = toDisplaySettings(picked);
       this.displayVersion++;
     },
     updateFieldValue(value) {
@@ -484,6 +500,7 @@ export default {
       this.showHeader = this.settings.showHeader;
       this.allowHide = !!this.settings.allowHide;
       this.display = this.savedDisplay && {...this.savedDisplay};
+      this.visitedLooks = {};
       this.displayVersion++;
     }
   }

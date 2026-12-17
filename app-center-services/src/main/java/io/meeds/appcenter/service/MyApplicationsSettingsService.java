@@ -121,7 +121,7 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_SEE_MORE             = "showSeeMore";
 
-  /** Whether the apps of the CARDS template stay on one line: a ROW always does, a COLUMN never. */
+  /** Whether the apps of the CARDS and ROW templates stay on one line, which scrolls, or wrap: a COLUMN has one app per line. */
   public static final String  LIST_IN_ROW               = "listInRow";
 
   public static final String  SHOW_ICON                 = "showIcon";
@@ -131,28 +131,35 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_NAME                 = "showName";
 
-  /**
-   * The tiles' color, empty for none: a transparent tile, with the skin's border color when outlined, or a card of
-   * the skin's primary color.
-   */
+  /** The apps' color, empty for none: the branding's primary one, or the page's in a list with no COMPACT. */
   public static final String  COLOR                     = "color";
 
+  /** Read for a list stored before STYLE, to which it gives its ROW tiles' one: never written anymore. */
   public static final String  OUTLINED                  = "outlined";
 
-  /** Whether the cards follow the size of their icon: not set for a list that keeps the cards it was made with. */
+  /**
+   * How a card, a tile of a ROW or an icon of a COLUMN is drawn: the styles of
+   * social's ItemLook.js
+   */
+  public static final String  STYLE                     = "style";
+
+  public static final String  STYLE_NONE                = "NONE";
+
+  public static final String  STYLE_FILLED              = "FILLED";
+
+  public static final String  STYLE_OUTLINE             = "OUTLINE";
+
+  public static final List<String> STYLES               = List.of(STYLE_NONE, STYLE_FILLED, "TINT", STYLE_OUTLINE);
+
+  /** False for a list made before STYLE: its cards keep their size, and its apps with no color the page's. */
   public static final String  COMPACT                   = "compact";
 
   public static final String  NEW_LIST_RADIUS           = "8";
 
-  public static final int     CARDS_ICON_SIZE           = 26;
-
   /** The corners of a card, in pixels: one value, or top left, top right, bottom right and bottom left joined by '-'. */
   public static final String  RADIUS                    = "radius";
 
-  /**
-   * Whether each app's own color is used: on its icon, or as the fill of a card or of a Row's tile not outlined,
-   * COLOR being the one of an app without any
-   */
+  /** Whether each app takes its own color, COLOR being the one of an app without any */
   public static final String  APP_COLORS                = "appColors";
 
   public static final String  NAME_POSITION             = "namePosition";
@@ -161,20 +168,17 @@ public class MyApplicationsSettingsService {
 
   public static final String  NAME_BELOW                = "BELOW";
 
-  /** Whether the cards have neither fill nor border, whatever COLOR and BORDER say. */
-  public static final String  TRANSPARENT               = "transparent";
-
-  /** Whether a light ring surrounds each card. */
+  /** Whether a light ring surrounds each filled card. */
   public static final String  BORDER                    = "border";
 
-  /** Whether a card or a Row's tile moves under the mouse or the keyboard focus, as HOVER_EFFECT says. */
-  public static final String  HOVER_ANIMATION           = "hoverAnimation";
-
+  /** How a card or a ROW's tile moves under the mouse or the keyboard focus. */
   public static final String  HOVER_EFFECT              = "hoverEffect";
 
-  public static final String  HOVER_LIFT                = "LIFT";
+  public static final String  HOVER_NONE                = "NONE";
 
-  public static final List<String> HOVER_EFFECTS        = List.of(HOVER_LIFT, "POP", "SHINE");
+  public static final String  HOVER_SHINE               = "SHINE";
+
+  public static final List<String> HOVER_EFFECTS        = List.of(HOVER_NONE, "LIFT", "POP", HOVER_SHINE);
 
   public static final String  H_ALIGN                   = "hAlign";
 
@@ -188,7 +192,7 @@ public class MyApplicationsSettingsService {
 
   public static final int     MIN_ICON_SIZE             = 12;
 
-  public static final int     MAX_ICON_SIZE             = 60;
+  public static final int     MAX_ICON_SIZE             = 80;
 
   public static final int     MAX_RADIUS                = 120;
 
@@ -257,8 +261,8 @@ public class MyApplicationsSettingsService {
   private static final Pattern COLOR_VALUE              = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
   /**
-   * The settings a template reads, in the order the view compares them
-   * (myApplicationsDisplay.js DISPLAY_KEYS, the template itself apart).
+   * The settings a template reads, those of myApplicationsDisplay.js
+   * DISPLAY_KEYS, the template itself apart
    */
   public static final List<String> DISPLAY_SETTINGS     = List.of(SHOW_SEE_MORE,
                                                                    LIST_IN_ROW,
@@ -266,14 +270,12 @@ public class MyApplicationsSettingsService {
                                                                    ICON_SIZE,
                                                                    SHOW_NAME,
                                                                    COLOR,
-                                                                   OUTLINED,
+                                                                   STYLE,
                                                                    COMPACT,
                                                                    RADIUS,
                                                                    APP_COLORS,
                                                                    NAME_POSITION,
-                                                                   TRANSPARENT,
                                                                    BORDER,
-                                                                   HOVER_ANIMATION,
                                                                    HOVER_EFFECT,
                                                                    H_ALIGN,
                                                                    V_ALIGN);
@@ -282,56 +284,32 @@ public class MyApplicationsSettingsService {
                                                                    LIST_IN_ROW,
                                                                    SHOW_ICON,
                                                                    SHOW_NAME,
-                                                                   OUTLINED,
                                                                    COMPACT,
                                                                    APP_COLORS,
-                                                                   TRANSPARENT,
-                                                                   BORDER,
-                                                                   HOVER_ANIMATION);
+                                                                   BORDER);
 
   /**
-   * The configuration each template comes with, which the view applies to a
-   * setting stored null, unset or invalid: myApplicationsDisplay.js
-   * TEMPLATE_DEFAULTS, pinned by MyApplicationsSettingsServiceTest. An empty
-   * color is none.
+   * What a setting not stored, or invalid, takes: the display the template
+   * had before it could be set. An empty color is none.
    */
   private static final Map<String, Map<String, Object>> TEMPLATE_DEFAULTS =
                                                                           Map.of(TEMPLATE_ROW,
-                                                                                 displayDefaults(false, true, false, 32, true, true, ALIGN_CENTER, ALIGN_CENTER),
+                                                                                 displayDefaults(false, false, 32, ALIGN_CENTER),
                                                                                  TEMPLATE_CARDS,
-                                                                                 displayDefaults(false, true, true, 45, true, false, ALIGN_CENTER, ALIGN_CENTER),
+                                                                                 displayDefaults(false, true, 45, ALIGN_CENTER),
                                                                                  TEMPLATE_COLUMN,
-                                                                                 displayDefaults(true, true, true, 32, true, false, ALIGN_START, ALIGN_CENTER));
+                                                                                 displayDefaults(true, true, 32, ALIGN_START));
 
   /** The reader of each setting that holds a text but the color and the alignments, null for an invalid one. */
   private static final Map<String, UnaryOperator<String>> TEXT_READERS =
                                                                        Map.of(RADIUS,
                                                                               MyApplicationsSettingsService::getRadius,
+                                                                              STYLE,
+                                                                              MyApplicationsSettingsService::getStyle,
                                                                               NAME_POSITION,
                                                                               MyApplicationsSettingsService::getNamePosition,
                                                                               HOVER_EFFECT,
                                                                               MyApplicationsSettingsService::getHoverEffect);
-
-  /** What picking the CARDS template sets, as the drawer does: myApplicationsDisplay.js CARDS_LOOK. */
-  public static final Map<String, String> CARDS_LOOK     = Map.of(COMPACT,
-                                                                  "true",
-                                                                  RADIUS,
-                                                                  NEW_LIST_RADIUS,
-                                                                  ICON_SIZE,
-                                                                  String.valueOf(CARDS_ICON_SIZE),
-                                                                  APP_COLORS,
-                                                                  "true",
-                                                                  NAME_POSITION,
-                                                                  NAME_BELOW,
-                                                                  TRANSPARENT,
-                                                                  "false",
-                                                                  BORDER,
-                                                                  "true",
-                                                                  HOVER_ANIMATION,
-                                                                  "true");
-
-  /** What picking the ROW template sets besides its defaults, as the drawer does: myApplicationsDisplay.js ROW_LOOK. */
-  public static final Map<String, String> ROW_LOOK       = Map.of(HOVER_ANIMATION, "true");
 
   private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
 
@@ -652,7 +630,7 @@ public class MyApplicationsSettingsService {
 
   /**
    * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
-   * outlined, appColors, transparent, border or hoverAnimation.
+   * outlined, compact, appColors or border.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -696,6 +674,16 @@ public class MyApplicationsSettingsService {
 
   public static String getNamePosition(String storedValue) {
     return StringUtils.equalsAny(storedValue, NAME_INSIDE, NAME_BELOW) ? storedValue : null;
+  }
+
+  /**
+   * Reads a stored style.
+   *
+   * @param storedValue the style preference
+   * @return the style, null for any other value or none
+   */
+  public static String getStyle(String storedValue) {
+    return storedValue != null && STYLES.contains(storedValue) ? storedValue : null;
   }
 
   /**
@@ -752,7 +740,8 @@ public class MyApplicationsSettingsService {
    * Reads the display settings as the view renders them for a template: each
    * of {@link #DISPLAY_SETTINGS} is its stored value when valid, else the
    * template's default, a Boolean flag, an Integer icon size, a String color,
-   * empty for none, or alignment.
+   * empty for none, or alignment. A list stored before {@link #STYLE} gets the
+   * style it is drawn with, and its ROW one line.
    *
    * @param preferences the window's preferences
    * @param template the template read for, the stored one or one being set
@@ -769,7 +758,68 @@ public class MyApplicationsSettingsService {
       Object stored = readDisplaySetting(setting, preferences.get(setting));
       display.put(setting, stored == null ? defaults.get(setting) : stored);
     }
+    if (display.get(STYLE) == null) {
+      display.put(STYLE, getFormerStyle(template, (String) display.get(COLOR), getDisplayFlag(preferences.get(OUTLINED))));
+      if (TEMPLATE_ROW.equals(template)) {
+        display.put(LIST_IN_ROW, true);
+      }
+    }
     return display;
+  }
+
+  /**
+   * The settings a list takes when its template is picked, as the drawer does:
+   * social's ItemLook.js#pickLayout, with no 'see more' in a list that had no
+   * style yet, whose color is kept unless fully transparent.
+   *
+   * @param preferences the window's preferences
+   * @param template the template picked
+   * @return the settings to store, by name, the template included
+   */
+  public static Map<String, String> getPickedDisplay(Map<String, String> preferences, String template) {
+    Map<String, String> picked = new LinkedHashMap<>();
+    picked.put(TEMPLATE, template);
+    if (getTemplate(preferences.get(TEMPLATE)) == null || !Boolean.TRUE.equals(getDisplayFlag(preferences.get(COMPACT)))) {
+      picked.put(COMPACT, "true");
+      picked.put(SHOW_SEE_MORE, "false");
+      picked.put(LIST_IN_ROW, "true");
+      picked.put(RADIUS, NEW_LIST_RADIUS);
+      picked.put(APP_COLORS, "true");
+      picked.put(BORDER, "true");
+      picked.put(H_ALIGN, ALIGN_CENTER);
+      picked.put(V_ALIGN, ALIGN_CENTER);
+      if (getColor(preferences.get(COLOR)).matches("#.{6}00")) {
+        picked.put(COLOR, "");
+      }
+    }
+    boolean cards = TEMPLATE_CARDS.equals(template);
+    picked.put(STYLE, cards ? STYLE_FILLED : STYLE_NONE);
+    picked.put(HOVER_EFFECT, cards ? HOVER_SHINE : HOVER_NONE);
+    picked.put(SHOW_ICON, "true");
+    picked.put(ICON_SIZE, String.valueOf(getPickedIconSize(template)));
+    picked.put(SHOW_NAME, "true");
+    picked.put(NAME_POSITION, NAME_BELOW);
+    return picked;
+  }
+
+  public static int getPickedIconSize(String template) {
+    return switch (template) {
+    case TEMPLATE_CARDS -> 26;
+    case TEMPLATE_ROW -> 20;
+    default -> 32;
+    };
+  }
+
+  /** A ROW was outlined unless told not to, then filled with its color, if any */
+  private static String getFormerStyle(String template, String color, Boolean outlined) {
+    if (TEMPLATE_CARDS.equals(template)) {
+      return STYLE_FILLED;
+    } else if (TEMPLATE_COLUMN.equals(template)) {
+      return STYLE_NONE;
+    } else if (!Boolean.FALSE.equals(outlined)) {
+      return STYLE_OUTLINE;
+    }
+    return color.isEmpty() ? STYLE_NONE : STYLE_FILLED;
   }
 
   /**
@@ -809,32 +859,22 @@ public class MyApplicationsSettingsService {
     }
   }
 
-  private static Map<String, Object> displayDefaults(boolean showSeeMore, // NOSONAR
-                                                     boolean listInRow,
-                                                     boolean showIcon,
-                                                     int iconSize,
-                                                     boolean showName,
-                                                     boolean outlined,
-                                                     String hAlign,
-                                                     String vAlign) {
+  private static Map<String, Object> displayDefaults(boolean showSeeMore, boolean showIcon, int iconSize, String hAlign) {
     Map<String, Object> defaults = new LinkedHashMap<>();
     defaults.put(SHOW_SEE_MORE, showSeeMore);
-    defaults.put(LIST_IN_ROW, listInRow);
+    defaults.put(LIST_IN_ROW, true);
     defaults.put(SHOW_ICON, showIcon);
     defaults.put(ICON_SIZE, iconSize);
-    defaults.put(SHOW_NAME, showName);
+    defaults.put(SHOW_NAME, true);
     defaults.put(COLOR, "");
-    defaults.put(OUTLINED, outlined);
     defaults.put(COMPACT, false);
     defaults.put(RADIUS, "4");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);
-    defaults.put(TRANSPARENT, false);
     defaults.put(BORDER, false);
-    defaults.put(HOVER_ANIMATION, false);
-    defaults.put(HOVER_EFFECT, HOVER_LIFT);
+    defaults.put(HOVER_EFFECT, HOVER_NONE);
     defaults.put(H_ALIGN, hAlign);
-    defaults.put(V_ALIGN, vAlign);
+    defaults.put(V_ALIGN, ALIGN_CENTER);
     return Collections.unmodifiableMap(defaults);
   }
 

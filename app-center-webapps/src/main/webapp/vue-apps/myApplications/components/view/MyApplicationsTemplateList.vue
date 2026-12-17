@@ -46,7 +46,7 @@
           v-for="application in applications"
           :key="application.id"
           :application="application"
-          :display-settings="display"
+          :look="look"
           :preview="preview"
           :class="itemMargin"
           @open-portlet="$emit('open-portlet', $event)" />
@@ -64,7 +64,7 @@
           v-for="application in applications"
           :key="application.id"
           :application="application"
-          :display-settings="display"
+          :look="look"
           :preview="preview"
           :class="isColumn ? 'my-1' : itemMargin"
           @open-portlet="$emit('open-portlet', $event)" />
@@ -95,7 +95,7 @@
   </div>
 </template>
 <script>
-import {getHoverRoom, isBordered, isCards} from '../../myApplicationsDisplay.js';
+import {toLook} from '../../myApplicationsDisplay.js';
 
 const MARGINS = {
   START: {horizontal: 'me-auto', vertical: 'mb-auto'},
@@ -167,14 +167,22 @@ export default {
     isColumn() {
       return this.display.template === 'COLUMN';
     },
+    // The drawer offers no alignment for a column: only an older list keeps the one it had
+    look() {
+      const look = toLook(this.display);
+      return this.isColumn && look.compact ? {...look, hAlign: 'START', vAlign: 'CENTER'} : look;
+    },
+    isCards() {
+      return this.display.template === 'CARDS';
+    },
     inRow() {
-      return this.display.template === 'ROW' || (isCards(this.display) && this.display.listInRow);
+      return !this.isColumn && this.display.listInRow;
     },
     hAlign() {
-      return MARGINS[this.display.hAlign] ? this.display.hAlign : 'CENTER';
+      return MARGINS[this.look.hAlign] ? this.look.hAlign : 'CENTER';
     },
     vAlign() {
-      return MARGINS[this.display.vAlign] ? this.display.vAlign : 'CENTER';
+      return MARGINS[this.look.vAlign] ? this.look.vAlign : 'CENTER';
     },
     groupClass() {
       if (this.isColumn) {
@@ -197,14 +205,14 @@ export default {
       }
     },
     raisedRoom() {
-      return getHoverRoom(this.display);
+      return this.$itemLook.getHoverRoom(this.look);
     },
     // The list clips what goes over its edges: a card's counter needs 8px around it, as does its border
     itemMargin() {
-      if (isBordered(this.display)) {
+      if (this.$itemLook.isBordered(this.look)) {
         return 'ma-4';
       }
-      return isCards(this.display) ? 'ma-2' : 'ma-1';
+      return this.isCards ? 'ma-2' : 'ma-1';
     },
     // In a column, placed in its line as the apps are
     seeMoreClass() {
