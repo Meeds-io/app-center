@@ -22,7 +22,7 @@
 <template>
   <div class="d-flex flex-column align-center full-width">
     <div
-      :class="[focused && 'border-color-black', hover && !bordered && 'elevation-2']"
+      :class="[focused && 'border-color-black', elevated && 'elevation-2']"
       :style="shapeStyle"
       class="my-application-item-shape position-relative d-flex align-center border-box-sizing flex-shrink-0">
       <my-application-item-content
@@ -46,7 +46,7 @@
   </div>
 </template>
 <script>
-import {getItemSize, getItemStyle, isBordered} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getItemSize, getItemStyle, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -76,12 +76,20 @@ export default {
     bordered() {
       return isBordered(this.displaySettings);
     },
+    elevated() {
+      return this.hover && !this.bordered && !isAnimated(this.displaySettings);
+    },
     shapeSettings() {
       return {...this.displaySettings, showName: false};
     },
     shapeStyle() {
       const size = `${getItemSize(this.displaySettings)}px`;
-      return {...getItemStyle(this.displaySettings, this.application), width: size, height: size};
+      return {
+        ...getItemStyle(this.displaySettings, this.application),
+        ...getHoverStyle(this.displaySettings, this.hover),
+        width: size,
+        height: size,
+      };
     },
   },
 };

@@ -140,6 +140,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               BORDER                    = "border";
 
+  public static final String               HOVER_ANIMATION           = "hover_animation";
+
   public static final String               H_ALIGN                   = "h_align";
 
   public static final String               V_ALIGN                   = "v_align";
@@ -260,7 +262,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " resets them to the template's defaults; changing it to CARDS sets, for the options not given"
                                   + " along, radius " + MyApplicationsSettingsService.NEW_LIST_RADIUS + ", icon_size "
                                   + MyApplicationsSettingsService.CARDS_ICON_SIZE
-                                  + ", app_colors true, name_position BELOW, transparent false, border true, and removes a fully transparent color"));
+                                  + ", app_colors true, name_position BELOW, transparent false, border true, hover_animation true,"
+                                  + " and removes a fully transparent color; changing it to ROW sets hover_animation true"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS template only: keeps the apps on one line. A ROW is always one line, a COLUMN one app per line"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
@@ -287,6 +290,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(TRANSPARENT,
                    booleanSchema("CARDS template only: no fill and no border around the items, whatever color and border say"));
     properties.put(BORDER, booleanSchema("CARDS template only: draws a light ring of 8 pixels around each item"));
+    properties.put(HOVER_ANIMATION,
+                   booleanSchema("CARDS and ROW templates: an app under the mouse or the keyboard focus rises slightly with a soft shadow"));
     properties.put(H_ALIGN,
                    enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
     properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "Vertical alignment of a tile's content, START being the top"));
@@ -603,8 +608,10 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
         posted.put(MyApplicationsSettingsService.TEMPLATE, template);
         if (MyApplicationsSettingsService.TEMPLATE_CARDS.equals(template)) {
           look = getCardsLook(stored.get(MyApplicationsSettingsService.COLOR));
-          posted.putAll(look);
+        } else if (MyApplicationsSettingsService.TEMPLATE_ROW.equals(template)) {
+          look = MyApplicationsSettingsService.ROW_LOOK;
         }
+        posted.putAll(look);
       }
     }
     Map<String, String> preferences = new HashMap<>(stored);
@@ -913,6 +920,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);
     options.put(TRANSPARENT, MyApplicationsSettingsService.TRANSPARENT);
     options.put(BORDER, MyApplicationsSettingsService.BORDER);
+    options.put(HOVER_ANIMATION, MyApplicationsSettingsService.HOVER_ANIMATION);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);
     return options;

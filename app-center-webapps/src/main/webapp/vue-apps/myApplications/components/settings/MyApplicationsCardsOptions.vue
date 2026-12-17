@@ -28,14 +28,12 @@
       @input="$emit('update', 'radius', $event)" />
     <my-applications-option
       :label="$t('myApplications.transparent.label')"
-      :hint="$t('myApplications.transparent.hint')"
       :value="display.transparent"
       :disabled="disabled"
       @input="$emit('update', 'transparent', $event)" />
     <my-applications-option
       v-if="!display.transparent"
       :label="$t('myApplications.border.label')"
-      :hint="$t('myApplications.border.hint')"
       :value="display.border"
       :disabled="disabled"
       @input="$emit('update', 'border', $event)" />

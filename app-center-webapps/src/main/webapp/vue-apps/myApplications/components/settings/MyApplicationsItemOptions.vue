@@ -28,7 +28,6 @@
       <my-applications-option
         v-if="!cards"
         :label="$t('myApplications.outlined.label')"
-        :hint="$t('myApplications.outlined.hint')"
         :value="display.outlined"
         :disabled="disabled"
         @input="$emit('update', 'outlined', $event)" />
@@ -38,6 +37,11 @@
         :version="version"
         :disabled="disabled"
         @update="(key, value) => $emit('update', key, value)" />
+      <my-applications-option
+        :label="$t('myApplications.hoverAnimation.label')"
+        :value="display.hoverAnimation"
+        :disabled="disabled"
+        @input="$emit('update', 'hoverAnimation', $event)" />
     </template>
     <div class="text-color font-weight-bold mt-4">
       {{ $t('myApplications.group.icon') }}
@@ -67,7 +71,6 @@
     </div>
     <my-applications-option
       :label="$t('myApplications.appColors.label')"
-      :hint="appColorsHint"
       :value="display.appColors"
       :disabled="disabled"
       @input="$emit('update', 'appColors', $event)" />
@@ -141,12 +144,6 @@ export default {
     },
     maxIconSize() {
       return getMaxIconSize(this.display);
-    },
-    appColorsHint() {
-      if (this.display.template === 'ROW' && !isOutlined(this.display)) {
-        return this.$t('myApplications.appColors.rowHint');
-      }
-      return this.filledCards ? this.$t('myApplications.appColors.cardsHint') : this.$t('myApplications.appColors.hint');
     },
     colorLabel() {
       return isAppFilledRow(this.display) || (this.filledCards && this.display.appColors) ? this.$t('myApplications.fallbackColor.label') : this.$t('myApplications.color.label');

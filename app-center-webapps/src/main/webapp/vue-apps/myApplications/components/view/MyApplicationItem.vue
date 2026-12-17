@@ -46,6 +46,11 @@
       @mousedown="onMouseDown"
       @focusin="onFocusIn"
       @focusout="onFocusOut">
+      <!-- Under the edge a raised tile leaves, so that the pointer over it stays on the tile -->
+      <div
+        v-if="raised"
+        class="position-absolute full-width"
+        style="top: 100%; left: 0; height: 4px;"></div>
       <app-center-placement-menu
         v-if="!preview"
         ref="placementMenu"
@@ -73,7 +78,7 @@
   </v-hover>
 </template>
 <script>
-import {getItemMinHeight, getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getItemMinHeight, getItemSize, getLiftedSlotStyle, getTileClass, getTileStyle, isAnimated, isBordered, isNameBelow} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -156,9 +161,13 @@ export default {
     minHeight() {
       return getItemMinHeight(this.displaySettings);
     },
-    // The item's border is a shadow, which any elevation, 0 included, would replace
+    // Whether the tile itself rises: not under its lifted face, which a moved tile would misplace
+    raised() {
+      return this.hover && isAnimated(this.displaySettings) && !this.nameBelow && !this.lift;
+    },
+    // The item's border and the animation's shadow are styles, which any elevation, 0 included, would replace
     elevation() {
-      if (isBordered(this.displaySettings) && !this.nameBelow && !this.lift) {
+      if ((isBordered(this.displaySettings) || isAnimated(this.displaySettings)) && !this.nameBelow && !this.lift) {
         return null;
       }
       return this.hover && !this.lift && !this.nameBelow ? 2 : 0;
@@ -185,7 +194,9 @@ export default {
         // The focus is shown on the item
         return {backgroundColor: 'transparent', outline: 'none'};
       }
-      return this.lift ? getLiftedSlotStyle(this.lift) : getTileStyle(this.displaySettings, this.application);
+      return this.lift
+        ? getLiftedSlotStyle(this.lift)
+        : {...getTileStyle(this.displaySettings, this.application), ...getHoverStyle(this.displaySettings, this.raised)};
     },
   },
   methods: {

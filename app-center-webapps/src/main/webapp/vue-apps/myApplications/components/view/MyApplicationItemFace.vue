@@ -32,7 +32,7 @@
   </div>
 </template>
 <script>
-import {getLiftedTileStyle, getTileClass, isBordered} from '../../myApplicationsDisplay.js';
+import {getHoverStyle, getLiftedTileStyle, getTileClass, isAnimated, isBordered} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -66,12 +66,14 @@ export default {
       return this.displaySettings.template === 'ROW' || this.displaySettings.template === 'CARDS';
     },
     faceClass() {
-      return this.lift ? [getTileClass(this.displaySettings, true, this.focused), !isBordered(this.displaySettings) && 'elevation-2'] : 'full-width';
+      const elevated = !isBordered(this.displaySettings) && !isAnimated(this.displaySettings);
+      return this.lift ? [getTileClass(this.displaySettings, true, this.focused), elevated && 'elevation-2'] : 'full-width';
     },
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it
       return this.lift && {
         ...getLiftedTileStyle(this.displaySettings, this.application),
+        ...getHoverStyle(this.displaySettings, true),
         position: 'fixed',
         top: `${this.lift.top}px`,
         left: `${this.lift.left}px`,
@@ -129,7 +131,9 @@ export default {
     place() {
       if (this.lift) {
         const face = this.$el.getBoundingClientRect();
-        this.liftOrigin = {x: face.left - this.lift.left, y: face.top - this.lift.top};
+        // Without the rise of the animation, read as it runs
+        const rise = new DOMMatrixReadOnly(window.getComputedStyle(this.$el).transform).m42;
+        this.liftOrigin = {x: face.left - this.lift.left, y: face.top - rise - this.lift.top};
         this.setLift(this.liftedRect());
       }
     },

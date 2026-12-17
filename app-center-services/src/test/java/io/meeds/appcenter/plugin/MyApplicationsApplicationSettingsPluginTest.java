@@ -205,6 +205,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "name_position",
                          "transparent",
                          "border",
+                         "hover_animation",
                          "h_align",
                          "v_align"),
                  List.copyOf(properties.keySet()));
@@ -337,6 +338,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
     assertRefused(context, Map.of("transparent", "true"), "value is not accepted for transparent");
     assertRefused(context, Map.of("border", "true"), "value is not accepted for border");
+    assertRefused(context, Map.of("hover_animation", "true"), "value is not accepted for hover_animation");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
     assertRefused(context, Map.of("header_title", Map.of("en", "x".repeat(256))), "value is not accepted for header_title");
@@ -370,7 +372,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(legacy, Map.of("color", ""), "value is not accepted for color");
     assertDoesNotThrow(() -> plugin.validate(legacy, Map.of("template", "ROW", "show_icon", true)));
     plugin.apply(legacy, Map.of("template", "ROW", "show_icon", true, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(legacy, Map.of("template", "ROW", "showIcon", "true"));
+    verify(applicationSettingsService).updatePreferences(legacy,
+                                                         Map.of("template", "ROW", "showIcon", "true", "hoverAnimation", "true"));
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
   }
@@ -694,14 +697,16 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "app_colors", true,
                         "name_position", "BELOW",
                         "transparent", true,
-                        "border", true));
+                        "border", true,
+                        "hover_animation", true));
     verify(applicationSettingsService).updatePreferences(context,
                                                          Map.of("radius", "32",
                                                                 "iconSize", "26",
                                                                 "appColors", "true",
                                                                 "namePosition", "BELOW",
                                                                 "transparent", "true",
-                                                                "border", "true"));
+                                                                "border", "true",
+                                                                "hoverAnimation", "true"));
   }
 
   /**
@@ -713,9 +718,9 @@ class MyApplicationsApplicationSettingsPluginTest {
   void testTemplateChangeIsComparedAgainstTheNewTemplateDefaults() throws Exception {
     ApplicationSettingsContext toCards = context(Map.of("template", "ROW", "color", "#FFFFFF00"), false);
     plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false", "compact", "true", "color", "", "radius", "8", "iconSize", "26",
-                                                                         "appColors", "true", "namePosition", "BELOW",
-                                                                         "transparent", "false", "border", "true"));
+    Map<String, String> cards = new HashMap<>(MyApplicationsSettingsService.CARDS_LOOK);
+    cards.putAll(Map.of("template", "CARDS", "showIcon", "false", "color", ""));
+    verify(applicationSettingsService).updatePreferences(toCards, cards);
 
     // The options given along win over the look of the cards
     ApplicationSettingsContext toRoundCards = context(Map.of("template", "COLUMN", "iconSize", "40", "color", "#AABBCC"), false);
@@ -723,7 +728,14 @@ class MyApplicationsApplicationSettingsPluginTest {
     verify(applicationSettingsService).updatePreferences(toRoundCards,
                                                          Map.of("template", "CARDS", "compact", "true", "radius", "32", "iconSize", "26",
                                                                 "appColors", "true", "namePosition", "BELOW",
-                                                                "transparent", "false", "border", "false"));
+                                                                "transparent", "false", "border", "false", "hoverAnimation", "true"));
+
+    ApplicationSettingsContext toRow = context(Map.of("template", "COLUMN"), false);
+    plugin.apply(toRow, Map.of("template", "ROW"));
+    verify(applicationSettingsService).updatePreferences(toRow, Map.of("template", "ROW", "hoverAnimation", "true"));
+    ApplicationSettingsContext toStillRow = context(Map.of("template", "COLUMN"), false);
+    plugin.apply(toStillRow, Map.of("template", "ROW", "hover_animation", false));
+    verify(applicationSettingsService).updatePreferences(toStillRow, Map.of("template", "ROW", "hoverAnimation", "false"));
 
     ApplicationSettingsContext toColumn = context(Map.of("template", "ROW", "iconSize", "40"), false);
     plugin.apply(toColumn, Map.of("template", "COLUMN", "show_see_more", true, "h_align", "START", "icon_size", 40));
@@ -874,7 +886,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     inOrder.verify(applicationSettingsService).markOwner(eq(context), preferences.capture());
     assertEquals("2,1", source.getValue().get("applicationIds"));
     assertEquals(payload, source.getValue().get("data.init"));
-    assertEquals(Map.of("template", "ROW", "listingMode", "SELECTED", "applicationIds", "2,41", "name", NEW_NAME, "data.init", ""),
+    assertEquals(Map.of("template", "ROW", "hoverAnimation", "true", "listingMode", "SELECTED", "applicationIds", "2,41",
+                        "name", NEW_NAME, "data.init", ""),
                  preferences.getValue());
     verify(applicationSettingsService, never()).updatePreferences(any(), anyMap());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
@@ -924,7 +937,8 @@ class MyApplicationsApplicationSettingsPluginTest {
 
     plugin.apply(context, Map.of("template", "ROW", "application_ids", List.of(1, 2)));
 
-    verify(applicationSettingsService).updatePreferences(context, Map.of("template", "ROW", "applicationIds", "1,2"));
+    verify(applicationSettingsService).updatePreferences(context,
+                                                         Map.of("template", "ROW", "hoverAnimation", "true", "applicationIds", "1,2"));
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
     verify(copyService, never()).copyListToSetting(anyMap(), anyString(), anyString());
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());

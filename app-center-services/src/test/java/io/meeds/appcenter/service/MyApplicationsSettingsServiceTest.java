@@ -21,6 +21,7 @@ package io.meeds.appcenter.service;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APPLICATION_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.APP_COLORS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
+import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_ANIMATION;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COMPACT;
@@ -519,7 +520,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, COMPACT, APP_COLORS, TRANSPARENT, BORDER)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, OUTLINED, COMPACT, APP_COLORS, TRANSPARENT, BORDER, HOVER_ANIMATION)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -550,13 +551,15 @@ class MyApplicationsSettingsServiceTest {
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
                                                                                           TRANSPARENT, "true",
-                                                                                          BORDER, "true"));
+                                                                                          BORDER, "true",
+                                                                                          HOVER_ANIMATION, "true"));
     assertEquals(true, display.get(COMPACT));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
     assertEquals(true, display.get(TRANSPARENT));
     assertEquals(true, display.get(BORDER));
+    assertEquals(true, display.get(HOVER_ANIMATION));
   }
 
   @Test
@@ -1516,19 +1519,24 @@ class MyApplicationsSettingsServiceTest {
   }
 
   @Test
-  void theCardsLookMatchesTheOneTheViewPicks() throws IOException {
+  void theLooksMatchTheOnesTheViewPicks() throws IOException {
+    assertEquals(readLook("CARDS_LOOK"), MyApplicationsSettingsService.CARDS_LOOK);
+    assertEquals(readLook("ROW_LOOK"), MyApplicationsSettingsService.ROW_LOOK);
+  }
+
+  private static Map<String, String> readLook(String name) throws IOException {
     String script = Files.readString(DISPLAY_SCRIPT);
     Matcher radius = Pattern.compile("const NEW_LIST_RADIUS = '(\\d+)'").matcher(script);
     assertTrue(radius.find(), "NEW_LIST_RADIUS not found in " + DISPLAY_SCRIPT);
-    Matcher block = Pattern.compile("const CARDS_LOOK = \\{(.*?)\\n\\};", Pattern.DOTALL).matcher(script);
-    assertTrue(block.find(), "CARDS_LOOK not found in " + DISPLAY_SCRIPT);
+    Matcher block = Pattern.compile("const " + name + " = \\{(.*?)\\n\\};", Pattern.DOTALL).matcher(script);
+    assertTrue(block.find(), name + " not found in " + DISPLAY_SCRIPT);
     Map<String, String> expected = new HashMap<>();
     Matcher setting = Pattern.compile("\\n  (\\w+): ([^,\\n]+),").matcher(block.group(1));
     while (setting.find()) {
       String value = setting.group(2);
       expected.put(setting.group(1), "NEW_LIST_RADIUS".equals(value) ? radius.group(1) : String.valueOf(scriptValue(value)));
     }
-    assertEquals(expected, MyApplicationsSettingsService.CARDS_LOOK);
+    return expected;
   }
 
   @Test
@@ -1580,6 +1588,7 @@ class MyApplicationsSettingsServiceTest {
     display.put(NAME_POSITION, "INSIDE");
     display.put(TRANSPARENT, false);
     display.put(BORDER, false);
+    display.put(HOVER_ANIMATION, false);
     display.put(H_ALIGN, hAlign);
     display.put(V_ALIGN, vAlign);
     return display;

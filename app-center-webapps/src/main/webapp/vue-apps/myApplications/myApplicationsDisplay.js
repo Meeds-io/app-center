@@ -28,13 +28,13 @@ const MAX_CARD_ICON_SIZE = 40;
 
 // The settings a template reads but showHeader, which the legacy layout reads too, in the order they are compared
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'outlined',
-  'compact', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hAlign', 'vAlign'];
+  'compact', 'radius', 'appColors', 'namePosition', 'transparent', 'border', 'hoverAnimation', 'hAlign', 'vAlign'];
 
 // The server's MAX_RADIUS
 export const MAX_RADIUS = 120;
 
 // The server's NEW_LIST_RADIUS
-export const NEW_LIST_RADIUS = '8';
+const NEW_LIST_RADIUS = '8';
 
 // The skin's border color, which an outlined tile takes while it has no color of its own
 const BORDER_COLOR_VARIABLE = '--allPagesBorderColor';
@@ -60,6 +60,7 @@ const TEMPLATE_DEFAULTS = {
     namePosition: 'INSIDE',
     transparent: false,
     border: false,
+    hoverAnimation: false,
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -78,6 +79,7 @@ const TEMPLATE_DEFAULTS = {
     namePosition: 'INSIDE',
     transparent: false,
     border: false,
+    hoverAnimation: false,
     hAlign: 'CENTER',
     vAlign: 'CENTER',
   },
@@ -96,6 +98,7 @@ const TEMPLATE_DEFAULTS = {
     namePosition: 'INSIDE',
     transparent: false,
     border: false,
+    hoverAnimation: false,
     hAlign: 'START',
     vAlign: 'CENTER',
   },
@@ -111,6 +114,12 @@ const CARDS_LOOK = {
   namePosition: 'BELOW',
   transparent: false,
   border: true,
+  hoverAnimation: true,
+};
+
+// What picking a Row sets besides its defaults. Mirrored by MyApplicationsSettingsService.ROW_LOOK
+const ROW_LOOK = {
+  hoverAnimation: true,
 };
 
 // The room around the icon of a card, and the one its name adds to it
@@ -158,7 +167,10 @@ export function getDisplaySettings(settings) {
 // What picking a template sets. The Cards keep the list's color, unless fully transparent
 export function getTemplateDisplaySettings(template, color) {
   const display = getDisplaySettings({template});
-  return template === 'CARDS' ? {...display, ...CARDS_LOOK, color: getSolidColor(color) ? color : display.color} : display;
+  if (template === 'CARDS') {
+    return {...display, ...CARDS_LOOK, color: getSolidColor(color) ? color : display.color};
+  }
+  return template === 'ROW' ? {...display, ...ROW_LOOK} : display;
 }
 
 export function isCards(display) {
@@ -199,6 +211,27 @@ export function isNameBelow(display) {
 
 export function isBordered(display) {
   return isCards(display) && !!display.border && !display.transparent;
+}
+
+export function isAnimated(display) {
+  return !!display?.hoverAnimation && display.template !== 'COLUMN';
+}
+
+// The style of an animated item, raised or at rest. The shadow fits in the item's margin, which the list clips.
+// A card's is a filter: a box shadow would replace its border
+export function getHoverStyle(display, raised) {
+  if (!isAnimated(display)) {
+    return null;
+  }
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shadow = isCards(display)
+    ? {filter: `${still ? '' : 'brightness(1.05) '}drop-shadow(0 3px 4px rgba(20, 32, 58, 0.3))`}
+    : {...!still && {filter: 'brightness(1.05)'}, boxShadow: '0 3px 6px -2px rgba(20, 32, 58, 0.35)'};
+  return {
+    transition: still ? 'none' : 'transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease',
+    ...raised && shadow,
+    ...raised && !still && {transform: 'translateY(-3px)'},
+  };
 }
 
 // A card with neither fill nor border shows no edge: its counter stays on the icon
