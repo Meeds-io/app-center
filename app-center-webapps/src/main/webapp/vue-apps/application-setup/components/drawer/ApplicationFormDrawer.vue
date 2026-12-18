@@ -246,10 +246,13 @@
             {{ $t('appCenter.adminSetupForm.appColor.image') }}
           </div>
           <div v-else class="mb-4">
-            <suggested-color-input
-              :value="application.color"
+            <color-picker
+              :value="$itemLook.withAlpha(application.color)"
               :label="$t('appCenter.adminSetupForm.appColor')"
-              @input="$set(application, 'color', $event)" />
+              :swatches="$itemLook.SUGGESTED_SWATCHES"
+              class="text-start"
+              resettable
+              @input="$set(application, 'color', $event || null)" />
             <div class="text-subtitle mt-2">
               {{ $t('appCenter.adminSetupForm.appColor.hint') }}
             </div>

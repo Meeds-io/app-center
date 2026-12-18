@@ -24,7 +24,6 @@ import static io.meeds.appcenter.service.MyApplicationsSettingsService.BORDER;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.HOVER_EFFECT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.CATEGORY_IDS;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.COLOR;
-import static io.meeds.appcenter.service.MyApplicationsSettingsService.COMPACT;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.H_ALIGN;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.HEADER_TITLE_FIELD;
 import static io.meeds.appcenter.service.MyApplicationsSettingsService.ICON_SIZE;
@@ -307,7 +306,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getWritableSettingsValidatesTheDisplayFlags() {
-    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, COMPACT, APP_COLORS, BORDER)) {
+    for (String flag : List.of(SHOW_SEE_MORE, LIST_IN_ROW, SHOW_ICON, SHOW_NAME, APP_COLORS, BORDER)) {
       assertEquals(Map.of(flag, "true"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, " true ")), flag);
       assertEquals(Map.of(flag, "false"), settingsService.getWritableSettings(PAGE_NAME, Map.of(flag, "false")), flag);
       for (String value : List.of("TRUE", "yes", "1", "", "true,")) {
@@ -335,14 +334,12 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void getDisplaySettingsReadsTheStoredCardsLook() {
     Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS",
-                                                                                          COMPACT, "true",
                                                                                           RADIUS, "32",
                                                                                           APP_COLORS, "true",
                                                                                           NAME_POSITION, "BELOW",
                                                                                           STYLE, "TINT",
                                                                                           BORDER, "true",
                                                                                           HOVER_EFFECT, "POP"));
-    assertEquals(true, display.get(COMPACT));
     assertEquals("32", display.get(RADIUS));
     assertEquals(true, display.get(APP_COLORS));
     assertEquals("BELOW", display.get(NAME_POSITION));
@@ -767,9 +764,9 @@ class MyApplicationsSettingsServiceTest {
 
     assertEquals(lifted(display(false, true, false, 32, true, "", "OUTLINE", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")));
-    assertEquals(lifted(display(false, true, true, 45, true, "", "FILLED", "CENTER", "CENTER")),
+    assertEquals(lifted(display(false, true, true, 45, true, "#00000000", "FILLED", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")));
-    assertEquals(display(true, true, true, 32, true, "", "NONE", "START", "CENTER"),
+    assertEquals(lifted(display(true, true, true, 32, true, "", "NONE", "START", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")));
     assertEquals(Set.copyOf(MyApplicationsSettingsService.DISPLAY_SETTINGS),
                  Set.copyOf(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")).keySet()));
@@ -789,14 +786,20 @@ class MyApplicationsSettingsServiceTest {
     assertStyle("TINT", false, Map.of(TEMPLATE, "ROW", OUTLINED, "true", STYLE, "TINT", LIST_IN_ROW, "false"));
   }
 
-  /** A former Row filled without a color stays unpainted, and a former list keeps its raise on hover */
+  /** A former list filled without a color stays unpainted, and every former display keeps its raise on hover */
   @Test
   void getDisplaySettingsGivesAFormerListItsColorAndHover() {
-    Map<String, Object> row = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "false"));
-    assertEquals("#00000000", row.get(COLOR));
-    assertEquals("LIFT", row.get(HOVER_EFFECT));
-    assertEquals("LIFT", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")).get(HOVER_EFFECT));
-    assertEquals("NONE", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")).get(HOVER_EFFECT));
+    for (String template : List.of("ROW", "CARDS", "COLUMN")) {
+      Map<String, Object> filled = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, template, OUTLINED, "false"));
+      assertEquals("LIFT", filled.get(HOVER_EFFECT), template);
+      if ("FILLED".equals(filled.get(STYLE))) {
+        assertEquals("#00000000", filled.get(COLOR), template);
+      }
+    }
+    assertEquals("#00000000",
+                 MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", OUTLINED, "false")).get(COLOR));
+    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")).get(COLOR));
+    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "true")).get(COLOR));
     assertEquals("NONE",
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", HOVER_EFFECT, "NONE"))
                                               .get(HOVER_EFFECT));
@@ -817,27 +820,25 @@ class MyApplicationsSettingsServiceTest {
   }
 
   @Test
-  void getPickedDisplayStartsAFormerListAnew() {
-    Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", COMPACT, "true", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
+  void getPickedDisplayStartsAListWithNoTemplateAnew() {
+    Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
                                                      RADIUS, "8", APP_COLORS, "true", BORDER, "true", H_ALIGN, "CENTER", V_ALIGN, "CENTER"));
     cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW"));
     assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
-    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "ROW", COLOR, "#AABBCC"), "CARDS"));
     // No template yet: whatever its settings say, the list was never drawn with them
-    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(COMPACT, "true"), "CARDS"));
-    cards.put(COLOR, "");
-    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "ROW", COLOR, "#AABBCC00"), "CARDS"));
+    assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "LIST", RADIUS, "0"), "CARDS"));
   }
 
   @Test
   void getPickedDisplayKeepsWhatTheOtherTemplatesShare() {
-    Map<String, String> stored = Map.of(TEMPLATE, "CARDS", COMPACT, "true", RADIUS, "0", COLOR, "#AABBCC00");
+    // A list stored before the styles too: its look reads as it was drawn, and only the template's own values change
+    Map<String, String> stored = Map.of(TEMPLATE, "CARDS", RADIUS, "0", COLOR, "#AABBCC00");
     assertEquals(Map.of(TEMPLATE, "ROW", STYLE, "NONE", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "20", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW"),
                  MyApplicationsSettingsService.getPickedDisplay(stored, "ROW"));
     assertEquals(Map.of(TEMPLATE, "COLUMN", STYLE, "NONE", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "32", SHOW_NAME, "true",
-                        NAME_POSITION, "BELOW"),
+                        NAME_POSITION, "BELOW", H_ALIGN, "START", V_ALIGN, "CENTER"),
                  MyApplicationsSettingsService.getPickedDisplay(stored, "COLUMN"));
   }
 
@@ -888,7 +889,6 @@ class MyApplicationsSettingsServiceTest {
     display.put(SHOW_NAME, showName);
     display.put(COLOR, color);
     display.put(STYLE, style);
-    display.put(COMPACT, false);
     display.put(RADIUS, "4");
     display.put(APP_COLORS, false);
     display.put(NAME_POSITION, "INSIDE");

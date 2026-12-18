@@ -167,12 +167,8 @@ export default {
     isColumn() {
       return this.display.template === 'COLUMN';
     },
-    // The drawer offers no alignment for a column: only an older list keeps the one it had
     look() {
       const look = {...toLook(this.display), defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
-      if (this.isColumn && look.compact) {
-        return {...look, hAlign: 'START', vAlign: 'CENTER'};
-      }
       return this.$itemLook.toMobileLook(look, this.$vuetify.breakpoint.smAndDown);
     },
     isCards() {

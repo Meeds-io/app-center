@@ -13,7 +13,6 @@
       "illustrationPath": "war:/../images/portlets/myApplicationsPortlet.png",
       "preferences": [
         {"name": "template", "value": "CARDS"},
-        {"name": "compact", "value": "true"},
         {"name": "showSeeMore", "value": "false"},
         {"name": "listInRow", "value": "true"},
         {"name": "radius", "value": "8"},

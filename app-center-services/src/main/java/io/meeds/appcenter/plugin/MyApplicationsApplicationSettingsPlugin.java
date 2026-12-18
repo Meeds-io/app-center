@@ -181,10 +181,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                                                                APPLICATION_IDS,
                                                                                CATEGORY_IDS);
 
-  private static final List<String>        COLOR_SETTINGS            = List.of(MyApplicationsSettingsService.STYLE,
-                                                                               MyApplicationsSettingsService.COLOR,
-                                                                               MyApplicationsSettingsService.APP_COLORS);
-
   /** The settings whose change gives a list made before the styles the one it is drawn with */
   private static final List<String>        FORMER_STYLE_SETTINGS     = List.of(MyApplicationsSettingsService.STYLE,
                                                                                MyApplicationsSettingsService.COLOR,
@@ -636,11 +632,9 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   /**
    * Stores the style a list made before the styles is drawn with, which the
-   * view reads from the changed settings otherwise. As ItemLookOptions.vue in
-   * social, its apps without a color take the icon color of the branding, but for cards
+   * view reads from the changed settings otherwise
    */
   private void putFormerStyle(Map<String, String> stored, Map<String, Object> display, Map<String, String> posted) {
-    boolean colored = COLOR_SETTINGS.stream().anyMatch(posted::containsKey);
     if (MyApplicationsSettingsService.getStyle(stored.get(MyApplicationsSettingsService.STYLE)) == null) {
       posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
       posted.putIfAbsent(MyApplicationsSettingsService.LIST_IN_ROW,
@@ -650,13 +644,6 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
         posted.putIfAbsent(MyApplicationsSettingsService.COLOR, MyApplicationsSettingsService.TRANSPARENT_COLOR);
       }
     }
-    if (colored && !MyApplicationsSettingsService.TEMPLATE_CARDS.equals(getTemplate(stored, posted))) {
-      posted.put(MyApplicationsSettingsService.COMPACT, "true");
-    }
-  }
-
-  private static String getTemplate(Map<String, String> stored, Map<String, String> posted) {
-    return posted.getOrDefault(MyApplicationsSettingsService.TEMPLATE, stored.get(MyApplicationsSettingsService.TEMPLATE));
   }
 
   private Object toDisplayValue(String option, Object value) {

@@ -47,7 +47,6 @@
   Object showName = display.get(MyApplicationsSettingsService.SHOW_NAME);
   Object color = display.get(MyApplicationsSettingsService.COLOR);
   Object style = display.get(MyApplicationsSettingsService.STYLE);
-  Object compact = display.get(MyApplicationsSettingsService.COMPACT);
   Object radius = display.get(MyApplicationsSettingsService.RADIUS);
   Object appColors = display.get(MyApplicationsSettingsService.APP_COLORS);
   Object namePosition = display.get(MyApplicationsSettingsService.NAME_POSITION);
@@ -82,7 +81,6 @@
         showName: <%=showName%>,
         color: <%=scriptString(color)%>,
         style: <%=scriptString(style)%>,
-        compact: <%=compact%>,
         radius: <%=scriptString(radius)%>,
         appColors: <%=appColors%>,
         namePosition: <%=scriptString(namePosition)%>,

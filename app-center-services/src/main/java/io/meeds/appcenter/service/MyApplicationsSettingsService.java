@@ -121,7 +121,7 @@ public class MyApplicationsSettingsService {
 
   public static final String  SHOW_NAME                 = "showName";
 
-  /** The apps' color, empty for none: the branding's icon color, or the page's in a list with no COMPACT. */
+  /** The apps' color, empty for none: the branding's icon color. */
   public static final String  COLOR                     = "color";
 
   /** Read for a list stored before STYLE, to which it gives its ROW tiles' one: never written anymore. */
@@ -140,9 +140,6 @@ public class MyApplicationsSettingsService {
   public static final String  STYLE_OUTLINE             = "OUTLINE";
 
   public static final List<String> STYLES               = List.of(STYLE_NONE, STYLE_FILLED, "TINT", STYLE_OUTLINE);
-
-  /** False for a list made before STYLE: its cards keep their size, and its apps with no color the page's. */
-  public static final String  COMPACT                   = "compact";
 
   public static final String  NEW_LIST_RADIUS           = "8";
 
@@ -228,7 +225,6 @@ public class MyApplicationsSettingsService {
                                                                    SHOW_NAME,
                                                                    COLOR,
                                                                    STYLE,
-                                                                   COMPACT,
                                                                    RADIUS,
                                                                    APP_COLORS,
                                                                    NAME_POSITION,
@@ -241,7 +237,6 @@ public class MyApplicationsSettingsService {
                                                                    LIST_IN_ROW,
                                                                    SHOW_ICON,
                                                                    SHOW_NAME,
-                                                                   COMPACT,
                                                                    APP_COLORS,
                                                                    BORDER);
 
@@ -523,7 +518,7 @@ public class MyApplicationsSettingsService {
 
   /**
    * Reads a stored display flag: showSeeMore, listInRow, showIcon, showName,
-   * outlined, compact, appColors or border.
+   * outlined, appColors or border.
    *
    * @param storedValue the preference
    * @return true or false, null for any other value or none, which the
@@ -656,12 +651,13 @@ public class MyApplicationsSettingsService {
       display.put(STYLE, style);
       if (TEMPLATE_ROW.equals(template)) {
         display.put(LIST_IN_ROW, true);
-        if (STYLE_FILLED.equals(style) && ((String) display.get(COLOR)).isEmpty()) {
-          display.put(COLOR, TRANSPARENT_COLOR);
-        }
       }
-      // A former list was raised on hover, as Lift does
-      if (getHoverEffect(preferences.get(HOVER_EFFECT)) == null && !TEMPLATE_COLUMN.equals(template)) {
+      // No fill, as before the styles
+      if (STYLE_FILLED.equals(style) && ((String) display.get(COLOR)).isEmpty()) {
+        display.put(COLOR, TRANSPARENT_COLOR);
+      }
+      // A former tile cast a shadow on hover, as Lift does
+      if (getHoverEffect(preferences.get(HOVER_EFFECT)) == null) {
         display.put(HOVER_EFFECT, HOVER_LIFT);
       }
     }
@@ -670,8 +666,8 @@ public class MyApplicationsSettingsService {
 
   /**
    * The settings a list takes when its template is picked, as the drawer does:
-   * social's ItemLook.js#pickLayout, with no 'see more' in a list that had no
-   * style yet, whose color is kept unless fully transparent.
+   * social's ItemLook.js#pickLayout, a list that had no template starting as
+   * a new one, with no 'see more'.
    *
    * @param preferences the window's preferences
    * @param template the template picked
@@ -680,8 +676,7 @@ public class MyApplicationsSettingsService {
   public static Map<String, String> getPickedDisplay(Map<String, String> preferences, String template) {
     Map<String, String> picked = new LinkedHashMap<>();
     picked.put(TEMPLATE, template);
-    if (getTemplate(preferences.get(TEMPLATE)) == null || !Boolean.TRUE.equals(getDisplayFlag(preferences.get(COMPACT)))) {
-      picked.put(COMPACT, "true");
+    if (getTemplate(preferences.get(TEMPLATE)) == null) {
       picked.put(SHOW_SEE_MORE, "false");
       picked.put(LIST_IN_ROW, "true");
       picked.put(RADIUS, NEW_LIST_RADIUS);
@@ -689,9 +684,11 @@ public class MyApplicationsSettingsService {
       picked.put(BORDER, "true");
       picked.put(H_ALIGN, ALIGN_CENTER);
       picked.put(V_ALIGN, ALIGN_CENTER);
-      if (getColor(preferences.get(COLOR)).matches("#.{6}00")) {
-        picked.put(COLOR, "");
-      }
+    }
+    // The drawer offers no alignment for a column
+    if (TEMPLATE_COLUMN.equals(template)) {
+      picked.put(H_ALIGN, ALIGN_START);
+      picked.put(V_ALIGN, ALIGN_CENTER);
     }
     boolean cards = TEMPLATE_CARDS.equals(template);
     picked.put(STYLE, cards ? STYLE_FILLED : STYLE_NONE);
@@ -766,7 +763,6 @@ public class MyApplicationsSettingsService {
     defaults.put(ICON_SIZE, iconSize);
     defaults.put(SHOW_NAME, true);
     defaults.put(COLOR, "");
-    defaults.put(COMPACT, false);
     defaults.put(RADIUS, "4");
     defaults.put(APP_COLORS, false);
     defaults.put(NAME_POSITION, NAME_INSIDE);
