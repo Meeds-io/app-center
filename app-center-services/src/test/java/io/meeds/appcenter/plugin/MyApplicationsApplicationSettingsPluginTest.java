@@ -685,7 +685,6 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                                       Map.entry("color", "#AABBCC"),
                                                                       Map.entry("style", "OUTLINE"),
                                                                       Map.entry("listInRow", "true"),
-                                                                      Map.entry("compact", "true"),
                                                                       Map.entry("hoverEffect", "LIFT"),
                                                                       Map.entry("hAlign", "END")));
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
@@ -706,6 +705,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "hover_effect", "SHINE"));
     verify(applicationSettingsService).updatePreferences(context,
                                                          Map.of("radius", "32",
+                                                                "color", "#00000000",
                                                                 "iconSize", "26",
                                                                 "appColors", "true",
                                                                 "namePosition", "BELOW",
@@ -724,14 +724,14 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext row = context(Map.of("template", "ROW", "outlined", "false"), false);
     plugin.apply(row, Map.of("color", "#AABBCC"));
     verify(applicationSettingsService).updatePreferences(row,
-                                                         Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "compact", "true", "hoverEffect", "LIFT"));
+                                                         Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext wrapped = context(Map.of("template", "ROW"), false);
     plugin.apply(wrapped, Map.of("list_in_row", false));
     verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE", "hoverEffect", "LIFT"));
     ApplicationSettingsContext sized = context(Map.of("template", "ROW"), false);
     plugin.apply(sized, Map.of("icon_size", 20));
     verify(applicationSettingsService).updatePreferences(sized, Map.of("iconSize", "20"));
-    ApplicationSettingsContext styled = context(Map.of("template", "ROW", "style", "TINT", "compact", "true"), false);
+    ApplicationSettingsContext styled = context(Map.of("template", "ROW", "style", "TINT"), false);
     plugin.apply(styled, Map.of("color", "#AABBCC"));
     verify(applicationSettingsService).updatePreferences(styled, Map.of("color", "#AABBCC"));
   }
@@ -753,15 +753,15 @@ class MyApplicationsApplicationSettingsPluginTest {
     Map<String, String> row = Map.of("template", "ROW", "color", "#FFFFFF00");
     ApplicationSettingsContext toCards = context(row, false);
     plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(toCards, picked(row, "CARDS", Map.of("showIcon", "false", "color", "")));
+    verify(applicationSettingsService).updatePreferences(toCards, picked(row, "CARDS", Map.of("showIcon", "false", "listInRow", "true")));
 
     Map<String, String> column = Map.of("template", "COLUMN", "iconSize", "40", "color", "#AABBCC");
     ApplicationSettingsContext toRoundCards = context(column, false);
     plugin.apply(toRoundCards, Map.of("template", "CARDS", "radius", "32", "icon_size", 26, "border", false));
     verify(applicationSettingsService).updatePreferences(toRoundCards,
-                                                         picked(column, "CARDS", Map.of("radius", "32", "border", "false")));
+                                                         picked(column, "CARDS", Map.of("radius", "32", "listInRow", "true")));
 
-    Map<String, String> cards = Map.of("template", "CARDS", "compact", "true", "style", "FILLED", "radius", "0", "iconSize", "40");
+    Map<String, String> cards = Map.of("template", "CARDS", "style", "FILLED", "radius", "0", "iconSize", "40");
     ApplicationSettingsContext toRow = context(cards, false);
     plugin.apply(toRow, Map.of("template", "ROW", "hover_effect", "LIFT"));
     verify(applicationSettingsService).updatePreferences(toRow, picked(cards, "ROW", Map.of("hoverEffect", "LIFT")));

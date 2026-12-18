@@ -169,13 +169,9 @@ export default {
     hoverClass() {
       return this.look && this.$itemLook.getHoverClass(this.look);
     },
-    // Raised by its shadow alone, as before the looks, until a hover effect is picked
-    older() {
-      return !!this.look && !this.look.compact && !this.hoverClass && !this.$itemLook.isBordered(this.look);
-    },
     // An elevation, 0 included, would replace the light ring of an item, which is a shadow
     elevation() {
-      if (this.look && !this.older) {
+      if (this.look) {
         return null;
       }
       return this.hover && !this.lift && !this.nameBelow ? 2 : 0;

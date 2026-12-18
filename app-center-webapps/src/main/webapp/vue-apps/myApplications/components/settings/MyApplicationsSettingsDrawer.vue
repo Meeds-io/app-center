@@ -255,20 +255,21 @@ export default {
     updateLook(values) {
       this.display = toDisplaySettings({...toLook(this.display), ...values});
     },
-    // A list with no template or made before the looks starts as a new one, with no header, and gets its own back with
-    // its template
+    // A list with no template starts as a new one, with no header; a template visited gets its own header back.
+    // The drawer offers no alignment for a column, as the server's getPickedDisplay
     selectTemplate(template) {
       const look = toLook(this.display);
+      const visited = this.visitedLooks[template];
       const picked = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: false});
       if (look) {
         this.visitedLooks[look.layout] = {...look, showHeader: this.showHeader};
       }
-      if (!picked.compact) {
-        this.showHeader = picked.showHeader;
-      } else if (!look?.compact) {
+      if (visited) {
+        this.showHeader = visited.showHeader;
+      } else if (!look) {
         this.showHeader = false;
       }
-      this.display = toDisplaySettings(picked);
+      this.display = toDisplaySettings(template === 'COLUMN' ? {...picked, hAlign: 'START', vAlign: 'CENTER'} : picked);
       this.displayVersion++;
     },
     updateFieldValue(value) {

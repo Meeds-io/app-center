@@ -22,16 +22,11 @@ export const TEMPLATES = ['CARDS', 'COLUMN', 'ROW'];
 
 // The settings a template reads but showHeader, which the legacy layout reads too: the server's DISPLAY_SETTINGS
 export const DISPLAY_KEYS = ['template', 'showSeeMore', 'listInRow', 'showIcon', 'iconSize', 'showName', 'color', 'style',
-  'compact', 'radius', 'appColors', 'namePosition', 'border', 'hoverEffect', 'hAlign', 'vAlign'];
+  'radius', 'appColors', 'namePosition', 'border', 'hoverEffect', 'hAlign', 'vAlign'];
 
-// The room around the icon of a card made before the looks, and the one a name inside adds to a card
-const OLDER_ICON_SPACING = 40;
+// The room a name inside adds to a card
 const NAME_HEIGHT = 24;
 const NAMED_CARD_WIDTH = 114;
-
-// A Row's tile: the line of its name, and its vertical padding
-const NAME_LINE_HEIGHT = 22;
-const PILL_SPACING = 16;
 
 const TILE_ALIGNMENTS = {
   START: 'align-start',
@@ -68,21 +63,21 @@ export function getAppColor(application) {
 
 // The size in pixels of a card whose name is below it, or that has none
 export function getCardSize(look, itemLook) {
-  return look.compact ? itemLook.getItemSize(look) : look.iconSize + OLDER_ICON_SPACING;
+  return itemLook.getItemSize(look);
 }
 
 // The width in pixels of a card with its name, inside or below
 export function getCardWidth(look, itemLook) {
   const size = getCardSize(look, itemLook);
-  if (!look.showName && (look.compact || itemLook.isNameBelow(look, size))) {
+  if (!look.showName) {
     return size;
   }
   return Math.max(NAMED_CARD_WIDTH, size);
 }
 
-// A card has room for a name under its icon, but the ones made before the looks, as high as what they hold
+// A card has room for a name under its icon
 export function getCardMinHeight(look, itemLook) {
-  return look.compact ? getCardSize(look, itemLook) + (look.showName ? NAME_HEIGHT : 0) : null;
+  return getCardSize(look, itemLook) + (look.showName ? NAME_HEIGHT : 0);
 }
 
 // A card with no edge keeps its counter on its icon
@@ -91,11 +86,8 @@ export function isCounterOnEdge(look, application, itemLook) {
     || (look?.layout === 'CARDS' && (itemLook.isBordered(look) || look.style === 'OUTLINE' || itemLook.isFilled(look, getAppColor(application))));
 }
 
-// At the top end corner. A Row's tile is a pill: half its height, its icon's or its name's line within its padding
+// At the top end corner
 function getEdgeRadius(look, rtl, itemLook) {
-  if (look.layout === 'ROW' && look.compact) {
-    return (Math.max(look.showIcon ? look.iconSize : 0, NAME_LINE_HEIGHT) + PILL_SPACING) / 2;
-  }
   return Math.min(itemLook.getCorners(look.radius)[rtl ? 0 : 1], getCardSize(look, itemLook) / 2);
 }
 
@@ -130,8 +122,6 @@ export function getTileClass(look) {
   return {
     [`d-flex ${TILE_ALIGNMENTS[look.vAlign] || 'align-center'}`]: look.layout !== 'COLUMN',
     'px-4 py-2': look.layout === 'ROW',
-    // A Row made before the looks keeps its corners
-    'rounded-pill': look.layout === 'ROW' && look.compact,
     'pa-2': look.layout === 'CARDS',
     'px-2 py-1': look.layout === 'COLUMN',
   };
