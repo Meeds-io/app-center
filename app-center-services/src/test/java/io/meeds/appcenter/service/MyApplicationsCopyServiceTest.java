@@ -93,6 +93,7 @@ import io.meeds.appcenter.plugin.ApplicationTranslationPlugin;
 import io.meeds.appcenter.storage.PortletWindow;
 import io.meeds.appcenter.storage.PortletWindowStorage;
 import io.meeds.social.cms.model.CMSSetting;
+import io.meeds.social.cms.service.WindowKindServiceImpl;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 import io.meeds.social.util.JsonUtils;
@@ -176,6 +177,7 @@ class MyApplicationsCopyServiceTest {
     lenient().when(applicationCenterService.isShown(any(), any(), any(), anyBoolean())).thenCallRealMethod();
     // The settings service's own way to tell a shared-layout window and a
     // site-layout window, which read the setting name and its page only
+    ReflectionTestUtils.setField(myApplicationsSettingsService, "windowKindService", new WindowKindServiceImpl(null, null, null, null));
     lenient().when(myApplicationsSettingsService.isSharedLayoutWindow(any(), any())).thenCallRealMethod();
     lenient().when(myApplicationsSettingsService.isSiteLayoutWindow(any(), any())).thenCallRealMethod();
     // The service is the Spring context's, shared by the tests: no claim

@@ -55,7 +55,7 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.social.core.manager.IdentityManager;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
 import io.meeds.appcenter.service.ApplicationCenterService;

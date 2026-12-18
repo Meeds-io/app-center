@@ -25,11 +25,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -40,27 +37,20 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
-import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.mop.SiteKey;
-import org.exoplatform.portal.mop.SiteType;
-import org.exoplatform.portal.mop.page.PageKey;
-import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityConstants;
-import org.exoplatform.social.core.space.SpaceUtils;
-import org.exoplatform.social.core.space.model.Space;
-import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.MetadataService;
 import org.exoplatform.social.metadata.model.Metadata;
 
-import io.meeds.appcenter.constant.WindowKind;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.storage.ApplicationCenterStorage;
-import io.meeds.layout.service.LayoutAclService;
 import io.meeds.social.cms.model.CMSSetting;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.service.WindowKindService;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
@@ -215,46 +205,9 @@ public class MyApplicationsSettingsService {
    * window of a configured shared layout has no storage id, so no generated
    * name to carry its kind. It names no page.
    */
-  public static final String  SHARED_LAYOUT_REFERENCE   = "portal::global::sharedlayout";
+  public static final String  SHARED_LAYOUT_REFERENCE   = WindowKindService.SHARED_LAYOUT_REFERENCE;
 
   private static final Log    LOG                       = ExoLogger.getLogger(MyApplicationsSettingsService.class);
-
-  /**
-   * Name generated for a shared-layout window that has a storage id, which a
-   * configured shared layout never gives: edited by administrators only, as a
-   * setting recording {@link #SHARED_LAYOUT_REFERENCE}.
-   */
-  private static final Pattern SHARED_LAYOUT_NAME       = Pattern.compile("^Untitled-\\d+-shared-");
-
-  /** Window of a site layout: edited by whoever may edit that site. */
-  private static final Pattern SITE_LAYOUT_NAME         = Pattern.compile("^Untitled-\\d+-site-");
-
-  /**
-   * Window of a section-template draft page: the window's storage id, then
-   * the template id.
-   */
-  private static final Pattern SECTION_DRAFT_NAME       = Pattern.compile("^Untitled-(\\d+)-sdraft-(\\d+)-");
-
-  /** Section-template draft page: the template id, then the user. */
-  private static final Pattern SECTION_DRAFT_PAGE_NAME  = Pattern.compile("^section_draft_(\\d+)_");
-
-  private static final String  UNTITLED_PREFIX          = "Untitled-";
-
-  private static final String  SITE_LAYOUT_MARKER       = "site-";
-
-  private static final String  SHARED_LAYOUT_MARKER     = "shared-";
-
-  private static final String  SECTION_DRAFT_MARKER     = "sdraft-";
-
-  /**
-   * Section-template editor draft page, named section_draft_TEMPLATE_USER in
-   * the global site: CMSPortlet records it cut at _draft_, as global::section
-   */
-  private static final String  SECTION_DRAFT_PAGE_PREFIX = "section_draft_";
-
-  private static final String  SECTION_DRAFT_PAGE_CUT   = "section";
-
-  private static final String  GLOBAL_SITE              = "global";
 
   private static final Pattern DIGITS                   = Pattern.compile("^\\d{1,3}$");
 
@@ -315,13 +268,8 @@ public class MyApplicationsSettingsService {
                                                                               HOVER_EFFECT,
                                                                               MyApplicationsSettingsService::getHoverEffect);
 
-  private static final int     MAX_KEPT_SETTING_NAMES   = 1000;
-
   @Autowired
   private CMSService          cmsService;
-
-  @Autowired
-  private LayoutAclService    layoutAclService;
 
   @Autowired
   private TranslationService  translationService;
@@ -339,18 +287,7 @@ public class MyApplicationsSettingsService {
   private MetadataService     metadataService;
 
   @Autowired
-  private SpaceService        spaceService;
-
-  @Autowired
-  private LayoutService       layoutService;
-
-  /**
-   * Whether a window keeps a setting name generated for another storage id,
-   * by storage id and name: the setting read and the page scan run once per
-   * window and node; past {@value #MAX_KEPT_SETTING_NAMES} decisions, the map
-   * is emptied, and a window is decided again.
-   */
-  private final Map<String, Boolean> keptSettingNames = new ConcurrentHashMap<>();
+  private WindowKindService windowKindService;
 
   /**
    * Stores whether each user may hide the window from its page. Turning it
@@ -388,77 +325,29 @@ public class MyApplicationsSettingsService {
 
   /**
    * Whether a user may change the settings of a Shortcuts portlet window,
-   * header title included: the page-content right of the window's page, in the
-   * space owning that page's site, whatever space its setting recorded, the
-   * site edit right for a site-layout window, administrators only for a
-   * shared-layout window, whose context is the platform's whatever space its
-   * setting recorded, and for a window whose setting was recorded on a
-   * section-template draft page, whatever its name. A shared-layout window is
-   * told by its generated name, or, for a window of a configured shared
-   * layout, which has no storage id, so no generated name, by the
-   * {@link #SHARED_LAYOUT_REFERENCE} its setting records; such a window whose
-   * setting was recorded before keeps the right of the page that first
-   * rendered it.
+   * header title included: the right of the window's kind, see
+   * {@link WindowKindService#canEditSettings(String, String, String)}.
    *
    * @param settingName the window's CMS setting name
    * @param username the user, null or anonymous for a guest
    * @return true when the user may write the window's settings
    */
   public boolean canEditSettings(String settingName, String username) {
-    if (StringUtils.isBlank(settingName) || !isNamedUser(username)) {
-      return false;
-    }
-    CMSSetting setting = cmsService.getSetting(SETTING_TYPE, settingName);
-    if (setting == null) {
-      return false;
-    }
-    Identity identity = userAcl.getUserIdentity(username);
-    if (identity == null) {
-      return false;
-    }
-    if (isSharedLayoutWindow(settingName, setting.getPageReference())) {
-      return userAcl.isAdministrator(identity);
-    } else if (isSiteLayoutWindow(settingName, setting.getPageReference())) {
-      return canEditSiteLayoutWindowSettings(getSiteKey(setting.getPageReference()), username);
-    } else {
-      return canEditPageWindowSettings(setting.getPageReference(), identity);
-    }
+    return windowKindService.canEditSettings(SETTING_TYPE, settingName, username);
   }
 
   /**
-   * Whether a user may change the settings of a page window whose setting
-   * records the page, or would record it once created: administrators only
-   * on a section-template draft page, else the page-content right in the
-   * space owning the page's site, the rule
-   * {@link #canEditSettings(String, String)} applies to a page window.
-   *
-   * @param pageReference the live page holding the window
-   * @param username the user, null or anonymous for a guest
-   * @return true when the user may write the window's settings
+   * @see WindowKindService#canEditPageWindowSettings(String, String)
    */
   public boolean canEditPageWindowSettings(String pageReference, String username) {
-    if (StringUtils.isBlank(pageReference) || !isNamedUser(username)) {
-      return false;
-    }
-    Identity identity = userAcl.getUserIdentity(username);
-    return identity != null && canEditPageWindowSettings(pageReference, identity);
+    return windowKindService.canEditPageWindowSettings(pageReference, username);
   }
 
   /**
-   * Whether a user may change the settings of a site-layout window of a site,
-   * before or after its setting exists: the site edit right, the rule
-   * {@link #canEditSettings(String, String)} applies to a site-marked name.
-   *
-   * @param siteKey the site whose layout holds the window, a draft site
-   *          included
-   * @param username the user, null or anonymous for a guest
-   * @return true when the user may write the window's settings
+   * @see WindowKindService#canEditSiteLayoutWindowSettings(SiteKey, String)
    */
   public boolean canEditSiteLayoutWindowSettings(SiteKey siteKey, String username) {
-    if (siteKey == null || !isNamedUser(username) || userAcl.getUserIdentity(username) == null) {
-      return false;
-    }
-    return layoutAclService.canEditSite(siteKey, username);
+    return windowKindService.canEditSiteLayoutWindowSettings(siteKey, username);
   }
 
   /**
@@ -925,201 +814,82 @@ public class MyApplicationsSettingsService {
   }
 
   /**
-   * Generates the setting name of a window: Untitled-STORAGEID-UUID for a page
-   * window, with a site- or shared- marker before the UUID for a site-layout
-   * or a shared-layout window, so that its name tells which right and which
-   * context apply to it.
-   *
-   * @param storageId the window's storage id
-   * @param windowKind where the window is placed
-   * @return a new setting name
+   * @see WindowKindService#generateSettingName(String, WindowKind)
    */
   public String generateSettingName(String storageId, WindowKind windowKind) {
-    String marker = switch (windowKind) {
-    case SITE_LAYOUT -> SITE_LAYOUT_MARKER;
-    case SHARED_LAYOUT -> SHARED_LAYOUT_MARKER;
-    default -> "";
-    };
-    return UNTITLED_PREFIX + storageId + "-" + marker + UUID.randomUUID();
+    return windowKindService.generateSettingName(storageId, windowKind);
   }
 
   /**
-   * Generates the setting name of a window of a section-template draft page:
-   * Untitled-STORAGEID-sdraft-TEMPLATEID-UUID, so that the applications of the
-   * template's earlier editing sessions, and those to delete with the
-   * template, are told by their owner's name.
-   *
-   * @param storageId the window's storage id
-   * @param templateId the section template id
-   * @return a new setting name
+   * @see WindowKindService#generateSectionTemplateDraftSettingName(String, long)
    */
   public String generateSectionTemplateDraftSettingName(String storageId, long templateId) {
-    return UNTITLED_PREFIX + storageId + "-" + SECTION_DRAFT_MARKER + templateId + "-" + UUID.randomUUID();
+    return windowKindService.generateSectionTemplateDraftSettingName(storageId, templateId);
   }
 
   /**
-   * @param pageReference a page reference
-   * @return the id of the section template whose draft page the reference
-   *         names, section_draft_TEMPLATE_USER in the global site, 0 for any
-   *         other page
+   * @see WindowKindService#getSectionTemplateId(String)
    */
   public long getSectionTemplateId(String pageReference) {
-    PageKey pageKey = StringUtils.isBlank(pageReference) ? null : getPageKey(pageReference);
-    if (pageKey == null
-        || pageKey.getSite().getType() != SiteType.PORTAL
-        || !StringUtils.equals(pageKey.getSite().getName(), GLOBAL_SITE)) {
-      return 0;
-    }
-    Matcher matcher = SECTION_DRAFT_PAGE_NAME.matcher(pageKey.getName());
-    return matcher.find() ? NumberUtils.toLong(matcher.group(1), 0) : 0;
+    return windowKindService.getSectionTemplateId(pageReference);
   }
 
   /**
-   * @param settingName a Shortcuts portlet window's CMS setting name
-   * @return true when the name was generated for a window of a
-   *         section-template draft page
+   * @see WindowKindService#isSectionTemplateDraftName(String)
    */
   public boolean isSectionTemplateDraftName(String settingName) {
-    return settingName != null && SECTION_DRAFT_NAME.matcher(settingName).find();
+    return windowKindService.isSectionTemplateDraftName(settingName);
   }
 
   /**
-   * @param settingName a Shortcuts portlet window's CMS setting name
-   * @param templateId a section template id
-   * @return the storage id of the window of that template's draft page the
-   *         name was generated for, null for any other name
+   * @see WindowKindService#getSectionTemplateDraftStorageId(String, long)
    */
   public String getSectionTemplateDraftStorageId(String settingName, long templateId) {
-    Matcher matcher = settingName == null ? null : SECTION_DRAFT_NAME.matcher(settingName);
-    return matcher != null
-           && matcher.find()
-           && templateId > 0
-           && NumberUtils.toLong(matcher.group(2), 0) == templateId ? matcher.group(1) : null;
+    return windowKindService.getSectionTemplateDraftStorageId(settingName, templateId);
   }
 
   /**
-   * @param templateId a section template id
-   * @return a LIKE pattern matching at least the setting names generated for
-   *         the windows of that template's draft pages, to check one by one
-   *         with {@link #getSectionTemplateDraftStorageId(String, long)}
+   * @see WindowKindService#getSectionTemplateDraftNamePattern(long)
    */
   public String getSectionTemplateDraftNamePattern(long templateId) {
-    return UNTITLED_PREFIX + "%-" + SECTION_DRAFT_MARKER + templateId + "-%";
+    return windowKindService.getSectionTemplateDraftNamePattern(templateId);
   }
 
   /**
-   * Decides the space a window's setting records: the space owning the site
-   * of the recorded page reference, for a page window as for a site-layout
-   * window, whose recorded page is on the site whose layout holds it, whatever
-   * site's navigation rendered the page; none for a shared-layout window,
-   * which a configured layout renders on every page of the sites it serves.
-   *
-   * @param settingName the window's CMS setting name
-   * @param pageReference the page reference the window's setting records,
-   *          see {@link #getSettingPageReference(String, String, SiteKey)}
-   * @return the space id to record, 0 for the platform context
+   * @see WindowKindService#getContextSpaceId(String, String)
    */
   public long getContextSpaceId(String settingName, String pageReference) {
-    return isSharedLayoutWindow(settingName, pageReference) ? 0 : getSiteSpaceId(getSiteKey(pageReference));
+    return windowKindService.getContextSpaceId(settingName, pageReference);
   }
 
   /**
-   * Whether a window's context no longer exists: the page its setting records
-   * is on a space's group site, or on a space's public site, and that space
-   * is gone, or on a portal site that was removed. A space's public site is
-   * removed with its space, after which nothing tells it from another removed
-   * site. A shared-layout window's context is the platform's.
-   *
-   * @param settingName the window's CMS setting name
-   * @param pageReference the page reference the window's setting records
-   * @return true when the window's space or portal site was deleted
+   * @see WindowKindService#isContextDeleted(String, String)
    */
   public boolean isContextDeleted(String settingName, String pageReference) {
-    SiteKey site = getSiteKey(pageReference);
-    if (site == null || isSharedLayoutWindow(settingName, pageReference)) {
-      return false;
-    } else if (site.getType() == SiteType.GROUP) {
-      return StringUtils.startsWith(site.getName(), SpaceUtils.SPACE_GROUP_PREFIX)
-             && spaceService.getSpaceByGroupId(site.getName()) == null;
-    } else if (site.getType() == SiteType.PORTAL) {
-      PortalConfig portalConfig = layoutService.getPortalConfig(site);
-      String spaceId = portalConfig == null ? null : portalConfig.getProperty(SpaceUtils.PUBLIC_SITE_SPACE_ID);
-      return portalConfig == null || StringUtils.isNotBlank(spaceId) && spaceService.getSpaceById(spaceId) == null;
-    } else {
-      return false;
-    }
+    return windowKindService.isContextDeleted(settingName, pageReference);
   }
 
   /**
-   * Decides the page reference a window's setting records and is compared
-   * with: for a site-layout window, the rendered page's name on the site whose
-   * layout holds the window, whatever page and site render it, so that its
-   * context, its right and the check of its name follow that site; the
-   * rendered page otherwise. A site renders the pages of other sites, and a
-   * displayed site renders the meta portal's layout.
-   *
-   * @param settingName the window's CMS setting name
-   * @param pageReference the page the window is rendered on
-   * @param layoutSite the site whose layout holds a site-layout window
-   * @return the page reference to record and compare
+   * @see WindowKindService#getSettingPageReference(String, String, SiteKey)
    */
   public String getSettingPageReference(String settingName, String pageReference, SiteKey layoutSite) {
-    PageKey pageKey = layoutSite == null || !SITE_LAYOUT_NAME.matcher(settingName).find() ? null : getPageKey(pageReference);
-    return pageKey == null ? pageReference : new PageKey(layoutSite, pageKey.getName()).format();
+    return windowKindService.getSettingPageReference(settingName, pageReference, layoutSite);
   }
 
   /**
-   * Whether a window keeps the setting name its preferences carry. A layout
-   * copy carries the preferences of its source, the setting name included, and
-   * a page editor may rewrite it: such a window would act in the context of
-   * another window's setting. It keeps its name when the name was generated
-   * for it: its storage id and the marker of its kind of window. Otherwise, a
-   * page window keeps an unmarked name recorded on this page that no other
-   * window of the page carries, as after a same-page publish, and a
-   * site-layout window keeps a site-marked name recorded on this site that no
-   * other window of the site carries, whatever space their setting recorded,
-   * since the space is read from the recorded page
-   * ({@link #getContextSpaceId(String, String)}). Every
-   * other name is given up, a shared-layout window's and a section-template
-   * draft window's included. The decision
-   * on a name generated for another storage id is memoised per window.
-   *
-   * @param settingName the name the window's preferences carry, not blank
-   * @param storageId the window's storage id, not blank
-   * @param windowKind where the window is placed
-   * @param pageReference the page reference the window's setting records,
-   *          see {@link #getSettingPageReference(String, String, SiteKey)}
-   * @param otherWindowNames reads the setting names of the other windows of
-   *          the page, or of the site for a site-layout window
-   * @return true when the window keeps its setting name
+   * @see WindowKindService#keepsSettingName(String, String, String, WindowKind, String, Supplier)
    */
   public boolean keepsSettingName(String settingName,
                                   String storageId,
                                   WindowKind windowKind,
                                   String pageReference,
                                   Supplier<Collection<String>> otherWindowNames) {
-    if (getWindowKind(settingName) != windowKind) {
-      // A name marked for another kind of window, or an unmarked one on a
-      // site-layout or shared-layout window, as before this marker existed
-      return false;
-    } else if (StringUtils.startsWith(settingName, UNTITLED_PREFIX + storageId + "-")) {
-      return true;
-    } else if (windowKind == WindowKind.SHARED_LAYOUT || windowKind == WindowKind.SECTION_TEMPLATE_DRAFT) {
-      // A section-template draft page is saved again, with new windows, at
-      // each editing session: a name generated for another window is an
-      // earlier session's
-      return false;
-    }
-    String key = storageId + "/" + settingName;
-    Boolean kept = keptSettingNames.get(key);
-    if (kept == null) {
-      kept = isSettingOfWindow(settingName, windowKind, pageReference, otherWindowNames);
-      if (keptSettingNames.size() >= MAX_KEPT_SETTING_NAMES) {
-        keptSettingNames.clear();
-      }
-      keptSettingNames.put(key, kept);
-    }
-    return kept;
+    return windowKindService.keepsSettingName(SETTING_TYPE,
+                                              settingName,
+                                              storageId,
+                                              windowKind,
+                                              pageReference,
+                                              otherWindowNames);
   }
 
   /**
@@ -1139,141 +909,25 @@ public class MyApplicationsSettingsService {
     return StringUtils.isBlank(settingName) ? null : cmsService.getSetting(SETTING_TYPE, settingName);
   }
 
-  private boolean isSettingOfWindow(String settingName,
-                                    WindowKind windowKind,
-                                    String pageReference,
-                                    Supplier<Collection<String>> otherWindowNames) {
-    CMSSetting setting = getSetting(settingName);
-    if (setting == null) {
-      return false;
-    } else if (windowKind == WindowKind.SITE_LAYOUT) {
-      SiteKey site = getSiteKey(pageReference);
-      if (site == null || !site.equals(getSiteKey(setting.getPageReference()))) {
-        return false;
-      }
-    } else if (!StringUtils.equals(setting.getPageReference(), pageReference)) {
-      return false;
-    }
-    return !otherWindowNames.get().contains(settingName);
-  }
-
   /**
-   * @return whether a setting is a shared-layout window's: its generated name,
-   *         or the reference a window of a configured shared layout records
+   * @see WindowKindService#isSharedLayoutWindow(String, String)
    */
   public boolean isSharedLayoutWindow(String settingName, String pageReference) {
-    return SHARED_LAYOUT_NAME.matcher(settingName).find() || StringUtils.equals(pageReference, SHARED_LAYOUT_REFERENCE);
+    return windowKindService.isSharedLayoutWindow(settingName, pageReference);
   }
 
   /**
-   * @return whether a setting is a site-layout window's: its generated name,
-   *         unless the setting was recorded on a section-template draft page.
-   *         Its setting records a page of the layout's site, the one first
-   *         rendered, which doesn't hold the window
+   * @see WindowKindService#isSiteLayoutWindow(String, String)
    */
   public boolean isSiteLayoutWindow(String settingName, String pageReference) {
-    return SITE_LAYOUT_NAME.matcher(settingName).find() && !isSectionTemplateDraft(pageReference);
+    return windowKindService.isSiteLayoutWindow(settingName, pageReference);
   }
 
   /**
-   * Whether a user may view a site-layout window, which shows on every page of
-   * its site: the site's access permissions, not those of the page its setting
-   * records
-   *
-   * @param pageReference the page reference the window's setting records
-   * @param identity the user's identity, null for a guest
-   * @return true when the user may access the layout's site
+   * @see WindowKindService#canViewSiteLayoutWindow(String, Identity)
    */
   public boolean canViewSiteLayoutWindow(String pageReference, Identity identity) {
-    SiteKey site = getSiteKey(pageReference);
-    if (site == null || identity == null || IdentityConstants.ANONIM.equals(identity.getUserId())) {
-      return false;
-    }
-    PortalConfig portalConfig = layoutService.getPortalConfig(site);
-    return portalConfig != null && userAcl.hasAccessPermission(portalConfig, identity);
-  }
-
-  /**
-   * @return the kind of window a setting name was generated for, from its
-   *         marker
-   */
-  private WindowKind getWindowKind(String settingName) {
-    if (SITE_LAYOUT_NAME.matcher(settingName).find()) {
-      return WindowKind.SITE_LAYOUT;
-    } else if (SHARED_LAYOUT_NAME.matcher(settingName).find()) {
-      return WindowKind.SHARED_LAYOUT;
-    } else if (SECTION_DRAFT_NAME.matcher(settingName).find()) {
-      return WindowKind.SECTION_TEMPLATE_DRAFT;
-    } else {
-      return WindowKind.PAGE;
-    }
-  }
-
-  /**
-   * @return the space owning a site: a space's own group site, or its public
-   *         site, a portal site carrying the space's id; 0 for any other site,
-   *         a site or space template included
-   */
-  private long getSiteSpaceId(SiteKey site) {
-    Space space = null;
-    if (site == null) {
-      return 0;
-    } else if (site.getType() == SiteType.GROUP) {
-      space = spaceService.getSpaceByGroupId(site.getName());
-    } else if (site.getType() == SiteType.PORTAL) {
-      String spaceId = getPublicSiteSpaceId(site);
-      space = StringUtils.isBlank(spaceId) ? null : spaceService.getSpaceById(spaceId);
-    }
-    return space == null ? 0 : space.getSpaceId();
-  }
-
-  /**
-   * @return the id of the space whose public site a portal site is, null for
-   *         any other portal site
-   */
-  private String getPublicSiteSpaceId(SiteKey site) {
-    PortalConfig portalConfig = layoutService.getPortalConfig(site);
-    return portalConfig == null ? null : portalConfig.getProperty(SpaceUtils.PUBLIC_SITE_SPACE_ID);
-  }
-
-  private SiteKey getSiteKey(String pageReference) {
-    PageKey pageKey = getPageKey(pageReference);
-    return pageKey == null ? null : pageKey.getSite();
-  }
-
-  private PageKey getPageKey(String pageReference) {
-    try {
-      return PageKey.parse(pageReference);
-    } catch (RuntimeException e) {
-      LOG.debug("Unable to parse page reference {}", pageReference, e);
-      return null;
-    }
-  }
-
-  /**
-   * @return the page-window right of an identity on a page: administrators
-   *         only on a section-template draft page, else the page-content
-   *         right in the space owning the page's site, which a window
-   *         rendered before that rule may not have recorded
-   */
-  private boolean canEditPageWindowSettings(String pageReference, Identity identity) {
-    if (isSectionTemplateDraft(pageReference)) {
-      return userAcl.isAdministrator(identity);
-    }
-    return cmsService.hasEditPermission(identity, pageReference, getSiteSpaceId(getSiteKey(pageReference)));
-  }
-
-  private boolean isSectionTemplateDraft(String pageReference) {
-    try {
-      PageKey pageKey = PageKey.parse(pageReference);
-      return pageKey.getSite().getType() == SiteType.PORTAL
-             && StringUtils.equals(pageKey.getSite().getName(), GLOBAL_SITE)
-             && (StringUtils.equals(pageKey.getName(), SECTION_DRAFT_PAGE_CUT)
-                 || StringUtils.startsWith(pageKey.getName(), SECTION_DRAFT_PAGE_PREFIX));
-    } catch (RuntimeException e) {
-      LOG.debug("Unable to parse page reference {}", pageReference, e);
-      return false;
-    }
+    return windowKindService.canViewSiteLayoutWindow(pageReference, identity);
   }
 
   /**
