@@ -150,6 +150,7 @@ class ApplicationCenterStorageCacheTest {
                                                                 false,
                                                                 null,
                                                                 null,
+                                                                null,
                                                                 null);
     applicationEntity.setContextSettingName(SETTING_NAME);
     return applicationEntity;

@@ -40,9 +40,6 @@ import javax.portlet.RenderResponse;
 import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.container.ExoContainerContext;
-import org.exoplatform.portal.application.PortalRequestContext;
-import org.exoplatform.portal.config.model.PortalConfig;
-import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.webui.application.UIPortlet;
 import org.exoplatform.portal.webui.page.UIPage;
 import org.exoplatform.portal.webui.portal.UIPortal;
@@ -52,7 +49,7 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.service.ApplicationCenterService;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
@@ -138,24 +135,14 @@ public class MyApplicationsPortlet extends CMSPortlet {
     if (uiPortlet == null || StringUtils.isBlank(uiPortlet.getStorageId())) {
       return super.generateRandomId();
     }
-    return getCopyService().getOrStoreSettingName(uiPortlet.getStorageId(), () -> generateSettingName(uiPortlet));
+    return getCopyService().getOrStoreSettingName(uiPortlet.getStorageId(), () -> generateKindSettingName(uiPortlet));
   }
 
   @Override
   protected void saveSettingName(String name, String pageReference, long spaceId) {
     UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
-    WindowKind windowKind = uiPortlet == null ? null : getWindowKind(uiPortlet);
-    String settingPageReference;
-    if (windowKind == WindowKind.SHARED_LAYOUT) {
-      settingPageReference = MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE;
-    } else if (windowKind == WindowKind.SECTION_TEMPLATE_DRAFT) {
-      // The draft page itself, which CMSPortlet would cut at _draft_ into
-      // global::section: its name tells the template and the administrator
-      settingPageReference = uiPortlet.getAncestorOfType(UIPage.class).getPageId();
-    } else {
-      settingPageReference = getSettingsService().getSettingPageReference(name, pageReference, getLayoutSiteKey());
-    }
-    super.saveSettingName(name, settingPageReference, getSettingsService().getContextSpaceId(name, settingPageReference));
+    String settingPageReference = getKindPageReference(name, pageReference, uiPortlet);
+    super.saveSettingName(name, settingPageReference, getWindowKindService().getContextSpaceId(name, settingPageReference));
   }
 
   /**
@@ -242,7 +229,8 @@ public class MyApplicationsPortlet extends CMSPortlet {
    * nor for a window without a storage id, as every window of a configured
    * shared layout, whose name must be configured.
    */
-  private void checkSettingName(PortletPreferences preferences) throws PortletException {
+  @Override
+  protected void checkSettingName(PortletPreferences preferences) throws PortletException {
     String name = preferences.getValue(NAME, null);
     UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
     UIPage uiPage = Util.getUIPage();
@@ -257,11 +245,11 @@ public class MyApplicationsPortlet extends CMSPortlet {
     if (!getSettingsService().keepsSettingName(name,
                                                uiPortlet.getStorageId(),
                                                windowKind,
-                                               getSettingsService().getSettingPageReference(name,
-                                                                                            getPageReference(uiPage),
-                                                                                            getLayoutSiteKey()),
+                                               getWindowKindService().getSettingPageReference(name,
+                                                                                              getPageReference(uiPage),
+                                                                                              getLayoutSiteKey()),
                                                () -> getOtherWindowNames(uiPortlet, uiPage, windowKind))) {
-      String newName = generateSettingName(uiPortlet);
+      String newName = generateKindSettingName(uiPortlet);
       savePreference(NAME, newName);
       try {
         preferences.setValue(NAME, newName);
@@ -269,22 +257,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
         throw new PortletException("Unable to rename the setting of the window", e);
       }
       getSettingsService().copyHeaderTitle(name, newName);
-    }
-  }
-
-  /**
-   * @return where a window is placed: a page window has a page ancestor, a
-   *         site-layout window a site one only, a shared-layout window neither
-   */
-  private WindowKind getWindowKind(UIPortlet uiPortlet) {
-    UIPage uiPage = uiPortlet.getAncestorOfType(UIPage.class);
-    if (uiPage != null) {
-      return getSettingsService().getSectionTemplateId(uiPage.getPageId()) > 0 ? WindowKind.SECTION_TEMPLATE_DRAFT :
-                                                                               WindowKind.PAGE;
-    } else if (uiPortlet.getAncestorOfType(UIPortal.class) != null) {
-      return WindowKind.SITE_LAYOUT;
-    } else {
-      return WindowKind.SHARED_LAYOUT;
     }
   }
 
@@ -318,26 +290,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
   }
 
   /**
-   * @return a new setting name for the window, marked for its kind, that no
-   *         setting holds yet
-   */
-  private String generateSettingName(UIPortlet uiPortlet) {
-    WindowKind windowKind = getWindowKind(uiPortlet);
-    long sectionTemplateId = windowKind == WindowKind.SECTION_TEMPLATE_DRAFT ?
-                                                                             getSettingsService().getSectionTemplateId(uiPortlet.getAncestorOfType(UIPage.class)
-                                                                                                                                .getPageId()) :
-                                                                             0;
-    String name;
-    do {
-      name = sectionTemplateId > 0 ?
-                                   getSettingsService().generateSectionTemplateDraftSettingName(uiPortlet.getStorageId(),
-                                                                                                sectionTemplateId) :
-                                   getSettingsService().generateSettingName(uiPortlet.getStorageId(), windowKind);
-    } while (isSettingNameExists(name));
-    return name;
-  }
-
-  /**
    * @return the storage ids of the windows of a page
    */
   private List<String> getWindowStorageIds(UIPage uiPage) {
@@ -361,26 +313,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
   private String getPageReference(UIPage uiPage) {
     String pageReference = uiPage.getPageId();
     return StringUtils.contains(pageReference, DRAFT_SUFFIX) ? pageReference.split(DRAFT_SUFFIX)[0] : pageReference;
-  }
-
-  /**
-   * @return the site whose layout holds the site-layout windows of the
-   *         request: portal renders a displayed site with the meta portal's
-   *         layout, any other site with its own
-   */
-  private SiteKey getLayoutSiteKey() {
-    PortalRequestContext requestContext = Util.getPortalRequestContext();
-    if (requestContext == null) {
-      return null;
-    }
-    PortalConfig portalConfig = requestContext.getPortalConfig();
-    return portalConfig != null && portalConfig.isDisplayed() ? SiteKey.portal(requestContext.getMetaPortal()) :
-                                                              requestContext.getSiteKey();
-  }
-
-  private boolean isDraftSite() {
-    PortalRequestContext requestContext = Util.getPortalRequestContext();
-    return requestContext != null && requestContext.isDraftSite();
   }
 
   private String getCurrentUsername() {

@@ -20,28 +20,16 @@
 
 <template>
   <div>
-    <select
-      v-model="template"
+    <!-- A window saved before the templates keeps its legacy layout until one is picked -->
+    <layout-choice
+      :value="display && display.template"
+      :layouts="templates"
       :disabled="disabled"
-      :aria-label="$t('myApplications.template.label')"
-      class="full-width ignore-vuetify-classes py-2 height-auto text-truncate">
-      <!-- A window saved before the templates keeps its legacy layout until one is picked -->
-      <option
-        v-if="!display"
-        value=""
-        disabled>
-        {{ $t('myApplications.template.placeholder') }}
-      </option>
-      <option
-        v-for="templateName in templates"
-        :key="templateName"
-        :value="templateName">
-        {{ $t(`myApplications.template.${templateName}`) }}
-      </option>
-    </select>
+      class="mb-4"
+      @input="$emit('select-template', $event)" />
     <v-card
       v-if="display"
-      class="mt-4 pa-2 border-box-sizing overflow-hidden"
+      class="mb-4 pa-2 border-box-sizing overflow-hidden"
       outlined
       flat>
       <!-- The header line as the portlet draws it: its title, then See more, whatever the template, when it is shown
@@ -62,57 +50,67 @@
         :applications="previewApplications"
         :display="display"
         :show-see-more="seeMorePlacement === 'LIST'"
+        :style="previewStyle"
         preview />
       <div v-else class="text-sub-title text-center py-2">
         {{ $t('myApplications.noApps.label') }}
       </div>
     </v-card>
-    <div class="d-flex align-center justify-space-between mt-4">
-      <label class="v-label text-color align-start">
-        {{ $t('myApplications.showHeader.label') }}
-      </label>
-      <div class="align-end">
-        <v-switch
-          :input-value="showHeader"
-          :disabled="disabled"
-          color="primary"
-          class="pa-0 my-auto"
-          hide-details
-          @change="$emit('update:show-header', $event)" />
-      </div>
-    </div>
-    <translation-text-field
-      v-if="showHeader"
-      :object-id="settingName"
-      :object-type="objectType"
-      :field-name="fieldName"
-      :field-value="headerTitle"
-      :drawer-title="$t('myApplications.header.translation.title')"
-      class="mt-2"
-      no-expand-icon
-      back-icon
-      required
-      @update:field-value="$emit('update:header-title', $event)"
-      @input="$emit('translations-updated', $event)" />
-    <my-applications-display-options
+    <item-look-options
       v-if="display"
-      :display="display"
+      :look="look"
+      :own-colors-label="$t('myApplications.appColors.label')"
       :version="version"
       :disabled="disabled"
-      :allow-hide="allowHide"
-      @update:display="$emit('update:display', $event)"
-      @update:allow-hide="$emit('update:allow-hide', $event)" />
-    <!-- The legacy layout has no display options: the option follows the header -->
-    <my-applications-allow-hide-switch
-      v-else
-      :value="allowHide"
-      :disabled="disabled"
-      @input="$emit('update:allow-hide', $event)" />
+      @update="$emit('update-look', $event)" />
+    <setting-group
+      :label="$t('itemLook.group.list')"
+      collapsible>
+      <setting-option
+        :label="$t('myApplications.showHeader.label')"
+        :value="showHeader"
+        :disabled="disabled"
+        class="my-applications-show-header"
+        @input="$emit('update:show-header', $event)" />
+      <translation-text-field
+        v-if="showHeader"
+        :object-id="settingName"
+        :object-type="objectType"
+        :field-name="fieldName"
+        :field-value="headerTitle"
+        :drawer-title="$t('myApplications.header.translation.title')"
+        class="mb-4"
+        no-expand-icon
+        back-icon
+        required
+        @update:field-value="$emit('update:header-title', $event)"
+        @input="$emit('translations-updated', $event)" />
+      <setting-option
+        v-if="display"
+        :label="$t('myApplications.showSeeMore.label')"
+        :value="display.showSeeMore"
+        :disabled="disabled"
+        class="my-applications-see-more-option"
+        @input="$emit('update-look', {showSeeMore: $event})" />
+      <setting-option
+        :label="$t('myApplications.allowHide.label')"
+        :value="allowHide"
+        :disabled="disabled"
+        class="my-applications-allow-hide"
+        @input="$emit('update:allow-hide', $event)" />
+      <setting-option
+        v-if="display && display.template !== 'COLUMN'"
+        :label="$t('itemLook.listInRow')"
+        :value="display.listInRow"
+        :disabled="disabled"
+        class="my-applications-list-in-row"
+        @input="$emit('update-look', {listInRow: $event})" />
+    </setting-group>
   </div>
 </template>
 
 <script>
-import {TEMPLATES, getSeeMorePlacement} from '../../myApplicationsDisplay.js';
+import {TEMPLATES, getSeeMorePlacement, toLook} from '../../myApplicationsDisplay.js';
 
 export default {
   props: {
@@ -163,17 +161,15 @@ export default {
     templates: TEMPLATES,
   }),
   computed: {
+    look() {
+      return toLook(this.display);
+    },
     seeMorePlacement() {
       return getSeeMorePlacement(this.display, this.showHeader);
     },
-    template: {
-      get() {
-        return this.display ? this.display.template : '';
-      },
-      // A pick replaces every display setting by the template's own
-      set(template) {
-        this.$emit('select-template', template);
-      },
+    // Three cards fit in the drawer
+    previewStyle() {
+      return this.display.template === 'CARDS' && {zoom: 0.8};
     },
   },
 };

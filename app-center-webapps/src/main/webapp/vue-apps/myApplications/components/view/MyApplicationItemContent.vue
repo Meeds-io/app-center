@@ -23,24 +23,25 @@
     :class="contentClass"
     class="d-flex align-center full-width">
     <app-center-badge
-      v-if="!preview && !cornerBadge"
+      v-if="badgeShown && !cornerBadge"
       :badge-name="application.badgeName"
       :class="horizontal ? 'align-self-start' : 'mx-auto'"
-      top-spacing="-5px"
-      x-spacing="12px" />
-    <!-- With no icon, or one too narrow to carry it, the badge lies on the tile's top end corner, over its edges, so
-         that it never covers the name: the corner of the tile, or of its lifted face, whichever is drawn -->
+      :x-spacing="iconBadgeXSpacing"
+      top-spacing="-5px" />
+    <!-- In a Row, on a filled card, with no icon, or with one too narrow to carry it, the badge lies on the top end
+         corner, over its edges: the corner of the tile, or of its lifted face, whichever is drawn -->
     <div
-      v-else-if="!preview"
+      v-else-if="badgeShown"
       class="position-absolute t-0"
       style="inset-inline-end: 0">
       <app-center-badge
         :badge-name="application.badgeName"
         :x-spacing="cornerBadgeXSpacing"
-        top-spacing="-5px" />
+        :top-spacing="edgeCounterSpacing ? edgeCounterSpacing.top : '-5px'" />
     </div>
     <div
       v-if="iconDisplayed"
+      :class="iconTile && iconTile.classes"
       :style="iconBoxStyle"
       class="d-flex align-center justify-center flex-shrink-0">
       <v-img
@@ -54,6 +55,7 @@
       <v-icon
         v-else-if="application.icon"
         :size="iconPixels"
+        :color="symbolColor"
         class="d-flex align-center justify-center">
         {{ application.icon }}
       </v-icon>
@@ -72,7 +74,8 @@
       <template #activator="{ on, attrs }">
         <span
           ref="name"
-          :class="[nameClass, nameColorClass]"
+          :class="[nameClass, !nameColor && (lifted ? 'dark-grey-color' : 'text-color')]"
+          :style="nameColor && {color: nameColor}"
           v-bind="attrs"
           v-on="on">
           {{ application.title }}
@@ -83,7 +86,7 @@
   </div>
 </template>
 <script>
-import {isFilledTile} from '../../myApplicationsDisplay.js';
+import {getAppColor, getEdgeCounterSpacing, isCounterOnEdge} from '../../myApplicationsDisplay.js';
 
 const LINE_ALIGNMENTS = {
   START: 'justify-start',
@@ -97,8 +100,8 @@ export default {
       type: Object,
       default: null
     },
-    // The resolved display settings of a template, null for the legacy tile
-    displaySettings: {
+    // The list's look, null for the legacy tile
+    look: {
       type: Object,
       default: null
     },
@@ -112,70 +115,94 @@ export default {
       type: Boolean,
       default: false
     },
-    // Drawn over the page as the page's menus are
+    // Drawn over the page as the page's menus are: a name with no fill under it takes their text color
     lifted: {
       type: Boolean,
       default: false
     },
   },
   computed: {
-    // Lifted, a tile with no fill of its own lies on the ground of the page's menus, so its name takes their text
-    // color, the dark grey of their buttons
-    nameColorClass() {
-      return this.lifted && !isFilledTile(this.displaySettings) ? 'dark-grey-color' : 'text-color';
+    layout() {
+      return this.look?.layout;
     },
-    template() {
-      return this.displaySettings?.template;
+    appColor() {
+      return getAppColor(this.application);
+    },
+    // Null where the page's own colors stay
+    symbolColor() {
+      return this.look && this.$itemLook.getIconColor(this.look, this.appColor, this.$itemLook.getSkinIconColor(this.$root.$el));
+    },
+    nameColor() {
+      return this.look && this.$itemLook.getNameColor(this.look, this.appColor);
+    },
+    // The preview of Cards shows where the counters go
+    badgeShown() {
+      return !this.preview || this.layout === 'CARDS';
+    },
+    edgeCounterSpacing() {
+      return this.layout === 'CARDS' || this.layout === 'ROW' ? getEdgeCounterSpacing(this.look, this.$vuetify.rtl, this.$itemLook) : null;
     },
     horizontal() {
-      return this.template === 'ROW' || this.template === 'COLUMN';
+      return this.layout === 'ROW' || this.layout === 'COLUMN';
     },
     // A column's app spans its line, and its icon and name are placed in it as Horizontal alignment says
     contentClass() {
-      if (this.template === 'COLUMN') {
-        return ['flex-row', LINE_ALIGNMENTS[this.displaySettings.hAlign] || 'justify-start'];
+      if (this.layout === 'COLUMN') {
+        return ['flex-row', LINE_ALIGNMENTS[this.look.hAlign] || 'justify-start'];
       }
       return this.horizontal ? 'flex-row' : 'flex-column justify-center';
     },
     iconDisplayed() {
-      return !this.template || this.displaySettings.showIcon;
+      return !this.look || this.look.showIcon;
     },
     nameDisplayed() {
-      return !this.template || this.displaySettings.showName;
+      return !this.look || this.look.showName;
     },
     iconPixels() {
-      return this.template ? this.displaySettings.iconSize : 45;
+      return this.look ? this.look.iconSize : 45;
+    },
+    // In Column, the style draws a tile behind the icon alone
+    iconTile() {
+      return this.layout === 'COLUMN' && this.look.style !== 'NONE' ? this.$itemLook.getShape(this.look, this.appColor) : null;
+    },
+    iconBoxSize() {
+      return this.iconTile ? this.$itemLook.getItemSize(this.look) : this.iconPixels;
     },
     // In Row and Column, a glyph narrower than its size, or an image smaller than it, is centered in a box of the
     // icon's size, so that the name never starts before the size plus its 8px margin
     iconBoxStyle() {
-      return this.horizontal && {minWidth: `${this.iconPixels}px`};
+      const size = `${this.iconBoxSize}px`;
+      return this.horizontal && {minWidth: size, ...this.iconTile && {...this.iconTile.style, width: size, height: size}};
     },
-    // On the icon's corner, the 20px badge spans 12px to 32px past the icon's start: in Row and Column, an icon
-    // under 24px would leave it over the name
+    // Over the icon's top end corner: from the icon's start in Column, where the 20px badge ends before the name, else
+    // from the icon's center, over a quarter of a small icon at most
+    iconBadgeXSpacing() {
+      return `${this.horizontal ? this.iconBoxSize - 12 : Math.floor(this.iconPixels / 2) - Math.min(10, Math.floor(this.iconPixels / 4))}px`;
+    },
+    // In Column, the badge would hide an icon under 24px
     cornerBadge() {
-      return !this.iconDisplayed || (this.horizontal && this.iconPixels < 24);
+      return isCounterOnEdge(this.look, this.application, this.$itemLook) || !this.iconDisplayed || (this.layout === 'COLUMN' && this.iconBoxSize < 24);
     },
-    // Past the tile's 1px border, the 20px badge goes 4px over its top and its end, the room the tile's margin leaves
-    // before the list clips. A column's app spans the list, which clips at its end: its badge ends on the tile's end
+    // A column's app spans the list, which clips at its end: its badge ends on the tile's end
     cornerBadgeXSpacing() {
-      return this.template === 'COLUMN' ? '-19px' : '-15px';
+      return this.edgeCounterSpacing ? this.edgeCounterSpacing.x : '-19px';
     },
     iconClass() {
       return this.horizontal ? 'flex-grow-0' : 'mx-auto';
     },
     nameClass() {
-      if (!this.template) {
+      if (!this.look) {
         return ['text-truncate-2', this.iconDisplayed && 'mt-2'];
       }
       // One line, and the whole name on two lines at most while the app is hovered or focused
-      const lines = this.expanded ? 'text-truncate-2' : 'text-truncate';
+      // On a phone, a card's name is smaller and always on two lines at most
+      const lines = this.expanded || this.look.mobile ? 'text-truncate-2' : 'text-truncate';
       if (this.horizontal) {
         // With the badge on the tile's corner, every name of a column ends before the badge's room on its tile's end
-        return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.template === 'COLUMN' && 'me-3'];
+        return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.layout === 'COLUMN' && 'me-3'];
       }
       // Centered in a column, a single line is as wide as its text unless bounded by the tile
-      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2'];
+      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2', this.look.mobile && 'caption'];
     },
   },
   methods: {

@@ -55,7 +55,7 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.social.core.manager.IdentityManager;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
 import io.meeds.appcenter.service.ApplicationCenterService;
@@ -128,7 +128,17 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
 
   public static final String               COLOR                     = "color";
 
-  public static final String               OUTLINED                  = "outlined";
+  public static final String               STYLE                     = "style";
+
+  public static final String               RADIUS                    = "radius";
+
+  public static final String               APP_COLORS                = "app_colors";
+
+  public static final String               NAME_POSITION             = "name_position";
+
+  public static final String               BORDER                    = "border";
+
+  public static final String               HOVER_EFFECT              = "hover_effect";
 
   public static final String               H_ALIGN                   = "h_align";
 
@@ -145,6 +155,9 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   public static final int                  HEADER_MAX_LENGTH         = 255;
 
   private static final int                 COLOR_MAX_LENGTH          = 9;
+
+  private static final List<String>        NAME_POSITIONS            = List.of(MyApplicationsSettingsService.NAME_INSIDE,
+                                                                               MyApplicationsSettingsService.NAME_BELOW);
 
   private static final List<String>        LISTING_MODES             =
                                                          List.of(MyApplicationsSettingsService.LISTING_MODE_FAVORITES,
@@ -167,6 +180,12 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                                                                SELECTION_MODE,
                                                                                APPLICATION_IDS,
                                                                                CATEGORY_IDS);
+
+  /** The settings whose change gives a list made before the styles the one it is drawn with */
+  private static final List<String>        FORMER_STYLE_SETTINGS     = List.of(MyApplicationsSettingsService.STYLE,
+                                                                               MyApplicationsSettingsService.COLOR,
+                                                                               MyApplicationsSettingsService.APP_COLORS,
+                                                                               MyApplicationsSettingsService.LIST_IN_ROW);
 
   /** The options a template reads, each with its stored preference */
   private static final Map<String, String> DISPLAY_OPTIONS           = displayOptions();
@@ -243,23 +262,49 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     properties.put(TEMPLATE,
                    enumSchema(TEMPLATES,
                               "How the apps are displayed; absent, the legacy layout, which no template replaces until one is set."
-                                  + " Setting a template keeps the other display options as stored, where the drawer's pick"
-                                  + " resets them to the template's defaults"));
+                                  + " Changing it sets, for the options not given along, as the drawer's pick does: show_icon and"
+                                  + " show_name true, name_position BELOW, icon_size "
+                                  + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_CARDS)
+                                  + " in CARDS, "
+                                  + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_ROW)
+                                  + " in ROW and "
+                                  + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_COLUMN)
+                                  + " in COLUMN, hover_effect NONE, style FILLED in CARDS and NONE elsewhere. The first change of a"
+                                  + " list made before these options also sets radius "
+                                  + MyApplicationsSettingsService.NEW_LIST_RADIUS
+                                  + ", border, app_colors and list_in_row true, show_see_more false, h_align and v_align CENTER"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
-    properties.put(LIST_IN_ROW, booleanSchema("Keeps the apps on one line; a COLUMN template lists one app per line whatever it says"));
+    properties.put(LIST_IN_ROW, booleanSchema("CARDS and ROW templates only: true keeps the apps on one line, which scrolls; false wraps them"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
     properties.put(ICON_SIZE,
                    integerSchema(MyApplicationsSettingsService.MIN_ICON_SIZE,
                                  MyApplicationsSettingsService.MAX_ICON_SIZE,
-                                 "Icon size in pixels, kept while the icons are hidden"));
+                                 "Icon size in pixels, which a card follows, kept while the icons are hidden"));
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
-                   stringSchema("Color of the tiles, #RRGGBB or #RRGGBBAA; an empty text removes it: a transparent tile,"
-                       + " with the skin's border color when outlined"));
-    properties.put(OUTLINED, booleanSchema("Borders the tiles with the color instead of filling them"));
+                   stringSchema("Color of the apps, as app_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
+                       + " icon color"));
+    properties.put(STYLE,
+                   enumSchema(MyApplicationsSettingsService.STYLES,
+                              "How each card, each app of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
+                                  + " filled with the color, the icon turning white, grey or black, TINT a soft tint of the color, OUTLINE a"
+                                  + " border of the color"));
+    properties.put(RADIUS,
+                   stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
+                       + ", one value or top left, top right, bottom right and bottom left joined by '-', such as 8-8-0-0;"
+                       + " half the item size or more makes a circle, whose name is below it"));
+    properties.put(APP_COLORS,
+                   booleanSchema("true: each app takes its own color, color being the one of an app without any, or with an uploaded"
+                       + " image, which is never recolored; false: every app takes color"));
+    properties.put(NAME_POSITION, enumSchema(NAME_POSITIONS, "CARDS template only: the name inside the item or below it"));
+    properties.put(BORDER, booleanSchema("CARDS template with the FILLED style only: a light ring of 8 pixels around each app"));
+    properties.put(HOVER_EFFECT,
+                   enumSchema(MyApplicationsSettingsService.HOVER_EFFECTS,
+                              "CARDS and ROW templates only: the animation of an app under the mouse or the keyboard focus. LIFT rises"
+                                  + " slightly, with a shadow under a card, POP grows slightly, SHINE passes a light over the app"));
     properties.put(H_ALIGN,
-                   enumSchema(ALIGNMENTS, "Horizontal alignment of a tile's content, START being the left in a left-to-right page"));
-    properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "Vertical alignment of a tile's content, START being the top"));
+                   enumSchema(ALIGNMENTS, "CARDS and ROW templates only: horizontal alignment, START being the left in a left-to-right page"));
+    properties.put(V_ALIGN, enumSchema(ALIGNMENTS, "CARDS template only: vertical alignment, START being the top"));
     return objectSchema(properties);
   }
 
@@ -556,14 +601,18 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
   private void putDisplayOptions(Map<String, String> stored, Map<String, Object> settings, Map<String, String> posted) {
     String storedTemplate = MyApplicationsSettingsService.getTemplate(stored.get(MyApplicationsSettingsService.TEMPLATE));
     String template = storedTemplate;
+    Map<String, String> picked = Map.of();
     Object templateValue = settings.get(TEMPLATE);
     if (templateValue != null) {
       template = toValue(templateValue, TEMPLATE, TEMPLATES);
       if (!template.equals(storedTemplate)) {
-        posted.put(MyApplicationsSettingsService.TEMPLATE, template);
+        picked = MyApplicationsSettingsService.getPickedDisplay(stored, template);
+        posted.putAll(picked);
       }
     }
-    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(stored, template);
+    Map<String, String> preferences = new HashMap<>(stored);
+    preferences.putAll(picked);
+    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(preferences, template);
     for (Map.Entry<String, String> option : DISPLAY_OPTIONS.entrySet()) {
       Object value = settings.get(option.getKey());
       if (value == null) {
@@ -576,6 +625,25 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
         posted.put(option.getValue(), String.valueOf(typed));
       }
     }
+    if (FORMER_STYLE_SETTINGS.stream().anyMatch(posted::containsKey)) {
+      putFormerStyle(stored, display, posted);
+    }
+  }
+
+  /**
+   * Stores the style a list made before the styles is drawn with, which the
+   * view reads from the changed settings otherwise
+   */
+  private void putFormerStyle(Map<String, String> stored, Map<String, Object> display, Map<String, String> posted) {
+    if (MyApplicationsSettingsService.getStyle(stored.get(MyApplicationsSettingsService.STYLE)) == null) {
+      posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
+      posted.putIfAbsent(MyApplicationsSettingsService.LIST_IN_ROW,
+                         String.valueOf(display.get(MyApplicationsSettingsService.LIST_IN_ROW)));
+      posted.putIfAbsent(MyApplicationsSettingsService.HOVER_EFFECT, (String) display.get(MyApplicationsSettingsService.HOVER_EFFECT));
+      if (MyApplicationsSettingsService.TRANSPARENT_COLOR.equals(display.get(MyApplicationsSettingsService.COLOR))) {
+        posted.putIfAbsent(MyApplicationsSettingsService.COLOR, MyApplicationsSettingsService.TRANSPARENT_COLOR);
+      }
+    }
   }
 
   private Object toDisplayValue(String option, Object value) {
@@ -586,8 +654,20 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                             MyApplicationsSettingsService.MAX_ICON_SIZE);
     case COLOR -> toText(value, option, COLOR_MAX_LENGTH);
     case H_ALIGN, V_ALIGN -> toValue(value, option, ALIGNMENTS);
+    case NAME_POSITION -> toValue(value, option, NAME_POSITIONS);
+    case STYLE -> toValue(value, option, MyApplicationsSettingsService.STYLES);
+    case HOVER_EFFECT -> toValue(value, option, MyApplicationsSettingsService.HOVER_EFFECTS);
+    case RADIUS -> toRadius(value);
     default -> toBoolean(value, option);
     };
+  }
+
+  private String toRadius(Object value) {
+    String radius = MyApplicationsSettingsService.getRadius(String.valueOf(value));
+    if (radius == null) {
+      throw notAccepted(RADIUS);
+    }
+    return radius;
   }
 
   /**
@@ -851,7 +931,12 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
     options.put(ICON_SIZE, MyApplicationsSettingsService.ICON_SIZE);
     options.put(SHOW_NAME, MyApplicationsSettingsService.SHOW_NAME);
     options.put(COLOR, MyApplicationsSettingsService.COLOR);
-    options.put(OUTLINED, MyApplicationsSettingsService.OUTLINED);
+    options.put(STYLE, MyApplicationsSettingsService.STYLE);
+    options.put(RADIUS, MyApplicationsSettingsService.RADIUS);
+    options.put(APP_COLORS, MyApplicationsSettingsService.APP_COLORS);
+    options.put(NAME_POSITION, MyApplicationsSettingsService.NAME_POSITION);
+    options.put(BORDER, MyApplicationsSettingsService.BORDER);
+    options.put(HOVER_EFFECT, MyApplicationsSettingsService.HOVER_EFFECT);
     options.put(H_ALIGN, MyApplicationsSettingsService.H_ALIGN);
     options.put(V_ALIGN, MyApplicationsSettingsService.V_ALIGN);
     return options;

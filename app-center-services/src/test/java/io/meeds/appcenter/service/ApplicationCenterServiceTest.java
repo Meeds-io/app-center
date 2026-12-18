@@ -798,6 +798,7 @@ public class ApplicationCenterServiceTest {
     input.setUrl(URL);
     input.setAllowStick(true);
     input.setAllowDetach(true);
+    input.setColor("#7B61FF");
     Application result = applicationCenterService.createPersonalApplication(input, TEST_USER);
 
     assertNotNull(result);
@@ -808,9 +809,27 @@ public class ApplicationCenterServiceTest {
     // a personal app is a plain link, it can never be stuck nor detached
     assertFalse(input.isAllowStick());
     assertFalse(input.isAllowDetach());
+    // users do not color their personal apps
+    assertNull(input.getColor());
     assertEquals(Collections.singletonList(TEST_USER), input.getPermissions());
     verify(appCenterStorage).createApplication(input);
     verify(appCenterStorage).addApplicationToUserFavorite(ID, TEST_USER);
+  }
+
+  @Test
+  void createAndUpdateApplicationCheckItsColor() {
+    for (String color : List.of("red", "#FFF", "#7B61FF8", "#7B61FG", "#7B61FF;")) {
+      Application application = application();
+      application.setColor(color);
+      assertEquals(ApplicationCenterService.INVALID_COLOR_MESSAGE,
+                   assertThrows(IllegalArgumentException.class,
+                                () -> applicationCenterService.createApplication(application)).getMessage(),
+                   color);
+      assertEquals(ApplicationCenterService.INVALID_COLOR_MESSAGE,
+                   assertThrows(IllegalArgumentException.class,
+                                () -> applicationCenterService.updateApplication(application)).getMessage(),
+                   color);
+    }
   }
 
   @Test
@@ -845,6 +864,8 @@ public class ApplicationCenterServiceTest {
     input.setMobile(false);
     input.setAllowStick(true);
     input.setAllowDetach(true);
+    input.setColor("#7B61FF");
+    owned.setColor(null);
     applicationCenterService.updatePersonalApplication(input, TEST_USER);
     verify(appCenterStorage).updateApplication(input);
     assertTrue(input.isPersonal());
@@ -854,6 +875,7 @@ public class ApplicationCenterServiceTest {
     assertTrue(input.isMobile());
     assertFalse(input.isAllowStick());
     assertFalse(input.isAllowDetach());
+    assertNull(input.getColor());
   }
 
   @Test
@@ -1823,10 +1845,13 @@ public class ApplicationCenterServiceTest {
     assertNull(createdContextApplication(form -> form.setBadgeName("unknown")).getBadgeName());
     assertEquals("fas fa-star", createdContextApplication(form -> form.setIcon("fas fa-star")).getIcon());
     assertNull(createdContextApplication(form -> form.setIcon(" ")).getIcon());
+    assertEquals("#7257FF", createdContextApplication(form -> form.setColor("#7257FF")).getColor());
+    assertEquals("#7257FF80", createdContextApplication(form -> form.setColor("#7257FF80")).getColor());
     assertNull(createdContextApplication(form -> form.setHelpPageURL(" ")).getHelpPageURL());
 
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star\"><img src=x>"));
     assertContextApplicationRefused(ApplicationCenterService.INVALID_ICON_MESSAGE, form -> form.setIcon("fa-star;color:red"));
+    assertContextApplicationRefused(ApplicationCenterService.INVALID_COLOR_MESSAGE, form -> form.setColor("red;background:url(x)"));
     assertContextApplicationRefused(ApplicationCenterService.INVALID_HELP_PAGE_URL_MESSAGE,
                                     form -> form.setHelpPageURL("javascript:alert(1)"));
   }
@@ -3469,6 +3494,7 @@ public class ApplicationCenterServiceTest {
                            null,
                            false,
                            false,
+                           null,
                            null,
                            null);
   }
