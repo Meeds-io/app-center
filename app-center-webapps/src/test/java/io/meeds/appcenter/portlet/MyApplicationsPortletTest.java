@@ -84,11 +84,12 @@ import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.webui.Utils;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.service.ApplicationCenterService;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.service.WindowKindService;
 
 @ExtendWith(MockitoExtension.class)
 class MyApplicationsPortletTest {
@@ -116,6 +117,9 @@ class MyApplicationsPortletTest {
 
   @Mock
   private MyApplicationsSettingsService       settingsService;
+
+  @Mock
+  private WindowKindService                   windowKindService;
 
   @Mock
   private CMSService                          cmsService;
@@ -192,6 +196,7 @@ class MyApplicationsPortletTest {
     containerContext = mockStatic(ExoContainerContext.class);
     containerContext.when(() -> ExoContainerContext.getService(MyApplicationsSettingsService.class)).thenReturn(settingsService);
     containerContext.when(() -> ExoContainerContext.getService(CMSService.class)).thenReturn(cmsService);
+    containerContext.when(() -> ExoContainerContext.getService(WindowKindService.class)).thenReturn(windowKindService);
     containerContext.when(() -> ExoContainerContext.getService(LayoutService.class)).thenReturn(layoutService);
     containerContext.when(() -> ExoContainerContext.getService(MyApplicationsCopyService.class)).thenReturn(copyService);
     containerContext.when(() -> ExoContainerContext.getService(ApplicationCenterService.class)).thenReturn(applicationCenterService);
@@ -224,8 +229,8 @@ class MyApplicationsPortletTest {
     lenient().when(layoutService.getApplicationModel(STORAGE_ID)).thenReturn(applicationModel);
     lenient().when(applicationModel.getState()).thenReturn(applicationState);
     lenient().when(layoutService.load(applicationState)).thenReturn(storedPreferences);
-    lenient().when(settingsService.getContextSpaceId(anyString(), anyString())).thenReturn(SPACE_ID);
-    lenient().when(settingsService.getSettingPageReference(anyString(), anyString(), any()))
+    lenient().when(windowKindService.getContextSpaceId(anyString(), anyString())).thenReturn(SPACE_ID);
+    lenient().when(windowKindService.getSettingPageReference(anyString(), anyString(), any()))
              .thenAnswer(invocation -> invocation.getArgument(1));
     lenient().when(portalRequestContext.getSiteKey()).thenReturn(REQUESTED_SITE);
     lenient().when(portalRequestContext.getPortalConfig()).thenReturn(new PortalConfig());
@@ -260,7 +265,7 @@ class MyApplicationsPortletTest {
     String copiedName = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
     lenient().when(copyService.getOrStoreSettingName(eq(STORAGE_ID), any())).thenReturn(copiedName);
     String newName = "Untitled-12-" + UUID.randomUUID();
-    when(settingsService.generateSettingName(STORAGE_ID, WindowKind.PAGE)).thenReturn(newName);
+    when(windowKindService.generateSettingName(STORAGE_ID, WindowKind.PAGE)).thenReturn(newName);
 
     portlet.doView(renderRequest, renderResponse);
 
@@ -288,7 +293,7 @@ class MyApplicationsPortletTest {
 
     verify(preferences, never()).setValue(anyString(), anyString());
     verify(copyService, never()).saveWindowPreference(any(), any(), any());
-    verify(settingsService, never()).generateSettingName(anyString(), any());
+    verify(windowKindService, never()).generateSettingName(anyString(), any());
     verify(renderRequest).setAttribute("settingName", name);
   }
 
@@ -408,7 +413,7 @@ class MyApplicationsPortletTest {
 
     String name = portlet.generateRandomId();
 
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
     assertTrue(name.startsWith("Untitled-"));
     assertFalse(name.contains("-shared-"));
   }
@@ -431,7 +436,7 @@ class MyApplicationsPortletTest {
     givenASiteLayoutWindow();
     String takenName = "Untitled-12-site-" + UUID.randomUUID();
     String freeName = "Untitled-12-site-" + UUID.randomUUID();
-    when(settingsService.generateSettingName(STORAGE_ID, WindowKind.SITE_LAYOUT)).thenReturn(takenName, freeName);
+    when(windowKindService.generateSettingName(STORAGE_ID, WindowKind.SITE_LAYOUT)).thenReturn(takenName, freeName);
     when(cmsService.isSettingNameExists(SETTING_TYPE, takenName)).thenReturn(true);
 
     assertEquals(freeName, portlet.generateRandomId());
@@ -442,7 +447,7 @@ class MyApplicationsPortletTest {
     currentPortlet.when(UIPortlet::getCurrentUIPortlet).thenReturn(null);
 
     assertTrue(portlet.generateRandomId().startsWith("Untitled--"));
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   /**
@@ -456,17 +461,17 @@ class MyApplicationsPortletTest {
     when(copyService.getOrStoreSettingName(eq(STORAGE_ID), any())).thenReturn("Untitled-12-other");
 
     assertEquals("Untitled-12-other", portlet.generateRandomId());
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   @Test
   void generateRandomIdOnASectionTemplateDraftPageMarksTheTemplate() {
     givenASectionTemplateDraftWindow();
     String name = "Untitled-12-sdraft-7-" + UUID.randomUUID();
-    when(settingsService.generateSectionTemplateDraftSettingName(STORAGE_ID, 7L)).thenReturn(name);
+    when(windowKindService.generateSectionTemplateDraftSettingName(STORAGE_ID, 7L)).thenReturn(name);
 
     assertEquals(name, portlet.generateRandomId());
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   /**
@@ -493,7 +498,7 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheSectionTemplateDraftPageUncut() throws Exception {
     givenASectionTemplateDraftWindow();
     String name = "Untitled-12-sdraft-7-" + UUID.randomUUID();
-    when(settingsService.getContextSpaceId(name, SECTION_DRAFT_PAGE)).thenReturn(0L);
+    when(windowKindService.getContextSpaceId(name, SECTION_DRAFT_PAGE)).thenReturn(0L);
 
     portlet.saveSettingName(name, "portal::global::section", SPACE_ID);
 
@@ -628,8 +633,8 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheReferenceAndTheSpaceOfTheWindowContext() throws Exception {
     givenASiteLayoutWindow();
     String name = "Untitled-12-site-" + UUID.randomUUID();
-    when(settingsService.getSettingPageReference(name, "portal::global::profile", REQUESTED_SITE)).thenReturn("portal::meeds::profile");
-    when(settingsService.getContextSpaceId(name, "portal::meeds::profile")).thenReturn(0L);
+    when(windowKindService.getSettingPageReference(name, "portal::global::profile", REQUESTED_SITE)).thenReturn("portal::meeds::profile");
+    when(windowKindService.getContextSpaceId(name, "portal::meeds::profile")).thenReturn(0L);
 
     portlet.saveSettingName(name, "portal::global::profile", SPACE_ID);
 
@@ -645,7 +650,7 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheSharedLayoutReferenceForAWindowOfASharedLayout() throws Exception {
     givenASharedLayoutWindow();
     String name = "shared-shortcuts";
-    when(settingsService.getContextSpaceId(name, MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE)).thenReturn(0L);
+    when(windowKindService.getContextSpaceId(name, MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE)).thenReturn(0L);
 
     portlet.saveSettingName(name, PAGE_REFERENCE, SPACE_ID);
 
@@ -672,7 +677,7 @@ class MyApplicationsPortletTest {
 
     portlet.doView(renderRequest, renderResponse);
 
-    verify(settingsService).getSettingPageReference(name, PAGE_REFERENCE, SiteKey.portal("meeds"));
+    verify(windowKindService).getSettingPageReference(name, PAGE_REFERENCE, SiteKey.portal("meeds"));
   }
 
   /**
@@ -686,7 +691,7 @@ class MyApplicationsPortletTest {
     String name = givenTheWindowCarries("Untitled-99-site-" + UUID.randomUUID());
     when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
     when(uiPage.getPageId()).thenReturn("portal::global::activity");
-    when(settingsService.getSettingPageReference(name, "portal::global::activity", REQUESTED_SITE)).thenReturn("portal::meeds::activity");
+    when(windowKindService.getSettingPageReference(name, "portal::global::activity", REQUESTED_SITE)).thenReturn("portal::meeds::activity");
     when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
 
     portlet.doView(renderRequest, renderResponse);
@@ -793,7 +798,7 @@ class MyApplicationsPortletTest {
   private void givenASectionTemplateDraftWindow() {
     givenAPageWindow();
     lenient().when(uiPage.getPageId()).thenReturn(SECTION_DRAFT_PAGE);
-    lenient().when(settingsService.getSectionTemplateId(SECTION_DRAFT_PAGE)).thenReturn(7L);
+    lenient().when(windowKindService.getSectionTemplateId(SECTION_DRAFT_PAGE)).thenReturn(7L);
   }
 
   private void givenAPageWindow() {

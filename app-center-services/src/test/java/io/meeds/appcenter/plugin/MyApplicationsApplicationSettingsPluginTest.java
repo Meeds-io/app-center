@@ -65,7 +65,7 @@ import org.exoplatform.social.metadata.MetadataService;
 import org.exoplatform.social.metadata.model.Metadata;
 import org.exoplatform.social.metadata.model.MetadataType;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
