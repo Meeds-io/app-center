@@ -604,6 +604,8 @@ public class ApplicationCenterService {
     application.setMobile(true);
     application.setAllowStick(false);
     application.setAllowDetach(false);
+    // Only App Center administrators and Shortcuts list managers color an app
+    application.setColor(null);
     Application saved = createApplication(application);
     try {
       addFavoriteApplication(saved.getId(), username);
@@ -649,6 +651,7 @@ public class ApplicationCenterService {
     application.setMobile(true);
     application.setAllowStick(false);
     application.setAllowDetach(false);
+    application.setColor(stored.getColor());
     updateApplication(application);
   }
 

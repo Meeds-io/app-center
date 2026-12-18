@@ -798,6 +798,7 @@ public class ApplicationCenterServiceTest {
     input.setUrl(URL);
     input.setAllowStick(true);
     input.setAllowDetach(true);
+    input.setColor("#7B61FF");
     Application result = applicationCenterService.createPersonalApplication(input, TEST_USER);
 
     assertNotNull(result);
@@ -808,6 +809,8 @@ public class ApplicationCenterServiceTest {
     // a personal app is a plain link, it can never be stuck nor detached
     assertFalse(input.isAllowStick());
     assertFalse(input.isAllowDetach());
+    // users do not color their personal apps
+    assertNull(input.getColor());
     assertEquals(Collections.singletonList(TEST_USER), input.getPermissions());
     verify(appCenterStorage).createApplication(input);
     verify(appCenterStorage).addApplicationToUserFavorite(ID, TEST_USER);
@@ -861,6 +864,8 @@ public class ApplicationCenterServiceTest {
     input.setMobile(false);
     input.setAllowStick(true);
     input.setAllowDetach(true);
+    input.setColor("#7B61FF");
+    owned.setColor(null);
     applicationCenterService.updatePersonalApplication(input, TEST_USER);
     verify(appCenterStorage).updateApplication(input);
     assertTrue(input.isPersonal());
@@ -870,6 +875,7 @@ public class ApplicationCenterServiceTest {
     assertTrue(input.isMobile());
     assertFalse(input.isAllowStick());
     assertFalse(input.isAllowDetach());
+    assertNull(input.getColor());
   }
 
   @Test
