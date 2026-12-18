@@ -52,6 +52,7 @@
         :application="application" />
       <my-application-item-shape
         v-if="nameBelow"
+        ref="shape"
         :application="application"
         :look="look"
         :preview="preview"
@@ -207,9 +208,9 @@ export default {
   methods: {
     setHover(hover) {
       if (hover && !this.hover) {
-        this.$refs.face?.open();
+        (this.$refs.face || this.$refs.shape)?.open();
       } else if (!hover) {
-        this.$refs.face?.close();
+        (this.$refs.face || this.$refs.shape)?.close();
       }
       this.hover = hover;
     },
