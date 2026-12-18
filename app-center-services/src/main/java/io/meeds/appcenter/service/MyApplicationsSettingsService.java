@@ -178,7 +178,11 @@ public class MyApplicationsSettingsService {
 
   public static final String  HOVER_SHINE               = "SHINE";
 
-  public static final List<String> HOVER_EFFECTS        = List.of(HOVER_NONE, "LIFT", "POP", HOVER_SHINE);
+  public static final String  HOVER_LIFT                = "LIFT";
+
+  public static final String  TRANSPARENT_COLOR         = "#00000000";
+
+  public static final List<String> HOVER_EFFECTS        = List.of(HOVER_NONE, HOVER_LIFT, "POP", HOVER_SHINE);
 
   public static final String  H_ALIGN                   = "hAlign";
 
@@ -759,9 +763,17 @@ public class MyApplicationsSettingsService {
       display.put(setting, stored == null ? defaults.get(setting) : stored);
     }
     if (display.get(STYLE) == null) {
-      display.put(STYLE, getFormerStyle(template, (String) display.get(COLOR), getDisplayFlag(preferences.get(OUTLINED))));
+      String style = getFormerStyle(template, (String) display.get(COLOR), getDisplayFlag(preferences.get(OUTLINED)));
+      display.put(STYLE, style);
       if (TEMPLATE_ROW.equals(template)) {
         display.put(LIST_IN_ROW, true);
+        if (STYLE_FILLED.equals(style) && ((String) display.get(COLOR)).isEmpty()) {
+          display.put(COLOR, TRANSPARENT_COLOR);
+        }
+      }
+      // A former list was raised on hover, as Lift does
+      if (getHoverEffect(preferences.get(HOVER_EFFECT)) == null && !TEMPLATE_COLUMN.equals(template)) {
+        display.put(HOVER_EFFECT, HOVER_LIFT);
       }
     }
     return display;
@@ -810,16 +822,14 @@ public class MyApplicationsSettingsService {
     };
   }
 
-  /** A ROW was outlined unless told not to, then filled with its color, if any */
+  /** A ROW was outlined unless told not to; CARDS and COLUMN only when told to */
   private static String getFormerStyle(String template, String color, Boolean outlined) {
-    if (TEMPLATE_CARDS.equals(template)) {
-      return STYLE_FILLED;
-    } else if (TEMPLATE_COLUMN.equals(template)) {
-      return STYLE_NONE;
-    } else if (!Boolean.FALSE.equals(outlined)) {
+    if (TEMPLATE_ROW.equals(template) ? !Boolean.FALSE.equals(outlined) : Boolean.TRUE.equals(outlined)) {
       return STYLE_OUTLINE;
+    } else if (TEMPLATE_COLUMN.equals(template) && color.isEmpty()) {
+      return STYLE_NONE;
     }
-    return color.isEmpty() ? STYLE_NONE : STYLE_FILLED;
+    return STYLE_FILLED;
   }
 
   /**
