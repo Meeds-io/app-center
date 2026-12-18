@@ -195,13 +195,14 @@ export default {
         return ['text-truncate-2', this.iconDisplayed && 'mt-2'];
       }
       // One line, and the whole name on two lines at most while the app is hovered or focused
-      const lines = this.expanded ? 'text-truncate-2' : 'text-truncate';
+      // On a phone, a card's name is smaller and always on two lines at most
+      const lines = this.expanded || this.look.mobile ? 'text-truncate-2' : 'text-truncate';
       if (this.horizontal) {
         // With the badge on the tile's corner, every name of a column ends before the badge's room on its tile's end
         return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.layout === 'COLUMN' && 'me-3'];
       }
       // Centered in a column, a single line is as wide as its text unless bounded by the tile
-      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2'];
+      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2', this.look.mobile && 'caption'];
     },
   },
   methods: {

@@ -93,7 +93,7 @@ export function isCounterOnEdge(look, application, itemLook) {
 
 // At the top end corner. A Row's tile is a pill: half its height, its icon's or its name's line within its padding
 function getEdgeRadius(look, rtl, itemLook) {
-  if (look.layout === 'ROW') {
+  if (look.layout === 'ROW' && look.compact) {
     return (Math.max(look.showIcon ? look.iconSize : 0, NAME_LINE_HEIGHT) + PILL_SPACING) / 2;
   }
   return Math.min(itemLook.getCorners(look.radius)[rtl ? 0 : 1], getCardSize(look, itemLook) / 2);
@@ -129,7 +129,9 @@ export function getSeeMorePlacement(display, showHeader) {
 export function getTileClass(look) {
   return {
     [`d-flex ${TILE_ALIGNMENTS[look.vAlign] || 'align-center'}`]: look.layout !== 'COLUMN',
-    'rounded-pill px-4 py-2': look.layout === 'ROW',
+    'px-4 py-2': look.layout === 'ROW',
+    // A Row made before the looks keeps its corners
+    'rounded-pill': look.layout === 'ROW' && look.compact,
     'pa-2': look.layout === 'CARDS',
     'px-2 py-1': look.layout === 'COLUMN',
   };

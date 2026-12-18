@@ -169,8 +169,11 @@ export default {
     },
     // The drawer offers no alignment for a column: only an older list keeps the one it had
     look() {
-      const look = toLook(this.display);
-      return this.isColumn && look.compact ? {...look, hAlign: 'START', vAlign: 'CENTER'} : look;
+      const look = {...toLook(this.display), defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
+      if (this.isColumn && look.compact) {
+        return {...look, hAlign: 'START', vAlign: 'CENTER'};
+      }
+      return this.$itemLook.toMobileLook(look, this.$vuetify.breakpoint.smAndDown);
     },
     isCards() {
       return this.display.template === 'CARDS';
@@ -209,7 +212,9 @@ export default {
     },
     // The list clips what goes over its edges: a card's counter needs 8px around it, as does its border
     itemMargin() {
-      if (this.$itemLook.isBordered(this.look)) {
+      if (this.look.mobile) {
+        return 'ma-6px';
+      } else if (this.$itemLook.isBordered(this.look)) {
         return 'ma-4';
       }
       return this.isCards ? 'ma-2' : 'ma-1';
