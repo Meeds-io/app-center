@@ -82,7 +82,7 @@ export default {
         return 'full-width';
       }
       const hoverClass = this.$itemLook.getHoverClass(this.look);
-      return ['d-flex align-stretch', hoverClass, this.look.layout === 'ROW' && 'rounded-pill', !hoverClass && 'elevation-2'];
+      return ['d-flex align-stretch', hoverClass, this.look.layout === 'ROW' && this.look.compact && 'rounded-pill', !hoverClass && 'elevation-2'];
     },
     faceStyle() {
       // At the carousel arrows' level, which come later in the page and so stay above it
