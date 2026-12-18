@@ -1479,9 +1479,9 @@ class MyApplicationsSettingsServiceTest {
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "LIST")));
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW"), null));
 
-    assertEquals(display(false, true, false, 32, true, "", "OUTLINE", "CENTER", "CENTER"),
+    assertEquals(lifted(display(false, true, false, 32, true, "", "OUTLINE", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")));
-    assertEquals(display(false, true, true, 45, true, "", "FILLED", "CENTER", "CENTER"),
+    assertEquals(lifted(display(false, true, true, 45, true, "", "FILLED", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")));
     assertEquals(display(true, true, true, 32, true, "", "NONE", "START", "CENTER"),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")));
@@ -1492,12 +1492,36 @@ class MyApplicationsSettingsServiceTest {
   /** A list stored before the styles gets the one it is drawn with, until one is stored */
   @Test
   void getDisplaySettingsGivesAFormerListItsStyle() {
-    assertStyle("NONE", true, Map.of(TEMPLATE, "ROW", OUTLINED, "false", LIST_IN_ROW, "false"));
+    assertStyle("FILLED", true, Map.of(TEMPLATE, "ROW", OUTLINED, "false", LIST_IN_ROW, "false"));
     assertStyle("FILLED", true, Map.of(TEMPLATE, "ROW", OUTLINED, "false", COLOR, "#AABBCC"));
     assertStyle("OUTLINE", true, Map.of(TEMPLATE, "ROW", OUTLINED, "true", COLOR, "#AABBCC"));
-    assertStyle("FILLED", false, Map.of(TEMPLATE, "CARDS", OUTLINED, "true", LIST_IN_ROW, "false"));
-    assertStyle("NONE", true, Map.of(TEMPLATE, "COLUMN", OUTLINED, "true", COLOR, "#AABBCC"));
+    assertStyle("OUTLINE", false, Map.of(TEMPLATE, "CARDS", OUTLINED, "true", LIST_IN_ROW, "false"));
+    assertStyle("FILLED", false, Map.of(TEMPLATE, "CARDS", OUTLINED, "false", LIST_IN_ROW, "false"));
+    assertStyle("OUTLINE", true, Map.of(TEMPLATE, "COLUMN", OUTLINED, "true", COLOR, "#AABBCC"));
+    assertStyle("FILLED", true, Map.of(TEMPLATE, "COLUMN", OUTLINED, "false", COLOR, "#AABBCC"));
+    assertStyle("NONE", true, Map.of(TEMPLATE, "COLUMN", OUTLINED, "false"));
     assertStyle("TINT", false, Map.of(TEMPLATE, "ROW", OUTLINED, "true", STYLE, "TINT", LIST_IN_ROW, "false"));
+  }
+
+  /** A former Row filled without a color stays unpainted, and a former list keeps its raise on hover */
+  @Test
+  void getDisplaySettingsGivesAFormerListItsColorAndHover() {
+    Map<String, Object> row = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "false"));
+    assertEquals("#00000000", row.get(COLOR));
+    assertEquals("LIFT", row.get(HOVER_EFFECT));
+    assertEquals("LIFT", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")).get(HOVER_EFFECT));
+    assertEquals("NONE", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")).get(HOVER_EFFECT));
+    assertEquals("NONE",
+                 MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", HOVER_EFFECT, "NONE"))
+                                              .get(HOVER_EFFECT));
+    assertEquals("NONE",
+                 MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", STYLE, "FILLED"))
+                                              .get(HOVER_EFFECT));
+  }
+
+  private static Map<String, Object> lifted(Map<String, Object> display) {
+    display.put(HOVER_EFFECT, "LIFT");
+    return display;
   }
 
   private static void assertStyle(String style, boolean listInRow, Map<String, String> preferences) {
@@ -1555,9 +1579,9 @@ class MyApplicationsSettingsServiceTest {
                                              H_ALIGN, "END",
                                              V_ALIGN, "DOWN");
 
-    assertEquals(display(false, true, true, 32, true, "#AABBCC", "OUTLINE", "END", "CENTER"),
+    assertEquals(lifted(display(false, true, true, 32, true, "#AABBCC", "OUTLINE", "END", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(preferences));
-    assertEquals(display(false, true, true, 45, true, "#AABBCC", "FILLED", "END", "CENTER"),
+    assertEquals(lifted(display(false, true, true, 45, true, "#AABBCC", "FILLED", "END", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(preferences, "CARDS"));
   }
 
