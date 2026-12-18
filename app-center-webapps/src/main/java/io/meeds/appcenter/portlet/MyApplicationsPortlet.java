@@ -229,7 +229,8 @@ public class MyApplicationsPortlet extends CMSPortlet {
    * nor for a window without a storage id, as every window of a configured
    * shared layout, whose name must be configured.
    */
-  private void checkSettingName(PortletPreferences preferences) throws PortletException {
+  @Override
+  protected void checkSettingName(PortletPreferences preferences) throws PortletException {
     String name = preferences.getValue(NAME, null);
     UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
     UIPage uiPage = Util.getUIPage();
