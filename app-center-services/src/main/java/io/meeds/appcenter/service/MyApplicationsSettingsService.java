@@ -806,7 +806,7 @@ public class MyApplicationsSettingsService {
     }
     boolean cards = TEMPLATE_CARDS.equals(template);
     picked.put(STYLE, cards ? STYLE_FILLED : STYLE_NONE);
-    picked.put(HOVER_EFFECT, cards ? HOVER_SHINE : HOVER_NONE);
+    picked.put(HOVER_EFFECT, HOVER_NONE);
     picked.put(SHOW_ICON, "true");
     picked.put(ICON_SIZE, String.valueOf(getPickedIconSize(template)));
     picked.put(SHOW_NAME, "true");

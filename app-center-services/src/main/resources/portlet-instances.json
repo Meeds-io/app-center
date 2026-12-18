@@ -22,7 +22,7 @@
         {"name": "hAlign", "value": "CENTER"},
         {"name": "vAlign", "value": "CENTER"},
         {"name": "style", "value": "FILLED"},
-        {"name": "hoverEffect", "value": "SHINE"},
+        {"name": "hoverEffect", "value": "NONE"},
         {"name": "showIcon", "value": "true"},
         {"name": "iconSize", "value": "26"},
         {"name": "showName", "value": "true"},
