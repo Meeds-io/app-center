@@ -273,7 +273,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_ROW)
                                   + " in ROW and "
                                   + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_COLUMN)
-                                  + " in COLUMN, style FILLED and hover_effect SHINE in CARDS, NONE elsewhere. The first change of a"
+                                  + " in COLUMN, hover_effect NONE, style FILLED in CARDS and NONE elsewhere. The first change of a"
                                   + " list made before these options also sets radius "
                                   + MyApplicationsSettingsService.NEW_LIST_RADIUS
                                   + ", border, app_colors and list_in_row true, show_see_more false, h_align and v_align CENTER"));
@@ -645,6 +645,10 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
       posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
       posted.putIfAbsent(MyApplicationsSettingsService.LIST_IN_ROW,
                          String.valueOf(display.get(MyApplicationsSettingsService.LIST_IN_ROW)));
+      posted.putIfAbsent(MyApplicationsSettingsService.HOVER_EFFECT, (String) display.get(MyApplicationsSettingsService.HOVER_EFFECT));
+      if (MyApplicationsSettingsService.TRANSPARENT_COLOR.equals(display.get(MyApplicationsSettingsService.COLOR))) {
+        posted.putIfAbsent(MyApplicationsSettingsService.COLOR, MyApplicationsSettingsService.TRANSPARENT_COLOR);
+      }
     }
     if (colored && !MyApplicationsSettingsService.TEMPLATE_CARDS.equals(getTemplate(stored, posted))) {
       posted.put(MyApplicationsSettingsService.COMPACT, "true");

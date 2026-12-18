@@ -1534,7 +1534,7 @@ class MyApplicationsSettingsServiceTest {
   void getPickedDisplayStartsAFormerListAnew() {
     Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", COMPACT, "true", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
                                                      RADIUS, "8", APP_COLORS, "true", BORDER, "true", H_ALIGN, "CENTER", V_ALIGN, "CENTER"));
-    cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "SHINE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
+    cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW"));
     assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
     assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "ROW", COLOR, "#AABBCC"), "CARDS"));

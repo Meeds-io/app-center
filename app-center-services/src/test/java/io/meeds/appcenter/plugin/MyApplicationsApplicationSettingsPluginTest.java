@@ -283,7 +283,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(true, settings.get("show_name"));
     assertEquals("#AABBCC", settings.get("color"));
     assertEquals("FILLED", settings.get("style"));
-    assertEquals("NONE", settings.get("hover_effect"));
+    assertEquals("LIFT", settings.get("hover_effect"));
     assertEquals("END", settings.get("h_align"));
     assertEquals("CENTER", settings.get("v_align"));
   }
@@ -677,16 +677,17 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "color", "#AABBCC",
                         "h_align", "END"));
     verify(applicationSettingsService).updatePreferences(context,
-                                                         Map.of("maxAppsToList", "10",
-                                                                "listingMode", "SELECTED",
-                                                                "applicationIds", "1,2",
-                                                                "showHeader", "false",
-                                                                "iconSize", "20",
-                                                                "color", "#AABBCC",
-                                                                "style", "OUTLINE",
-                                                                "listInRow", "true",
-                                                                "compact", "true",
-                                                                "hAlign", "END"));
+                                                         Map.ofEntries(Map.entry("maxAppsToList", "10"),
+                                                                      Map.entry("listingMode", "SELECTED"),
+                                                                      Map.entry("applicationIds", "1,2"),
+                                                                      Map.entry("showHeader", "false"),
+                                                                      Map.entry("iconSize", "20"),
+                                                                      Map.entry("color", "#AABBCC"),
+                                                                      Map.entry("style", "OUTLINE"),
+                                                                      Map.entry("listInRow", "true"),
+                                                                      Map.entry("compact", "true"),
+                                                                      Map.entry("hoverEffect", "LIFT"),
+                                                                      Map.entry("hAlign", "END")));
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
@@ -723,10 +724,10 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext row = context(Map.of("template", "ROW", "outlined", "false"), false);
     plugin.apply(row, Map.of("color", "#AABBCC"));
     verify(applicationSettingsService).updatePreferences(row,
-                                                         Map.of("color", "#AABBCC", "style", "NONE", "listInRow", "true", "compact", "true"));
+                                                         Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "compact", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext wrapped = context(Map.of("template", "ROW"), false);
     plugin.apply(wrapped, Map.of("list_in_row", false));
-    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE"));
+    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE", "hoverEffect", "LIFT"));
     ApplicationSettingsContext sized = context(Map.of("template", "ROW"), false);
     plugin.apply(sized, Map.of("icon_size", 20));
     verify(applicationSettingsService).updatePreferences(sized, Map.of("iconSize", "20"));
