@@ -35,8 +35,9 @@
       bottom>
       <template #activator="{ on }">
         <span
-          :class="bordered ? 'mt-4' : 'mt-2'"
-          class="text-truncate text-color max-width-fit"
+          ref="name"
+          :class="[bordered ? 'mt-4' : 'mt-2', nameOpen ? 'text-truncate-2' : 'text-truncate']"
+          class="text-color max-width-fit"
           v-on="on">
           {{ application.title }}
         </span>
@@ -67,6 +68,10 @@ export default {
       default: false
     },
   },
+  data: () => ({
+    // A name that does not fit on one line opens on two while its app is hovered or focused
+    nameOpen: false,
+  }),
   computed: {
     size() {
       return getCardSize(this.look, this.$itemLook);
@@ -82,6 +87,16 @@ export default {
     },
     shapeLook() {
       return {...this.look, showName: false};
+    },
+  },
+  methods: {
+    // Measured on one line, so that a name that fits keeps it
+    open() {
+      const name = this.$refs.name;
+      this.nameOpen = !!name && name.scrollWidth > name.clientWidth;
+    },
+    close() {
+      this.nameOpen = false;
     },
   },
 };
