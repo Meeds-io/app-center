@@ -61,6 +61,7 @@
       :look="look"
       :own-colors-label="$t('myApplications.appColors.label')"
       :version="version"
+      column-lift
       :disabled="disabled"
       @update="$emit('update-look', $event)" />
     <setting-group
