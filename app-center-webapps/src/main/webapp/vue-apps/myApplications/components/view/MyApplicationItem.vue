@@ -166,6 +166,10 @@ export default {
       return this.$itemLook.getShape(this.look, getAppColor(this.application));
     },
     hoverClass() {
+      // A column offers no hover effect: only a list saved before the looks has Lift, the shadow it cast then
+      if (this.look?.layout === 'COLUMN') {
+        return this.look.hoverEffect === 'LIFT' ? 'hover-lift-shadow' : '';
+      }
       return this.look && this.$itemLook.getHoverClass(this.look);
     },
     // An elevation, 0 included, would replace the light ring of an item, which is a shadow
