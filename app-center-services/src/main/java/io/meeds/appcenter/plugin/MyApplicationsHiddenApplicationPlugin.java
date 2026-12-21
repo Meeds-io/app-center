@@ -25,6 +25,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import org.exoplatform.portal.config.UserPortalConfigService;
+import org.exoplatform.portal.mop.service.LayoutService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityConstants;
@@ -32,6 +35,7 @@ import org.exoplatform.services.security.IdentityConstants;
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
 import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.utils.PageContentBlockUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.plugin.HiddenApplicationPlugin;
 import io.meeds.social.translation.service.TranslationService;
@@ -58,6 +62,12 @@ public class MyApplicationsHiddenApplicationPlugin implements HiddenApplicationP
   @Autowired
   private ResourceBundleService         resourceBundleService;
 
+  @Autowired
+  private LayoutService                 layoutService;
+
+  @Autowired
+  private UserPortalConfigService       portalConfigService;
+
   @Override
   public String getApplicationType() {
     return MyApplicationsSettingsService.APPLICATION_TYPE;
@@ -69,13 +79,21 @@ public class MyApplicationsHiddenApplicationPlugin implements HiddenApplicationP
     if (setting == null) {
       return null;
     }
-    // A shared-layout or site-layout window is on every page of its site, not
-    // on the page its setting records: it is listed with no page
-    return new HiddenApplication(getApplicationType(),
-                                 name,
-                                 getTitle(name, language),
-                                 isLayoutWindow(name, setting) ? null : setting.getPageReference(),
-                                 myApplicationsSettingsService.isHideAllowed(name));
+    boolean layoutWindow = isLayoutWindow(name, setting);
+    if (layoutWindow && getLayoutWindowPreferences(name, setting) == null) {
+      // Its setting outlives a window removed from the layout it was put in
+      return null;
+    }
+    // A layout window is on every page of its site, not on the page its setting
+    // records: it is listed with no page
+    HiddenApplication application = new HiddenApplication(getApplicationType(),
+                                                          name,
+                                                          getTitle(name, language),
+                                                          layoutWindow ? null : setting.getPageReference(),
+                                                          myApplicationsSettingsService.isHideAllowed(name));
+    // A page window records the page it is put on
+    application.setOwnPage(true);
+    return application;
   }
 
   @Override
@@ -98,6 +116,15 @@ public class MyApplicationsHiddenApplicationPlugin implements HiddenApplicationP
   private boolean isLayoutWindow(String name, CMSSetting setting) {
     return isSharedLayoutWindow(name, setting)
            || myApplicationsSettingsService.isSiteLayoutWindow(name, setting.getPageReference());
+  }
+
+  private Portlet getLayoutWindowPreferences(String name, CMSSetting setting) {
+    return isSharedLayoutWindow(name, setting) ? PageContentBlockUtils.findSharedLayoutWindowPreferences(layoutService,
+                                                                                                         portalConfigService.getMetaPortal(),
+                                                                                                         name)
+                                               : PageContentBlockUtils.findSiteLayoutWindowPreferences(layoutService,
+                                                                                                       setting.getPageReference(),
+                                                                                                       name);
   }
 
   private String getTitle(String name, String language) {
