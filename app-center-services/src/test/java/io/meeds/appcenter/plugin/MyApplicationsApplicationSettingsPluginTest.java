@@ -727,7 +727,7 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                          Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext wrapped = context(Map.of("template", "ROW"), false);
     plugin.apply(wrapped, Map.of("list_in_row", false));
-    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE", "hoverEffect", "LIFT"));
+    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE", "hoverEffect", "LIFT", "color", "#00000000"));
     ApplicationSettingsContext sized = context(Map.of("template", "ROW"), false);
     plugin.apply(sized, Map.of("icon_size", 20));
     verify(applicationSettingsService).updatePreferences(sized, Map.of("iconSize", "20"));

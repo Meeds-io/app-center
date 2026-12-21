@@ -269,7 +269,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_ROW)
                                   + " in ROW and "
                                   + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_COLUMN)
-                                  + " in COLUMN, hover_effect NONE, style FILLED in CARDS and NONE elsewhere. The first change of a"
+                                  + " in COLUMN, hover_effect SHINE in CARDS and NONE elsewhere, style FILLED in CARDS and NONE elsewhere. The first change of a"
                                   + " list made before these options also sets radius "
                                   + MyApplicationsSettingsService.NEW_LIST_RADIUS
                                   + ", border, app_colors and list_in_row true, show_see_more false, h_align and v_align CENTER"));
