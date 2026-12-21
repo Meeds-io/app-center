@@ -109,6 +109,7 @@ public class MyApplicationsPortlet extends CMSPortlet {
     } catch (IllegalArgumentException e) {
       throw new PortletException("Settings refused: " + e.getMessage(), e);
     }
+    MyApplicationsSettingsService.keepFormerStyle(getStoredValues(preferences), settings);
     for (Map.Entry<String, String> setting : settings.entrySet()) {
       preferences.setValue(setting.getKey(), setting.getValue());
     }
@@ -296,6 +297,16 @@ public class MyApplicationsPortlet extends CMSPortlet {
     List<UIPortlet> windows = new ArrayList<>();
     uiPage.findComponentOfType(windows, UIPortlet.class);
     return windows.stream().map(UIPortlet::getStorageId).filter(Objects::nonNull).toList();
+  }
+
+  private Map<String, String> getStoredValues(PortletPreferences preferences) {
+    Map<String, String> stored = new HashMap<>();
+    preferences.getMap().forEach((name, values) -> {
+      if (values != null && values.length > 0) {
+        stored.put(name, values[0]);
+      }
+    });
+    return stored;
   }
 
   private void setRequestPreference(PortletPreferences preferences, String name, String value) {

@@ -702,12 +702,37 @@ public class MyApplicationsSettingsService {
     }
     boolean cards = TEMPLATE_CARDS.equals(template);
     picked.put(STYLE, cards ? STYLE_FILLED : STYLE_NONE);
-    picked.put(HOVER_EFFECT, HOVER_NONE);
+    picked.put(HOVER_EFFECT, cards ? HOVER_SHINE : HOVER_NONE);
     picked.put(SHOW_ICON, "true");
     picked.put(ICON_SIZE, String.valueOf(getPickedIconSize(template)));
     picked.put(SHOW_NAME, "true");
     picked.put(NAME_POSITION, NAME_BELOW);
     return picked;
+  }
+
+  /**
+   * Leaves the style and the color of a list stored before {@link #STYLE}
+   * unstored while a write sends back the ones it is read with, an empty color
+   * for its no-fill included: the list keeps drawing as before the styles.
+   *
+   * @param stored the window's stored preferences
+   * @param settings the preferences a write stores, changed in place
+   */
+  public static void keepFormerStyle(Map<String, String> stored, Map<String, String> settings) {
+    String template = getTemplate(stored.get(TEMPLATE));
+    if (template == null || readDisplaySetting(STYLE, stored.get(STYLE)) != null
+        || !template.equals(settings.getOrDefault(TEMPLATE, template))) {
+      return;
+    }
+    Map<String, Object> read = getDisplaySettings(stored, template);
+    String readColor = (String) read.get(COLOR);
+    String writtenColor = settings.get(COLOR);
+    boolean sameColor = writtenColor == null || StringUtils.equalsIgnoreCase(writtenColor, readColor)
+                        || writtenColor.isEmpty() && TRANSPARENT_COLOR.equals(readColor);
+    if (StringUtils.equals(settings.getOrDefault(STYLE, (String) read.get(STYLE)), (String) read.get(STYLE)) && sameColor) {
+      settings.remove(STYLE);
+      settings.remove(COLOR);
+    }
   }
 
   public static int getPickedIconSize(String template) {

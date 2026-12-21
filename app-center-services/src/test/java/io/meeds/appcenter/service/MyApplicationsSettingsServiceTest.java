@@ -791,6 +791,35 @@ class MyApplicationsSettingsServiceTest {
    * and every former display keeps its raise on hover
    */
   @Test
+  void keepFormerStyleLeavesTheReadStyleOfAFormerListUnstored() {
+    Map<String, String> outlined = Map.of(TEMPLATE, "ROW", OUTLINED, "true");
+    // Sent back as read, the border color included, or with no color picked
+    for (String color : new String[] { "#00000000", "" }) {
+      Map<String, String> settings = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, color, HOVER_EFFECT, "LIFT"));
+      MyApplicationsSettingsService.keepFormerStyle(outlined, settings);
+      assertFalse(settings.containsKey(STYLE), color);
+      assertFalse(settings.containsKey(COLOR), color);
+      assertEquals("LIFT", settings.get(HOVER_EFFECT));
+    }
+    Map<String, String> picked = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "#AABBCC"));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, picked);
+    assertEquals("#AABBCC", picked.get(COLOR));
+    assertEquals("OUTLINE", picked.get(STYLE));
+
+    Map<String, String> restyled = new HashMap<>(Map.of(STYLE, "FILLED", COLOR, ""));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, restyled);
+    assertEquals("FILLED", restyled.get(STYLE));
+
+    Map<String, String> stored = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, ""));
+    MyApplicationsSettingsService.keepFormerStyle(Map.of(TEMPLATE, "ROW", STYLE, "OUTLINE"), stored);
+    assertEquals("OUTLINE", stored.get(STYLE));
+
+    Map<String, String> otherTemplate = new HashMap<>(Map.of(TEMPLATE, "CARDS", STYLE, "OUTLINE", COLOR, ""));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, otherTemplate);
+    assertEquals("OUTLINE", otherTemplate.get(STYLE));
+  }
+
+  @Test
   void getDisplaySettingsGivesAFormerListItsColorAndHover() {
     for (String template : List.of("ROW", "CARDS", "COLUMN")) {
       Map<String, Object> filled = MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, template, OUTLINED, "false"));
@@ -829,7 +858,7 @@ class MyApplicationsSettingsServiceTest {
   void getPickedDisplayStartsAListWithNoTemplateAnew() {
     Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
                                                      RADIUS, "8", APP_COLORS, "true", BORDER, "true", H_ALIGN, "CENTER", V_ALIGN, "CENTER"));
-    cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
+    cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "SHINE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW"));
     assertEquals(cards, MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
     // No template yet: whatever its settings say, the list was never drawn with them
