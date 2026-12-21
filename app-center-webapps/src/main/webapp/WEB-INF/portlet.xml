@@ -186,6 +186,10 @@
       <name>portlet-edit-dispatched-file-path</name>
       <value>/WEB-INF/jsp/appCenter/appStandaloneViewerEdit.jsp</value>
     </init-param>
+    <init-param>
+      <name>layout-instance-edit-mode</name>
+      <value>false</value>
+    </init-param>
     <supports>
       <mime-type>text/html</mime-type>
       <portlet-mode>edit</portlet-mode>
