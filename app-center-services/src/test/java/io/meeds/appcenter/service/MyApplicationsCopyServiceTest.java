@@ -778,6 +778,40 @@ class MyApplicationsCopyServiceTest {
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), any(), anyBoolean());
   }
 
+  /** A copy carries its source's Allow hiding, even with nothing else to carry */
+  @Test
+  void getCopyPreferencesCarriesTheAllowHidingOfItsSource() {
+    appCenterApplication(2L);
+    when(myApplicationsSettingsService.isHideAllowed(SETTING_NAME)).thenReturn(true);
+
+    ApplicationListCopy listCopy = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME, "2", null), false, USERNAME));
+
+    assertEquals(Boolean.TRUE, listCopy.getHideAllowed());
+    assertTrue(listCopy.getApplications().isEmpty());
+  }
+
+  @Test
+  void consumeCopyAllowsHidingTheCopyOnlyWhenItsSourceDid() throws Exception {
+    ApplicationListCopy hideable = new ApplicationListCopy(null, List.of());
+    hideable.setHideAllowed(true);
+
+    copyService.consumeCopy(OTHER_NAME, payload(null), "");
+    copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(hideable), "");
+
+    verify(myApplicationsSettingsService).setCopyHideAllowed(COPY_NAME, true);
+    verify(myApplicationsSettingsService, never()).setCopyHideAllowed(eq(OTHER_NAME), anyBoolean());
+  }
+
+  @Test
+  void copyListToSettingAllowsHidingTheNewSettingWhenTheSourceDoes() {
+    appCenterApplication(2L);
+    when(myApplicationsSettingsService.isHideAllowed(SETTING_NAME)).thenReturn(true);
+
+    copyService.copyListToSetting(preferences(SETTING_NAME, "2", null), COPY_NAME, USERNAME);
+
+    verify(myApplicationsSettingsService).setCopyHideAllowed(COPY_NAME, true);
+  }
+
   /**
    * Fails the mutant writing the generated name whatever the window holds
    */

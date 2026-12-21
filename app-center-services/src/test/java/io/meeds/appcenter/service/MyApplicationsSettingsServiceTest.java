@@ -762,7 +762,7 @@ class MyApplicationsSettingsServiceTest {
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "LIST")));
     assertNull(MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW"), null));
 
-    assertEquals(lifted(display(false, true, false, 32, true, "", "OUTLINE", "CENTER", "CENTER")),
+    assertEquals(lifted(display(false, true, false, 32, true, "#00000000", "OUTLINE", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW")));
     assertEquals(lifted(display(false, true, true, 45, true, "#00000000", "FILLED", "CENTER", "CENTER")),
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS")));
@@ -786,7 +786,10 @@ class MyApplicationsSettingsServiceTest {
     assertStyle("TINT", false, Map.of(TEMPLATE, "ROW", OUTLINED, "true", STYLE, "TINT", LIST_IN_ROW, "false"));
   }
 
-  /** A former list filled without a color stays unpainted, and every former display keeps its raise on hover */
+  /**
+   * A former list filled or outlined without a color keeps its skin colors,
+   * and every former display keeps its raise on hover
+   */
   @Test
   void getDisplaySettingsGivesAFormerListItsColorAndHover() {
     for (String template : List.of("ROW", "CARDS", "COLUMN")) {
@@ -799,7 +802,10 @@ class MyApplicationsSettingsServiceTest {
     assertEquals("#00000000",
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", OUTLINED, "false")).get(COLOR));
     assertEquals("", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN")).get(COLOR));
-    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "true")).get(COLOR));
+    assertEquals("#00000000", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "true")).get(COLOR));
+    assertEquals("#00000000", MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "COLUMN", OUTLINED, "true")).get(COLOR));
+    assertEquals("#AABBCC",
+                 MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "ROW", OUTLINED, "true", COLOR, "#AABBCC")).get(COLOR));
     assertEquals("NONE",
                  MyApplicationsSettingsService.getDisplaySettings(Map.of(TEMPLATE, "CARDS", HOVER_EFFECT, "NONE"))
                                               .get(HOVER_EFFECT));

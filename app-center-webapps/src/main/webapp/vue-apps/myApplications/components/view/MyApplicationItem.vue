@@ -55,8 +55,7 @@
         ref="shape"
         :application="application"
         :look="look"
-        :preview="preview"
-        :raised="hover && older" />
+        :preview="preview" />
       <my-application-item-face
         v-else-if="look"
         ref="face"

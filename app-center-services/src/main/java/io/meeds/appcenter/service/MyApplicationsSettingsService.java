@@ -310,6 +310,16 @@ public class MyApplicationsSettingsService {
   }
 
   /**
+   * Gives a copy of a window, at its first render, the option its source had
+   *
+   * @param settingName the copy's CMS setting name
+   * @param allowed whether the source window allowed hiding
+   */
+  public void setCopyHideAllowed(String settingName, boolean allowed) {
+    hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, settingName, allowed);
+  }
+
+  /**
    * @param settingName the window's CMS setting name
    * @param username user reading the window
    * @return true when the window allows hiding and the user hid it
@@ -652,8 +662,8 @@ public class MyApplicationsSettingsService {
       if (TEMPLATE_ROW.equals(template)) {
         display.put(LIST_IN_ROW, true);
       }
-      // No fill, as before the styles
-      if (STYLE_FILLED.equals(style) && ((String) display.get(COLOR)).isEmpty()) {
+      // No fill, as before the styles; outlined, the skin's border and icon colors until a color is picked
+      if ((STYLE_FILLED.equals(style) || STYLE_OUTLINE.equals(style)) && ((String) display.get(COLOR)).isEmpty()) {
         display.put(COLOR, TRANSPARENT_COLOR);
       }
       // A former tile cast a shadow on hover, as Lift does

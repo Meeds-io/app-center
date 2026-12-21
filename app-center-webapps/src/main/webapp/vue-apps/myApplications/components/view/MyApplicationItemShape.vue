@@ -22,7 +22,7 @@
 <template>
   <div class="d-flex flex-column align-center full-width">
     <div
-      :class="[shape.classes, hoverClass, raised && 'elevation-2']"
+      :class="[shape.classes, hoverClass]"
       :style="{...shape.style, width: `${size}px`, height: `${size}px`}"
       class="my-application-item-shape position-relative d-flex align-center border-box-sizing flex-shrink-0">
       <my-application-item-content
@@ -60,10 +60,6 @@ export default {
       default: null
     },
     preview: {
-      type: Boolean,
-      default: false
-    },
-    raised: {
       type: Boolean,
       default: false
     },
