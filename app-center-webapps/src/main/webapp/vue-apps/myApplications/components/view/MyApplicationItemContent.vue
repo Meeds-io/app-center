@@ -202,7 +202,7 @@ export default {
         return [lines, this.iconDisplayed && 'ms-2', this.cornerBadge && this.layout === 'COLUMN' && 'me-3'];
       }
       // Centered in a column, a single line is as wide as its text unless bounded by the tile
-      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2', this.look.mobile && 'caption'];
+      return [lines, 'max-width-fit', this.iconDisplayed && 'mt-2', this.look.mobile && 'text-font-small-size'];
     },
   },
   methods: {

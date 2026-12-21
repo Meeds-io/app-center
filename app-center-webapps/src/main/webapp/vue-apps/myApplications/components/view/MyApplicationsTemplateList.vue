@@ -168,7 +168,7 @@ export default {
       return this.display.template === 'COLUMN';
     },
     look() {
-      const look = {...toLook(this.display), defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
+      const look = {...toLook(this.display), defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el), backgroundColor: this.$itemLook.getSkinBackgroundColor(this.$root.$el)};
       return this.$itemLook.toMobileLook(look, this.$vuetify.breakpoint.smAndDown);
     },
     isCards() {

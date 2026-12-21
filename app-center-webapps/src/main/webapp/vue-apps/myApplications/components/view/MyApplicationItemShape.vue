@@ -36,7 +36,7 @@
       <template #activator="{ on }">
         <span
           ref="name"
-          :class="[bordered && !look.mobile ? 'mt-4' : 'mt-2', nameOpen || look.mobile ? 'text-truncate-2' : 'text-truncate', look.mobile && 'caption']"
+          :class="[bordered && !look.mobile ? 'mt-4' : 'mt-2', nameOpen || look.mobile ? 'text-truncate-2' : 'text-truncate', look.mobile && 'text-font-small-size']"
           class="text-color max-width-fit"
           v-on="on">
           {{ application.title }}
