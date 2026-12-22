@@ -169,7 +169,7 @@ export default {
     },
     look() {
       const look = {...toLook(this.display), defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el), backgroundColor: this.$itemLook.getSkinBackgroundColor(this.$root.$el)};
-      return this.$itemLook.toMobileLook(look, this.$vuetify.breakpoint.smAndDown);
+      return this.$itemLook.toMobileLook(look, this.$itemLook.isMobileWidth(this.$vuetify.breakpoint.width));
     },
     isCards() {
       return this.display.template === 'CARDS';
