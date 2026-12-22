@@ -25,9 +25,14 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -245,7 +250,7 @@ public class ApplicationCenterStorage {
     applicationDAO.delete(applicationEntity);
   }
 
-  @Cacheable("app-center.application")
+  @Cacheable(value = "app-center.application", sync = true)
   public Application getApplication(long applicationId) {
     ApplicationEntity applicationEntity = applicationDAO.findById(applicationId).orElse(null);
     return toDTO(applicationEntity);
@@ -334,21 +339,32 @@ public class ApplicationCenterStorage {
                          .toList();
   }
 
-  public boolean isFavoriteApplication(Long applicationId, String username) {
-    if (applicationId == null || applicationId <= 0) {
-      throw new IllegalArgumentException(APPLICATION_ID_IS_MANDATORY_MESSAGE);
-    }
+  /**
+   * Tells which of the given applications are favorites of the user, reading
+   * the user's entries once: the flag of the stored entry and, without an entry
+   * or a flag, whether the application is a default one.
+   *
+   * @param applications the applications to check
+   * @param username the user
+   * @return the ids of the favorite ones, never null
+   */
+  public Set<Long> getFavoriteApplicationIds(List<Application> applications, String username) {
     if (StringUtils.isBlank(username)) {
       throw new IllegalArgumentException(USERNAME_IS_MANDATORY_MESSAGE);
     }
-    FavoriteApplicationEntity applicationFavorite = favoriteApplicationDAO.getFavoriteAppByUserNameAndAppId(applicationId,
-                                                                                                            username);
-    if (applicationFavorite != null) {
-      return applicationFavorite.getFavorite().booleanValue();
-    } else {
-      ApplicationEntity applicationEntity = applicationDAO.findById(applicationId).orElse(null);
-      return applicationEntity != null && applicationEntity.isDefault();
+    if (CollectionUtils.isEmpty(applications)) {
+      return Collections.emptySet();
     }
+    Map<Long, Boolean> storedFlags = new HashMap<>();
+    favoriteApplicationDAO.getFavoriteFlags(username, applications.stream().map(Application::getId).toList())
+                          .forEach(row -> storedFlags.put((Long) row[0], (Boolean) row[1]));
+    return applications.stream()
+                       .filter(application -> {
+                         Boolean storedFlag = storedFlags.get(application.getId());
+                         return storedFlag == null ? application.isDefault() : storedFlag.booleanValue();
+                       })
+                       .map(Application::getId)
+                       .collect(Collectors.toSet());
   }
 
   public long countFavorites(String username) {
@@ -399,12 +415,18 @@ public class ApplicationCenterStorage {
     return StringUtils.isBlank(keyword) ? applicationDAO.getApplicationIds() : applicationDAO.getApplicationIds(keyword);
   }
 
+  /**
+   * @param keyword matched in title and url, all applications when blank
+   * @return copies of the cached applications, which the caller may decorate,
+   *         sorted by title
+   */
   public List<Application> getApplications(String keyword) {
     List<Long> applicationIds = StringUtils.isBlank(keyword) ? applicationDAO.getApplicationIds() :
                                                              applicationDAO.getApplicationIds(keyword);
     return applicationIds.stream()
-                         .map(this::getApplication)
+                         .map(self::getApplication)
                          .filter(Objects::nonNull)
+                         .map(Application::new)
                          .toList();
   }
 
@@ -563,7 +585,7 @@ public class ApplicationCenterStorage {
   }
 
   private UserApplication toUserApplicationDTO(Long applicationId) {
-    Application application = getApplication(applicationId);
+    Application application = self.getApplication(applicationId);
     return application == null ? null : new UserApplication(application);
   }
 
