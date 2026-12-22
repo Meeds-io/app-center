@@ -55,6 +55,7 @@ import java.util.ListResourceBundle;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -489,6 +490,35 @@ public class ApplicationCenterServiceTest {
     application.setMandatory(false);
     applicationCenterService.updateFavoriteApplicationsOrder(List.of(new ApplicationOrder(ID, 1L)), ADMIN_USERNAME);
     verify(appCenterStorage).addApplicationToUserFavorite(ID, ADMIN_USERNAME);
+  }
+
+  /**
+   * Fails on a favorite or a category read per listed application
+   */
+  @Test
+  void getActiveApplicationsReadsTheFavoritesAndCategoriesOnceForTheList() {
+    List<Application> applications = List.of(application(1L), application(2L), application(3L));
+    when(appCenterStorage.getApplications(null)).thenReturn(applications);
+    when(appCenterStorage.getFavoriteApplicationIds(applications, ADMIN_USERNAME)).thenReturn(Set.of(2L));
+    when(categoryLinkService.getLinkedIds(ApplicationCategoryPlugin.OBJECT_TYPE,
+                                          List.of("1", "2", "3"))).thenReturn(Map.of("1", List.of(30L, 20L, 10L),
+                                                                                     "3", List.of(40L)));
+
+    List<Application> listed = applicationCenterService.getActiveApplications(0, 0, null, ADMIN_USERNAME).getApplications();
+
+    assertEquals(List.of(1L, 2L, 3L), listed.stream().map(Application::getId).toList());
+    assertEquals(List.of(false, true, false), listed.stream().map(app -> ((UserApplication) app).isFavorite()).toList());
+    assertEquals(List.of(List.of(30L, 20L, 10L), List.of(), List.of(40L)),
+                 listed.stream().map(Application::getCategoryIds).toList());
+    verify(appCenterStorage, times(1)).getFavoriteApplicationIds(any(), any());
+    verify(categoryLinkService, times(1)).getLinkedIds(anyString(), any());
+    verify(categoryLinkService, never()).getLinkedIds(any(CategoryObject.class));
+  }
+
+  @Test
+  void getActiveApplicationsReadsNoCategoryForAnEmptyList() {
+    applicationCenterService.getActiveApplications(0, 0, null, ADMIN_USERNAME);
+    verify(categoryLinkService, never()).getLinkedIds(anyString(), any());
   }
 
   @Test

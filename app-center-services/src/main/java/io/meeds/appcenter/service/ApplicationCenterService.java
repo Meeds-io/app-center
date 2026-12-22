@@ -1034,11 +1034,11 @@ public class ApplicationCenterService {
                                  .limit(limit)
                                  .toList();
     }
+    Set<Long> favoriteIds = appCenterStorage.getFavoriteApplicationIds(applications, username);
     applications = applications.stream()
                                .map(app -> {
                                  UserApplication applicationFavorite = new UserApplication(app);
-                                 applicationFavorite.setFavorite(appCenterStorage.isFavoriteApplication(applicationFavorite.getId(),
-                                                                                                        username));
+                                 applicationFavorite.setFavorite(favoriteIds.contains(applicationFavorite.getId()));
                                  return (Application) applicationFavorite;
                                })
                                .toList();
@@ -2487,8 +2487,16 @@ public class ApplicationCenterService {
     }
   }
 
+  /**
+   * Sets each application's categories from one read for the whole list.
+   */
   private void setApplicationCategories(List<Application> applications) {
-    applications.forEach(this::setApplicationCategories);
+    if (applications.isEmpty()) {
+      return;
+    }
+    Map<Long, List<Long>> categoryIds = getApplicationCategoryIds(applications.stream().map(Application::getId).toList());
+    applications.forEach(application -> application.setCategoryIds(new ArrayList<>(categoryIds.getOrDefault(application.getId(),
+                                                                                                            Collections.emptyList()))));
   }
 
   /**
@@ -2499,13 +2507,6 @@ public class ApplicationCenterService {
    */
   private void setApplicationBadges(List<Application> applications) {
     applications.forEach(application -> application.setBadgeName(badgePluginRegistry.resolveBadgeName(application)));
-  }
-
-  private void setApplicationCategories(Application application) {
-    List<Long> categoryIds = getCategoryLinkService().getLinkedIds(new CategoryObject(ApplicationCategoryPlugin.OBJECT_TYPE,
-                                                                                      String.valueOf(application.getId()),
-                                                                                      0));
-    application.setCategoryIds(categoryIds);
   }
 
   private void setApplicationLabels(Application application, Locale locale) {
