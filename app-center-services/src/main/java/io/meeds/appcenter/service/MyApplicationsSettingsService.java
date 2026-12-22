@@ -675,7 +675,7 @@ public class MyApplicationsSettingsService {
   /**
    * The settings a list takes when its template is picked, as the drawer does:
    * social's ItemLook.js#pickLayout, a list that had no template starting as
-   * a new one, with no 'see more'.
+   * a new one but for its header and its 'see more', which it always showed.
    *
    * @param preferences the window's preferences
    * @param template the template picked
@@ -685,7 +685,7 @@ public class MyApplicationsSettingsService {
     Map<String, String> picked = new LinkedHashMap<>();
     picked.put(TEMPLATE, template);
     if (getTemplate(preferences.get(TEMPLATE)) == null) {
-      picked.put(SHOW_SEE_MORE, "false");
+      picked.put(SHOW_SEE_MORE, "true");
       picked.put(LIST_IN_ROW, "true");
       picked.put(RADIUS, NEW_LIST_RADIUS);
       picked.put(APP_COLORS, "true");

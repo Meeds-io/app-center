@@ -255,19 +255,18 @@ export default {
     updateLook(values) {
       this.display = toDisplaySettings({...toLook(this.display), ...values});
     },
-    // A list with no template starts as a new one, with no header; a template visited gets its own header back.
+    // A list with no template starts as a new one but keeps its header and its See All, which it always showed;
+    // a template visited gets its own header back.
     // The drawer offers no alignment for a column, as the server's getPickedDisplay
     selectTemplate(template) {
       const look = toLook(this.display);
       const visited = this.visitedLooks[template];
-      const picked = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: false});
+      const picked = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: true});
       if (look) {
         this.visitedLooks[look.layout] = {...look, showHeader: this.showHeader};
       }
       if (visited) {
         this.showHeader = visited.showHeader;
-      } else if (!look) {
-        this.showHeader = false;
       }
       this.display = toDisplaySettings(template === 'COLUMN' ? {...picked, hAlign: 'START', vAlign: 'CENTER'} : picked);
       this.displayVersion++;

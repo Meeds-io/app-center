@@ -103,6 +103,14 @@ class MyApplicationsGalleryLookUpgradePluginTest {
     assertEquals("CARDS", toMap(shortcuts.getPreferences()).get("template"));
   }
 
+  /** A list added from the gallery is new: no header and no See All, which a list with no template keeps on its first pick */
+  @Test
+  void theGalleryEntryStartsWithNoHeaderAndNoSeeAll() {
+    Map<String, String> preferences = toMap(MyApplicationsGalleryLookUpgradePlugin.getGalleryPreferences());
+    assertEquals("false", preferences.get("showHeader"));
+    assertEquals("false", preferences.get("showSeeMore"));
+  }
+
   @Test
   void upgradeTheImportedEntryWithItsShippedPreferences() throws Exception {
     PortletInstance withEmptyList = shortcutsEntry(7, new ArrayList<>());

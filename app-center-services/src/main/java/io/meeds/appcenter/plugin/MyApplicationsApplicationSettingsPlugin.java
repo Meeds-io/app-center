@@ -272,7 +272,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " in COLUMN, hover_effect SHINE in CARDS and NONE elsewhere, style FILLED in CARDS and NONE elsewhere. The first change of a"
                                   + " list made before these options also sets radius "
                                   + MyApplicationsSettingsService.NEW_LIST_RADIUS
-                                  + ", border, app_colors and list_in_row true, show_see_more false, h_align and v_align CENTER"));
+                                  + ", border, app_colors, list_in_row and show_see_more true, h_align and v_align CENTER, and keeps show_header"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS and ROW templates only: true keeps the apps on one line, which scrolls; false wraps them"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));

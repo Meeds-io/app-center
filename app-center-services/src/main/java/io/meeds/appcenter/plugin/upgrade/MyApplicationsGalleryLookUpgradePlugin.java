@@ -19,6 +19,7 @@
 package io.meeds.appcenter.plugin.upgrade;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -75,10 +76,13 @@ public class MyApplicationsGalleryLookUpgradePlugin extends UpgradeProductPlugin
    *         header
    */
   public static List<PortletInstancePreference> getGalleryPreferences() {
+    Map<String, String> picked = new LinkedHashMap<>(MyApplicationsSettingsService.getPickedDisplay(Map.of(),
+                                                                                                    MyApplicationsSettingsService.TEMPLATE_CARDS));
+    // A list with no template keeps its 'see more' on its first pick, a new one starts without
+    picked.put(MyApplicationsSettingsService.SHOW_SEE_MORE, "false");
+    picked.put(MyApplicationsSettingsService.SHOW_HEADER, "false");
     List<PortletInstancePreference> preferences = new ArrayList<>();
-    MyApplicationsSettingsService.getPickedDisplay(Map.of(), MyApplicationsSettingsService.TEMPLATE_CARDS)
-                                 .forEach((name, value) -> preferences.add(new PortletInstancePreference(name, value)));
-    preferences.add(new PortletInstancePreference(MyApplicationsSettingsService.SHOW_HEADER, "false"));
+    picked.forEach((name, value) -> preferences.add(new PortletInstancePreference(name, value)));
     return preferences;
   }
 

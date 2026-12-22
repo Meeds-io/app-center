@@ -863,7 +863,7 @@ class MyApplicationsSettingsServiceTest {
 
   @Test
   void getPickedDisplayStartsAListWithNoTemplateAnew() {
-    Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", SHOW_SEE_MORE, "false", LIST_IN_ROW, "true",
+    Map<String, String> cards = new HashMap<>(Map.of(TEMPLATE, "CARDS", SHOW_SEE_MORE, "true", LIST_IN_ROW, "true",
                                                      RADIUS, "8", APP_COLORS, "true", BORDER, "true", H_ALIGN, "CENTER", V_ALIGN, "CENTER"));
     cards.putAll(Map.of(STYLE, "FILLED", HOVER_EFFECT, "SHINE", SHOW_ICON, "true", ICON_SIZE, "26", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW"));
@@ -894,6 +894,7 @@ class MyApplicationsSettingsServiceTest {
       preferences.put(preference.group(1), preference.group(2));
     }
     Map<String, String> expected = new HashMap<>(MyApplicationsSettingsService.getPickedDisplay(Map.of(), "CARDS"));
+    expected.put(SHOW_SEE_MORE, "false");
     expected.put(SHOW_HEADER, "false");
     assertEquals(expected, preferences);
   }
