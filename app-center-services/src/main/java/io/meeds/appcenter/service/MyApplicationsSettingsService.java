@@ -731,7 +731,8 @@ public class MyApplicationsSettingsService {
                         || writtenColor.isEmpty() && TRANSPARENT_COLOR.equals(readColor);
     // The read forces LIST_IN_ROW on a former Row list: a write turning it off needs the stored style
     Object writtenListInRow = readDisplaySetting(LIST_IN_ROW, settings.get(LIST_IN_ROW));
-    boolean sameListInRow = writtenListInRow == null || writtenListInRow.equals(read.get(LIST_IN_ROW));
+    boolean sameListInRow = !TEMPLATE_ROW.equals(template) || writtenListInRow == null
+                            || writtenListInRow.equals(read.get(LIST_IN_ROW));
     if (StringUtils.equals(settings.getOrDefault(STYLE, (String) read.get(STYLE)), (String) read.get(STYLE)) && sameColor
         && sameListInRow) {
       settings.remove(STYLE);
