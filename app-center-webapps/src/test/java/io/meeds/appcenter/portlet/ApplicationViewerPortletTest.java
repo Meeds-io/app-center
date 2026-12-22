@@ -260,14 +260,35 @@ class ApplicationViewerPortletTest {
    */
   @Test
   void theViewerIsEditableAndStyledInTheLayoutEditor() throws Exception {
-    String descriptor = Files.readString(Path.of("src/main/webapp/WEB-INF/portlet.xml"), StandardCharsets.UTF_8);
-    int start = descriptor.indexOf("<portlet-name>AppCenterStandaloneViewer</portlet-name>");
-    String viewer = descriptor.substring(start, descriptor.indexOf("</portlet>", start));
+    String viewer = readViewerDescriptor();
     assertTrue(viewer.contains("<portlet-class>io.meeds.appcenter.portlet.ApplicationViewerPortlet</portlet-class>"));
     assertTrue(viewer.contains("<portlet-mode>edit</portlet-mode>"));
     assertTrue(viewer.contains("<value>" + VIEW_PATH + "</value>"));
     assertTrue(viewer.contains("<value>" + EDIT_PATH + "</value>"));
     assertFalse(viewer.contains("no-layout-style"));
+  }
+
+  /**
+   * The form writes through the preferences of a window stored in the page it
+   * renders in. An instance edited in the Portlets administration renders in the
+   * portlet viewer page, whose stored layout holds no such window, and a window
+   * placed in a site layout belongs to no page: the Portlets administration and
+   * the site layout editor withhold the form from the viewer, while the page
+   * editor keeps it (the EDIT mode stays supported, above). The parameter is
+   * read by {@code io.meeds.layout.storage.PortletStorage#toPortletDescriptor}
+   * (layout)
+   */
+  @Test
+  void thePortletsAdministrationDoesNotOfferTheEditForm() throws Exception {
+    String viewer = readViewerDescriptor();
+    assertTrue(viewer.replaceAll("\\s+", "").contains("<init-param><name>layout-instance-edit-mode</name><value>false</value></init-param>"));
+    assertTrue(viewer.contains("<portlet-mode>edit</portlet-mode>"));
+  }
+
+  private static String readViewerDescriptor() throws Exception {
+    String descriptor = Files.readString(Path.of("src/main/webapp/WEB-INF/portlet.xml"), StandardCharsets.UTF_8);
+    int start = descriptor.indexOf("<portlet-name>AppCenterStandaloneViewer</portlet-name>");
+    return descriptor.substring(start, descriptor.indexOf("</portlet>", start));
   }
 
   private static String read(String jspName) throws Exception {
