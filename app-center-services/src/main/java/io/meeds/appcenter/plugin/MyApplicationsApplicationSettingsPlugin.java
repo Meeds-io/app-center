@@ -636,11 +636,18 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
    */
   private void putFormerStyle(Map<String, String> stored, Map<String, Object> display, Map<String, String> posted) {
     if (MyApplicationsSettingsService.getStyle(stored.get(MyApplicationsSettingsService.STYLE)) == null) {
-      posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
+      boolean noColor = MyApplicationsSettingsService.TRANSPARENT_COLOR.equals(display.get(MyApplicationsSettingsService.COLOR));
+      // An outlined list with no color is told by its unstored style, kept while a write leaves both as read
+      boolean keepsMarker = noColor && MyApplicationsSettingsService.STYLE_OUTLINE.equals(display.get(MyApplicationsSettingsService.STYLE))
+                            && !posted.containsKey(MyApplicationsSettingsService.STYLE)
+                            && !posted.containsKey(MyApplicationsSettingsService.COLOR);
+      if (!keepsMarker) {
+        posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
+      }
       posted.putIfAbsent(MyApplicationsSettingsService.LIST_IN_ROW,
                          String.valueOf(display.get(MyApplicationsSettingsService.LIST_IN_ROW)));
       posted.putIfAbsent(MyApplicationsSettingsService.HOVER_EFFECT, (String) display.get(MyApplicationsSettingsService.HOVER_EFFECT));
-      if (MyApplicationsSettingsService.TRANSPARENT_COLOR.equals(display.get(MyApplicationsSettingsService.COLOR))) {
+      if (noColor && !keepsMarker) {
         posted.putIfAbsent(MyApplicationsSettingsService.COLOR, MyApplicationsSettingsService.TRANSPARENT_COLOR);
       }
     }

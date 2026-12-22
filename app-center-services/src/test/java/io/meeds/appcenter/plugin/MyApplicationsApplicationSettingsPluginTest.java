@@ -727,7 +727,16 @@ class MyApplicationsApplicationSettingsPluginTest {
                                                          Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext wrapped = context(Map.of("template", "ROW"), false);
     plugin.apply(wrapped, Map.of("list_in_row", false));
-    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "style", "OUTLINE", "hoverEffect", "LIFT", "color", "#00000000"));
+    // An outlined list with no color keeps its marker, the unstored style, and so today's look
+    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "hoverEffect", "LIFT"));
+    ApplicationSettingsContext outlinedCards = context(Map.of("template", "CARDS", "outlined", "true"), false);
+    plugin.apply(outlinedCards, Map.of("app_colors", true));
+    verify(applicationSettingsService).updatePreferences(outlinedCards, Map.of("appColors", "true", "listInRow", "true", "hoverEffect", "LIFT"));
+    // A color picked draws it in that color: the style is stored
+    ApplicationSettingsContext colored = context(Map.of("template", "ROW"), false);
+    plugin.apply(colored, Map.of("color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(colored,
+                                                         Map.of("color", "#AABBCC", "style", "OUTLINE", "listInRow", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext sized = context(Map.of("template", "ROW"), false);
     plugin.apply(sized, Map.of("icon_size", 20));
     verify(applicationSettingsService).updatePreferences(sized, Map.of("iconSize", "20"));
