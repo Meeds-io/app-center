@@ -747,6 +747,17 @@ class MyApplicationsSettingsServiceTest {
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), any(), anyBoolean());
   }
 
+  /**
+   * Only 7.2 wrote the key, made of digits: fails the mutant taking the title
+   * of a block whose setting name was typed there
+   */
+  @Test
+  void copyHeaderTitleFromAKeyNotMadeOfDigitsMovesNothing() {
+    settingsService.copyHeaderTitle("Untitled-12-other", PAGE_NAME);
+    settingsService.copyHeaderTitle("42a", PAGE_NAME);
+    verifyNoInteractions(translationService);
+  }
+
   @Test
   void copyHeaderTitleWithBlankKeysDoesNothing() {
     settingsService.copyHeaderTitle(null, PAGE_NAME);
@@ -974,15 +985,35 @@ class MyApplicationsSettingsServiceTest {
   void saveHideAllowedStoresTheOptionForAnEditor() throws Exception {
     when(windowKindService.canEditSettings(SETTING_TYPE, PAGE_NAME, USERNAME)).thenReturn(true);
 
-    settingsService.saveHideAllowed(PAGE_NAME, USERNAME, true);
+    HiddenApplicationService.WindowWrite<RuntimeException> windowWrite = () -> {
+    };
 
-    verify(hiddenApplicationService).setHideAllowed(MyApplicationsSettingsService.APPLICATION_TYPE, PAGE_NAME, true);
+    settingsService.saveHideAllowed(PAGE_NAME, USERNAME, true, windowWrite);
+
+    verify(hiddenApplicationService).setHideAllowed(MyApplicationsSettingsService.APPLICATION_TYPE, PAGE_NAME, true, windowWrite);
   }
 
   @Test
   void saveHideAllowedByANonEditorIsRefused() {
-    assertThrows(IllegalAccessException.class, () -> settingsService.saveHideAllowed(PAGE_NAME, USERNAME, false));
+    assertThrows(IllegalAccessException.class, () -> settingsService.saveHideAllowed(PAGE_NAME, USERNAME, false, () -> {
+    }));
+    verify(hiddenApplicationService, never()).setHideAllowed(anyString(), anyString(), anyBoolean(), any());
     verify(hiddenApplicationService, never()).setHideAllowed(anyString(), anyString(), anyBoolean());
+  }
+
+  /**
+   * Fails the mutant telling the option of a block its viewer cannot see
+   */
+  @Test
+  void isHideAllowedIsToldToAViewerOfTheBlockOnly() {
+    String type = MyApplicationsSettingsService.APPLICATION_TYPE;
+    lenient().when(hiddenApplicationService.isHideAllowed(type, PAGE_NAME)).thenReturn(true);
+    assertFalse(settingsService.isHideAllowed(PAGE_NAME, USERNAME));
+
+    when(hiddenApplicationService.canView(type, PAGE_NAME, USERNAME)).thenReturn(true);
+    assertTrue(settingsService.isHideAllowed(PAGE_NAME, USERNAME));
+    when(hiddenApplicationService.isHideAllowed(type, PAGE_NAME)).thenReturn(false);
+    assertFalse(settingsService.isHideAllowed(PAGE_NAME, USERNAME));
   }
 
   @Test

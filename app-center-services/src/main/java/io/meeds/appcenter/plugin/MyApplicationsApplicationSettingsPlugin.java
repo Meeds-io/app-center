@@ -813,8 +813,9 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
    */
   private Map<String, String> readHeader(Map<String, String> preferences) {
     Map<String, String> header = getLabels(preferences.get(NAME_PREFERENCE));
-    if (header.isEmpty()) {
-      header = getLabels(preferences.get(APPLICATION_ID_PREFERENCE));
+    String legacyHeaderKey = preferences.get(APPLICATION_ID_PREFERENCE);
+    if (header.isEmpty() && MyApplicationsSettingsService.isLegacyHeaderKey(legacyHeaderKey)) {
+      header = getLabels(legacyHeaderKey);
     }
     if (header.isEmpty()) {
       header = getCarriedHeader(preferences);

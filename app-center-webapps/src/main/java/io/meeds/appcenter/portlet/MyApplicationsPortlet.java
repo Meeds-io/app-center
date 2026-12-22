@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,22 +40,32 @@ import javax.portlet.RenderResponse;
 import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.portal.config.model.ApplicationState;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.portal.mop.page.PageKey;
+import org.exoplatform.portal.mop.service.LayoutService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.webui.application.UIPortlet;
 import org.exoplatform.portal.webui.page.UIPage;
+import org.exoplatform.portal.webui.util.Util;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
 
+import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.service.ApplicationCenterService;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
+import io.meeds.social.hidden.service.HiddenApplicationService.WindowWrite;
 import io.meeds.social.portlet.CMSPortlet;
 
 public class MyApplicationsPortlet extends CMSPortlet {
 
   private static final String           APPLICATION_ID = "applicationId";
+
+  private static final String           DRAFT_MARKER   = "_draft_";
 
   private static final Log              LOG            = ExoLogger.getLogger(MyApplicationsPortlet.class);
 
@@ -75,6 +86,11 @@ public class MyApplicationsPortlet extends CMSPortlet {
     if (isDraftSite()) {
       throw new PortletException("Settings are not written on a draft site");
     }
+    UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
+    String storageId = uiPortlet == null ? null : uiPortlet.getStorageId();
+    if (StringUtils.isBlank(storageId)) {
+      throw new PortletException("Settings are written on a saved window only");
+    }
     PortletPreferences preferences = request.getPreferences();
     Map<String, String> parameters = new HashMap<>();
     Enumeration<String> parameterNames = request.getParameterNames();
@@ -82,33 +98,51 @@ public class MyApplicationsPortlet extends CMSPortlet {
       String parameterName = parameterNames.nextElement();
       parameters.put(parameterName, request.getParameter(parameterName));
     }
-    Map<String, String> settings;
     String settingName = preferences.getValue(NAME, null);
     try {
-      settings = getSettingsService().getSettingsToStore(settingName, getCurrentUsername(), parameters);
+      Map<String, String> settings = new LinkedHashMap<>(getSettingsService().getSettingsToStore(settingName,
+                                                                                                  getCurrentUsername(),
+                                                                                                  parameters));
+      MyApplicationsSettingsService.keepFormerStyle(getStoredValues(preferences), settings);
+      // Blanked with the settings: a copy the window still carries would be imported over them
+      settings.put(DATA_INIT_PREFERENCE_NAME, "");
+      WindowWrite<RuntimeException> windowWrite = () -> writeWindowPreferences(storageId, settings);
       if (parameters.containsKey(MyApplicationsSettingsService.ALLOW_HIDE)) {
         getSettingsService().saveHideAllowed(settingName,
                                              getCurrentUsername(),
-                                             Boolean.parseBoolean(parameters.get(MyApplicationsSettingsService.ALLOW_HIDE)));
+                                             Boolean.parseBoolean(parameters.get(MyApplicationsSettingsService.ALLOW_HIDE)),
+                                             windowWrite);
+      } else {
+        windowWrite.write();
       }
     } catch (IllegalAccessException e) {
       throw new PortletException("User is not allowed to edit settings", e);
     } catch (IllegalArgumentException e) {
       throw new PortletException("Settings refused: " + e.getMessage(), e);
     }
-    MyApplicationsSettingsService.keepFormerStyle(getStoredValues(preferences), settings);
-    for (Map.Entry<String, String> setting : settings.entrySet()) {
-      preferences.setValue(setting.getKey(), setting.getValue());
-    }
-    // Stored through the request, whose render then reads it back: a view of
-    // the window read before its copy was consumed would restore the payload
-    preferences.setValue(DATA_INIT_PREFERENCE_NAME, "");
-    preferences.store();
+  }
+
+  /**
+   * Writes the window through the portal's layout service on the action's
+   * thread, so that it joins the hiding service's transaction: the portal's
+   * store after the action would commit on its own
+   */
+  private void writeWindowPreferences(String storageId, Map<String, String> values) {
+    LayoutService layoutService = ExoContainerContext.getService(LayoutService.class);
+    ApplicationState state = layoutService.getApplicationModel(storageId).getState();
+    Portlet stored = layoutService.load(state);
+    Portlet written = stored == null ? new Portlet() : stored;
+    values.forEach((name, value) -> written.setValue(name, value));
+    layoutService.save(state, written);
   }
 
   @Override
   protected boolean canEdit(String name, Identity userAclIdentity) {
+    UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
+    // A window with no storage id, as one of a configured shared layout, is never saved
     return !isDraftSite()
+           && uiPortlet != null
+           && StringUtils.isNotBlank(uiPortlet.getStorageId())
            && getSettingsService().canEditSettings(name, userAclIdentity == null ? null : userAclIdentity.getUserId());
   }
 
@@ -179,20 +213,28 @@ public class MyApplicationsPortlet extends CMSPortlet {
   @Override
   protected void setViewRequestAttributes(String name, RenderRequest request, RenderResponse response) {
     // Read by every render, before the copy of a window's data, which returns early
-    boolean allowHide = getSettingsService().isHideAllowed(name);
+    String username = request.getRemoteUser();
+    boolean allowHide = getSettingsService().isHideAllowed(name, username);
     request.setAttribute(MyApplicationsSettingsService.ALLOW_HIDE, allowHide);
-    request.setAttribute("hidden", allowHide && getSettingsService().isHidden(name, request.getRemoteUser()));
+    request.setAttribute("hidden", allowHide && getSettingsService().isHidden(name, username));
     PortletPreferences preferences = request.getPreferences();
+    UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
     String legacyApplicationId = preferences.getValue(APPLICATION_ID, null);
     if (StringUtils.isNotBlank(legacyApplicationId)) {
+      // Not part of the copy: a list copied on 7.2 keeps its source's name and its title
       getSettingsService().copyHeaderTitle(legacyApplicationId, name);
       savePreference(APPLICATION_ID, "");
     }
-    UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
     if (StringUtils.isBlank(preferences.getValue(DATA_INIT_PREFERENCE_NAME, null))
         || isDraftSite()
         || uiPortlet == null
         || StringUtils.isBlank(uiPortlet.getStorageId())) {
+      return;
+    }
+    if (!isSettingOfWindow(name, uiPortlet)) {
+      // A name recording another page or layout keeps that block as it is
+      savePreference(DATA_INIT_PREFERENCE_NAME, "");
+      setRequestPreference(preferences, DATA_INIT_PREFERENCE_NAME, "");
       return;
     }
     try {
@@ -205,6 +247,41 @@ public class MyApplicationsPortlet extends CMSPortlet {
       }
     } catch (RuntimeException e) {
       LOG.warn("Unable to create the applications the copy {} carries", name, e);
+    }
+  }
+
+  /**
+   * @return whether the setting a window's name records is one of the
+   *         window's own kind and place: for a page window, the rendered page,
+   *         a draft counting as its page; for a section-template draft window,
+   *         its draft page itself; for a site-layout window, a page of the
+   *         site whose layout holds it, a draft site counting as its live site
+   */
+  private boolean isSettingOfWindow(String name, UIPortlet uiPortlet) {
+    CMSSetting setting = uiPortlet == null ? null : getSettingsService().getSetting(name);
+    UIPage uiPage = Util.getUIPage();
+    if (setting == null || uiPage == null) {
+      return false;
+    }
+    WindowKind windowKind = getWindowKind(uiPortlet);
+    // A page window could name a site-layout block first rendered on the same page
+    if (getWindowKindService().getWindowKind(name) != windowKind) {
+      return false;
+    }
+    String pageReference = getKindPageReference(name, StringUtils.substringBefore(uiPage.getPageId(), DRAFT_MARKER), uiPortlet);
+    if (windowKind == WindowKind.SITE_LAYOUT) {
+      SiteKey site = getSiteKey(pageReference);
+      return site != null && site.equals(getLiveSiteKey(getSiteKey(setting.getPageReference())));
+    }
+    return StringUtils.equals(setting.getPageReference(), pageReference);
+  }
+
+  private static SiteKey getSiteKey(String pageReference) {
+    try {
+      return StringUtils.isBlank(pageReference) ? null : PageKey.parse(pageReference).getSite();
+    } catch (RuntimeException e) {
+      // The shared-layout reference names no page
+      return null;
     }
   }
 

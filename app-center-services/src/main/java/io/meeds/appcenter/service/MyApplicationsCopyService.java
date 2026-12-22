@@ -399,7 +399,7 @@ public class MyApplicationsCopyService {
     Map<String, String> headerTitles = getLabels(MyApplicationsSettingsService.SETTING_TYPE,
                                                  settingName,
                                                  MyApplicationsSettingsService.HEADER_TITLE_FIELD);
-    if (headerTitles.isEmpty() && StringUtils.isNotBlank(legacyHeaderKey)) {
+    if (headerTitles.isEmpty() && MyApplicationsSettingsService.isLegacyHeaderKey(legacyHeaderKey)) {
       headerTitles = getLabels(MyApplicationsSettingsService.SETTING_TYPE,
                                legacyHeaderKey,
                                MyApplicationsSettingsService.HEADER_TITLE_FIELD);

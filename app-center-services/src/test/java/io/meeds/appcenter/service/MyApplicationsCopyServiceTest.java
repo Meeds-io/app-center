@@ -177,7 +177,7 @@ class MyApplicationsCopyServiceTest {
     lenient().when(applicationCenterService.isShown(any(), any(), any(), anyBoolean())).thenCallRealMethod();
     // The settings service's own way to tell a shared-layout window and a
     // site-layout window, which read the setting name and its page only
-    ReflectionTestUtils.setField(myApplicationsSettingsService, "windowKindService", new WindowKindServiceImpl(null, null, null, null));
+    ReflectionTestUtils.setField(myApplicationsSettingsService, "windowKindService", new WindowKindServiceImpl(null, null, null, null, null));
     lenient().when(myApplicationsSettingsService.isSharedLayoutWindow(any(), any())).thenCallRealMethod();
     lenient().when(myApplicationsSettingsService.isSiteLayoutWindow(any(), any())).thenCallRealMethod();
     // The service is the Spring context's, shared by the tests: no claim
@@ -589,6 +589,22 @@ class MyApplicationsCopyServiceTest {
     assertFalse(copyPreferences.containsKey(APPLICATION_ID_PREFERENCE));
     assertEquals(Map.of("en", "Legacy"),
                  JsonUtils.fromJsonString(copyPreferences.get(DATA_INIT_PREFERENCE), ApplicationListCopy.class).getHeaderTitles());
+  }
+
+  /**
+   * Fails the mutant carrying the title of a block whose setting name was
+   * typed under the former key
+   */
+  @Test
+  void getCopyPreferencesCarriesNoTitleFromAFormerKeyNotMadeOfDigits() throws Exception {
+    givenLabels(HEADER_TYPE, "Untitled-12-other", HEADER_FIELD, Map.of(Locale.ENGLISH, "Other block"));
+    Map<String, String> preferences = preferences(SETTING_NAME, "", null);
+    preferences.put(APPLICATION_ID_PREFERENCE, "Untitled-12-other");
+
+    Map<String, String> copyPreferences = copyService.getCopyPreferences(preferences, false, USERNAME);
+
+    assertFalse(copyPreferences.containsKey(APPLICATION_ID_PREFERENCE));
+    assertFalse(copyPreferences.containsKey(DATA_INIT_PREFERENCE));
   }
 
   @Test

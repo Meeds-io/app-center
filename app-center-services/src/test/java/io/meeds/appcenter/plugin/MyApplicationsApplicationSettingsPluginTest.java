@@ -297,6 +297,11 @@ class MyApplicationsApplicationSettingsPluginTest {
     storedHeader(LEGACY_ID, Map.of(Locale.ENGLISH, "Legacy"));
     assertEquals(Map.of("en", "Legacy"),
                  plugin.read(context(Map.of("name", SETTING_NAME, "applicationId", LEGACY_ID), false)).get("header_title"));
+    // Only 7.2 wrote the key, made of digits: a setting name typed there reads no block's title
+    storedHeader("Untitled-12-other", Map.of(Locale.ENGLISH, "Other block"));
+    assertNotEquals(Map.of("en", "Other block"),
+                    plugin.read(context(Map.of("name", SETTING_NAME, "applicationId", "Untitled-12-other"), false))
+                          .get("header_title"));
     assertEquals(Map.of("fr", "Raccourcis"),
                  plugin.read(context(Map.of("data.init", payload(Map.of("fr", "Raccourcis", "", "x"), 1L)), false))
                        .get("header_title"));

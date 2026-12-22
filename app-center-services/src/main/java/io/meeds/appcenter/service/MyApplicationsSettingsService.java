@@ -50,6 +50,7 @@ import io.meeds.social.cms.model.WindowKind;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.cms.service.WindowKindService;
 import io.meeds.social.hidden.service.HiddenApplicationService;
+import io.meeds.social.hidden.service.HiddenApplicationService.WindowWrite;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 
@@ -282,21 +283,38 @@ public class MyApplicationsSettingsService {
   @Autowired
   private WindowKindService windowKindService;
 
+
   /**
-   * Stores whether each user may hide the window from its page. Turning it
-   * off shows the window again to every user who hid it.
+   * Stores the option and writes the window in one transaction: a failed
+   * window write rolls back the option and the choices a turn off cleared.
    *
    * @param settingName the window's CMS setting name
    * @param username user saving the option
    * @param allowed whether the window allows hiding
+   * @param windowWrite writes the window's preferences
    * @throws IllegalAccessException when the user may not edit the window's
    *           settings
+   * @throws E when the window write fails
    */
-  public void saveHideAllowed(String settingName, String username, boolean allowed) throws IllegalAccessException {
+  public <E extends Exception> void saveHideAllowed(String settingName,
+                                                    String username,
+                                                    boolean allowed,
+                                                    WindowWrite<E> windowWrite) throws IllegalAccessException, E {
     if (!canEditSettings(settingName, username)) {
       throw new IllegalAccessException(String.format("User %s is not allowed to edit settings %s", username, settingName));
     }
-    hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, settingName, allowed);
+    hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, settingName, allowed, windowWrite);
+  }
+
+  /**
+   * @param settingName the window's CMS setting name
+   * @param username user reading the window, null for a guest
+   * @return true when the window allows hiding, told to a viewer of the
+   *         block its setting name records only: a name written by hand may
+   *         record a block the user cannot see
+   */
+  public boolean isHideAllowed(String settingName, String username) {
+    return hiddenApplicationService.canView(APPLICATION_TYPE, settingName, username) && isHideAllowed(settingName);
   }
 
   /**
@@ -811,14 +829,24 @@ public class MyApplicationsSettingsService {
     return Collections.unmodifiableMap(defaults);
   }
 
+  /**
+   * @param key a window's legacy applicationId preference
+   * @return whether it is a key 7.2 wrote, made of digits, whose header title
+   *         a window may take
+   */
+  public static boolean isLegacyHeaderKey(String key) {
+    return StringUtils.isNumeric(key);
+  }
+
   private static boolean isNamedUser(String username) {
     return StringUtils.isNotBlank(username) && !StringUtils.equals(username, IdentityConstants.ANONIM);
   }
 
   /**
-   * Copies the header title, every language, from one key to another when the
-   * latter holds none: from the legacy applicationId key to the setting name,
-   * or from the setting name a window gave up to the one it got. Reads and
+   * Copies the header title, every language, from the legacy applicationId
+   * key to the setting name when the latter holds none, and only from a key
+   * made of digits, the one form 7.2 writes: a setting name typed there gives
+   * no block's title. Reads and
    * writes go through the ACL-free translation API: the copy runs at render,
    * for any viewer.
    *
@@ -826,7 +854,7 @@ public class MyApplicationsSettingsService {
    * @param settingName the window's CMS setting name
    */
   public void copyHeaderTitle(String sourceKey, String settingName) {
-    if (StringUtils.isBlank(sourceKey) || StringUtils.isBlank(settingName)) {
+    if (!isLegacyHeaderKey(sourceKey) || StringUtils.isBlank(settingName)) {
       return;
     }
     try {
