@@ -817,6 +817,15 @@ class MyApplicationsSettingsServiceTest {
     Map<String, String> otherTemplate = new HashMap<>(Map.of(TEMPLATE, "CARDS", STYLE, "OUTLINE", COLOR, ""));
     MyApplicationsSettingsService.keepFormerStyle(outlined, otherTemplate);
     assertEquals("OUTLINE", otherTemplate.get(STYLE));
+
+    // The read forces list in row on a former Row list: turning it off stores the style read
+    Map<String, String> notInRow = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "", LIST_IN_ROW, "false"));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, notInRow);
+    assertEquals("OUTLINE", notInRow.get(STYLE));
+    assertEquals("false", MyApplicationsSettingsService.getDisplaySettings(notInRow, "ROW").get(LIST_IN_ROW).toString());
+    Map<String, String> inRow = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "", LIST_IN_ROW, "true"));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, inRow);
+    assertFalse(inRow.containsKey(STYLE));
   }
 
   @Test
