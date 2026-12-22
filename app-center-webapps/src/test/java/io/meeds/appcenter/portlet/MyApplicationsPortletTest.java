@@ -750,6 +750,25 @@ class MyApplicationsPortletTest {
   }
 
   /**
+   * A site template's layout holds its own site-layout windows: fails the
+   * mutant refusing a site whose type is not portal
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyIntoTheSettingOfATemplatesLayout() throws Exception {
+    givenASiteLayoutWindow();
+    SiteKey template = new SiteKey(SiteType.PORTAL_TEMPLATE, "foo");
+    when(portalRequestContext.getSiteKey()).thenReturn(template);
+    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
+    when(windowKindService.getSettingPageReference(name, PAGE_REFERENCE, template)).thenReturn(new PageKey(template, "home").format());
+    givenTheSettingRecords(name, new PageKey(template, "profile").format());
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+  }
+
+  /**
    * A setting saved on a site's draft names the draft site: fails the mutant
    * comparing the draft site with the published one
    */
