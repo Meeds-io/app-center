@@ -38,7 +38,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -60,7 +59,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -251,158 +249,6 @@ class MyApplicationsPortletTest {
   }
 
   /**
-   * The new name is set on the preferences of the render request, the ones
-   * passed to CMSPortlet#doView, which reads the name from them: fails the
-   * mutant dropping that setValue, where CMSPortlet initializes and renders
-   * the window with the name it gave up. The window's committed name is the
-   * one it gives up, as in production: fails the mutant generating the new
-   * name through generateRandomId, which adopts the committed name and would
-   * keep the copied one
-   */
-  @Test
-  void doViewRendersAWindowWithTheNameItGetsInPlaceOfOneItMustNotKeep() throws Exception {
-    givenAPageWindow();
-    String copiedName = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    lenient().when(copyService.getOrStoreSettingName(eq(STORAGE_ID), any())).thenReturn(copiedName);
-    String newName = "Untitled-12-" + UUID.randomUUID();
-    when(windowKindService.generateSettingName(STORAGE_ID, WindowKind.PAGE)).thenReturn(newName);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(copyService).saveWindowPreference(STORAGE_ID, NAME, newName);
-    verify(settingsService).copyHeaderTitle(copiedName, newName);
-    verify(cmsService).saveSettingName(SETTING_TYPE, newName, PAGE_REFERENCE, SPACE_ID, Long.parseLong(VIEWER_IDENTITY_ID));
-    InOrder inOrder = inOrder(preferences, renderRequest, requestDispatcher);
-    inOrder.verify(preferences).setValue(NAME, newName);
-    inOrder.verify(renderRequest).setAttribute("settingName", newName);
-    inOrder.verify(requestDispatcher).include(renderRequest, renderResponse);
-  }
-
-  @Test
-  void doViewKeepsTheNameOfAWindowThatKeepsIt() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(eq(name),
-                                          eq(STORAGE_ID),
-                                          eq(WindowKind.PAGE),
-                                          eq(PAGE_REFERENCE),
-                                          any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(copyService, never()).saveWindowPreference(any(), any(), any());
-    verify(windowKindService, never()).generateSettingName(anyString(), any());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  @Test
-  void doViewChecksTheNameOfAWindowByItsKind() throws Exception {
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(eq(name), eq(STORAGE_ID), any(), eq(PAGE_REFERENCE), any()))
-                                                                                                                  .thenReturn(true);
-
-    givenAPageWindow();
-    portlet.doView(renderRequest, renderResponse);
-    givenASiteLayoutWindow();
-    portlet.doView(renderRequest, renderResponse);
-    givenASharedLayoutWindow();
-    portlet.doView(renderRequest, renderResponse);
-
-    InOrder inOrder = inOrder(settingsService);
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.PAGE), any(), any());
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.SITE_LAYOUT), any(), any());
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.SHARED_LAYOUT), any(), any());
-  }
-
-  /**
-   * Fails the mutant dropping the scan of the site layout: a site-layout
-   * window would keep a name another window of the site layout carries
-   */
-  @Test
-  void doViewComparesASiteLayoutWindowWithTheOtherWindowsOfTheSiteAndOfThePage() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-99-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-    givenTheWindows(uiPortal, window(STORAGE_ID, name), window("13", "site-window"), window("14", null));
-    givenTheWindows(uiPage, window("15", "page-window"));
-
-    portlet.doView(renderRequest, renderResponse);
-
-    assertEquals(List.of("site-window", "page-window"), List.copyOf(otherWindowNames(name, WindowKind.SITE_LAYOUT)));
-  }
-
-  @Test
-  void doViewComparesAPageWindowWithTheOtherWindowsOfThePageOnly() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-    lenient().doAnswer(invocation -> {
-      invocation.<List<UIPortlet>> getArgument(0).add(window("13", "site-window"));
-      return null;
-    }).when(uiPortal).findComponentOfType(any(), eq(UIPortlet.class));
-    givenTheWindows(uiPage, window(STORAGE_ID, name), window("15", "page-window"));
-
-    portlet.doView(renderRequest, renderResponse);
-
-    assertEquals(List.of("page-window"), List.copyOf(otherWindowNames(name, WindowKind.PAGE)));
-  }
-
-  @Test
-  void doViewNeverChecksTheNameOnADraftSite() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(portalRequestContext.isDraftSite()).thenReturn(true);
-    // Were the name checked, it would be kept: the verification below is what fails
-    lenient().when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  @Test
-  void doViewNeverChecksAWindowWithoutStorageId() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPortlet.getStorageId()).thenReturn(null);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  /**
-   * A configured shared layout gives its windows no storage id, so their names
-   * must be configured: fails the mutant checking such a window, whose new
-   * name could not be stored
-   */
-  @Test
-  void doViewLeavesAWindowOfAConfiguredSharedLayoutWithItsConfiguredName() throws Exception {
-    givenASharedLayoutWindow();
-    when(uiPortlet.getStorageId()).thenReturn(null);
-    String name = givenTheWindowCarries("shared-shortcuts");
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    // Were the name checked, it would be kept: the verification below is what fails
-    lenient().when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  /**
    * Fails the mutant marking the name of a window without a storage id, as a
    * window of a configured shared layout: CMSPortlet generates it
    */
@@ -416,19 +262,6 @@ class MyApplicationsPortletTest {
     verify(windowKindService, never()).generateSettingName(any(), any());
     assertTrue(name.startsWith("Untitled-"));
     assertFalse(name.contains("-shared-"));
-  }
-
-  @Test
-  void doViewTakesThePageADraftPageIsADraftOf() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPage.getPageId()).thenReturn(PAGE_REFERENCE + "_draft_john");
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService).keepsSettingName(eq(name), eq(STORAGE_ID), eq(WindowKind.PAGE), eq(PAGE_REFERENCE), any());
   }
 
   @Test
@@ -532,7 +365,6 @@ class MyApplicationsPortletTest {
     String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
     preferenceValues.put("data.init", PAYLOAD);
     when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
 
     portlet.doView(renderRequest, renderResponse);
 
@@ -659,48 +491,6 @@ class MyApplicationsPortletTest {
                                        MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE,
                                        0L,
                                        Long.parseLong(VIEWER_IDENTITY_ID));
-  }
-
-  /**
-   * Fails the mutant taking the requested site as the site of the layout: a
-   * displayed site is rendered with the meta portal's layout
-   */
-  @Test
-  void doViewTakesTheMetaPortalAsTheLayoutSiteOfADisplayedSite() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    PortalConfig displayedSite = new PortalConfig();
-    displayedSite.setDisplayed(true);
-    when(portalRequestContext.getPortalConfig()).thenReturn(displayedSite);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(windowKindService).getSettingPageReference(name, PAGE_REFERENCE, SiteKey.portal("meeds"));
-  }
-
-  /**
-   * Fails the mutant comparing the rendered page: a site-layout window shown
-   * with a page of another site, or under another displayed site, would give
-   * up its name
-   */
-  @Test
-  void doViewChecksTheNameOfAWindowAgainstTheReferenceItsSettingRecords() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-99-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPage.getPageId()).thenReturn("portal::global::activity");
-    when(windowKindService.getSettingPageReference(name, "portal::global::activity", REQUESTED_SITE)).thenReturn("portal::meeds::activity");
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService).keepsSettingName(eq(name),
-                                             eq(STORAGE_ID),
-                                             eq(WindowKind.SITE_LAYOUT),
-                                             eq("portal::meeds::activity"),
-                                             any());
   }
 
   /**
@@ -837,17 +627,6 @@ class MyApplicationsPortletTest {
     }
     lenient().when(window.getPreferences()).thenReturn(windowPreferences);
     return window;
-  }
-
-  @SuppressWarnings("unchecked")
-  private Collection<String> otherWindowNames(String name, WindowKind windowKind) {
-    ArgumentCaptor<Supplier<Collection<String>>> otherWindowNames = ArgumentCaptor.forClass(Supplier.class);
-    verify(settingsService).keepsSettingName(eq(name),
-                                             eq(STORAGE_ID),
-                                             eq(windowKind),
-                                             any(),
-                                             otherWindowNames.capture());
-    return otherWindowNames.getValue().get();
   }
 
   private ActionRequest actionRequest(Map<String, String> parameters) throws Exception {

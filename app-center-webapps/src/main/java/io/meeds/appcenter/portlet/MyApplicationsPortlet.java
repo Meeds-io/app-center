@@ -21,7 +21,6 @@ package io.meeds.appcenter.portlet;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -42,8 +41,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.portal.webui.application.UIPortlet;
 import org.exoplatform.portal.webui.page.UIPage;
-import org.exoplatform.portal.webui.portal.UIPortal;
-import org.exoplatform.portal.webui.util.Util;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.ConversationState;
@@ -59,8 +56,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
 
   private static final String           APPLICATION_ID = "applicationId";
 
-  private static final String           DRAFT_SUFFIX   = "_draft_";
-
   private static final Log              LOG            = ExoLogger.getLogger(MyApplicationsPortlet.class);
 
   private MyApplicationsSettingsService settingsService;
@@ -73,14 +68,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
   public void init(PortletConfig config) throws PortletException {
     super.init(config);
     this.contentType = MyApplicationsSettingsService.SETTING_TYPE;
-  }
-
-  @Override
-  public void doView(RenderRequest request, RenderResponse response) throws PortletException, IOException {
-    // Before the setting name is read: the request preferences are the ones
-    // CMSPortlet reads, so a name set here is the one it initializes
-    checkSettingName(request.getPreferences());
-    super.doView(request, response);
   }
 
   @Override
@@ -222,75 +209,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
   }
 
   /**
-   * Gives a window its own setting name when its preferences carry one it
-   * must not keep, a copy's or a forged one, so that it never acts in the
-   * context of another window's setting: the new name is stored, set on the
-   * request preferences and given the header title of the old one. Nothing is
-   * written on a draft site, where the site layout editor renders the site,
-   * nor for a window without a storage id, as every window of a configured
-   * shared layout, whose name must be configured.
-   */
-  @Override
-  protected void checkSettingName(PortletPreferences preferences) throws PortletException {
-    String name = preferences.getValue(NAME, null);
-    UIPortlet uiPortlet = UIPortlet.getCurrentUIPortlet();
-    UIPage uiPage = Util.getUIPage();
-    if (StringUtils.isBlank(name)
-        || uiPortlet == null
-        || StringUtils.isBlank(uiPortlet.getStorageId())
-        || uiPage == null
-        || isDraftSite()) {
-      return;
-    }
-    WindowKind windowKind = getWindowKind(uiPortlet);
-    if (!getSettingsService().keepsSettingName(name,
-                                               uiPortlet.getStorageId(),
-                                               windowKind,
-                                               getWindowKindService().getSettingPageReference(name,
-                                                                                              getPageReference(uiPage),
-                                                                                              getLayoutSiteKey()),
-                                               () -> getOtherWindowNames(uiPortlet, uiPage, windowKind))) {
-      String newName = generateKindSettingName(uiPortlet);
-      savePreference(NAME, newName);
-      try {
-        preferences.setValue(NAME, newName);
-      } catch (ReadOnlyException e) {
-        throw new PortletException("Unable to rename the setting of the window", e);
-      }
-      getSettingsService().copyHeaderTitle(name, newName);
-    }
-  }
-
-  /**
-   * @return the setting names of the other windows of the page, of the site
-   *         and its page for a site-layout window
-   */
-  private Collection<String> getOtherWindowNames(UIPortlet uiPortlet, UIPage uiPage, WindowKind windowKind) {
-    List<UIPortlet> windows = new ArrayList<>();
-    if (windowKind == WindowKind.SITE_LAYOUT) {
-      UIPortal uiPortal = Util.getUIPortal();
-      if (uiPortal != null) {
-        uiPortal.findComponentOfType(windows, UIPortlet.class);
-      }
-    }
-    uiPage.findComponentOfType(windows, UIPortlet.class);
-    return windows.stream()
-                  .filter(window -> !StringUtils.equals(window.getStorageId(), uiPortlet.getStorageId()))
-                  .map(this::getSettingName)
-                  .filter(Objects::nonNull)
-                  .toList();
-  }
-
-  private String getSettingName(UIPortlet window) {
-    try {
-      return window.getPreferences().getValue(NAME);
-    } catch (Exception e) {
-      LOG.debug("Unable to read the preferences of window {}", window.getStorageId(), e);
-      return null;
-    }
-  }
-
-  /**
    * @return the storage ids of the windows of a page
    */
   private List<String> getWindowStorageIds(UIPage uiPage) {
@@ -315,15 +233,6 @@ public class MyApplicationsPortlet extends CMSPortlet {
     } catch (ReadOnlyException e) {
       LOG.debug("Unable to set preference {} on the rendered window", name, e);
     }
-  }
-
-  /**
-   * @return the page reference CMSPortlet records: a draft page as the page
-   *         it is a draft of
-   */
-  private String getPageReference(UIPage uiPage) {
-    String pageReference = uiPage.getPageId();
-    return StringUtils.contains(pageReference, DRAFT_SUFFIX) ? pageReference.split(DRAFT_SUFFIX)[0] : pageReference;
   }
 
   private String getCurrentUsername() {

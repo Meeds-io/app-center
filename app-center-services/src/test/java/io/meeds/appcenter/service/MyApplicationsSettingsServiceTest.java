@@ -71,14 +71,12 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -1023,15 +1021,12 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void theNamesAndTheContextOfAWindowAreTheWindowKindServices() {
     SiteKey siteKey = SiteKey.portal("classic");
-    Supplier<Collection<String>> others = List::of;
     when(windowKindService.generateSettingName("12", WindowKind.SITE_LAYOUT)).thenReturn(SITE_NAME);
     when(windowKindService.getSettingPageReference(SITE_NAME, PAGE_REFERENCE, siteKey)).thenReturn("portal::classic::home");
     when(windowKindService.getContextSpaceId(SITE_NAME, PAGE_REFERENCE)).thenReturn(5L);
-    when(windowKindService.keepsSettingName(SETTING_TYPE, SITE_NAME, "12", WindowKind.SITE_LAYOUT, PAGE_REFERENCE, others)).thenReturn(true);
 
     assertEquals(SITE_NAME, settingsService.generateSettingName("12", WindowKind.SITE_LAYOUT));
     assertEquals("portal::classic::home", settingsService.getSettingPageReference(SITE_NAME, PAGE_REFERENCE, siteKey));
     assertEquals(5L, settingsService.getContextSpaceId(SITE_NAME, PAGE_REFERENCE));
-    assertTrue(settingsService.keepsSettingName(SITE_NAME, "12", WindowKind.SITE_LAYOUT, PAGE_REFERENCE, others));
   }
 }

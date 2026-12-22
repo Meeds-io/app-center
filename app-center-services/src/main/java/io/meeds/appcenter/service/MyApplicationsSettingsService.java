@@ -19,13 +19,11 @@
 package io.meeds.appcenter.service;
 
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
@@ -910,22 +908,6 @@ public class MyApplicationsSettingsService {
    */
   public String getSettingPageReference(String settingName, String pageReference, SiteKey layoutSite) {
     return windowKindService.getSettingPageReference(settingName, pageReference, layoutSite);
-  }
-
-  /**
-   * @see WindowKindService#keepsSettingName(String, String, String, WindowKind, String, Supplier)
-   */
-  public boolean keepsSettingName(String settingName,
-                                  String storageId,
-                                  WindowKind windowKind,
-                                  String pageReference,
-                                  Supplier<Collection<String>> otherWindowNames) {
-    return windowKindService.keepsSettingName(SETTING_TYPE,
-                                              settingName,
-                                              storageId,
-                                              windowKind,
-                                              pageReference,
-                                              otherWindowNames);
   }
 
   /**
