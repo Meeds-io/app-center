@@ -20,7 +20,7 @@ package io.meeds.appcenter.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -65,7 +65,7 @@ import org.exoplatform.social.metadata.MetadataService;
 import org.exoplatform.social.metadata.model.Metadata;
 import org.exoplatform.social.metadata.model.MetadataType;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.model.Application;
 import io.meeds.appcenter.model.ApplicationCopy;
 import io.meeds.appcenter.model.ApplicationListCopy;
@@ -199,7 +199,12 @@ class MyApplicationsApplicationSettingsPluginTest {
                          "icon_size",
                          "show_name",
                          "color",
-                         "outlined",
+                         "style",
+                         "radius",
+                         "app_colors",
+                         "name_position",
+                         "border",
+                         "hover_effect",
                          "h_align",
                          "v_align"),
                  List.copyOf(properties.keySet()));
@@ -213,7 +218,9 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(100, maxApps.get("maximum"));
     Map<String, Object> iconSize = (Map<String, Object>) properties.get("icon_size");
     assertEquals(12, iconSize.get("minimum"));
-    assertEquals(60, iconSize.get("maximum"));
+    assertEquals(80, iconSize.get("maximum"));
+    assertEquals(List.of("NONE", "FILLED", "TINT", "OUTLINE"), ((Map<String, Object>) properties.get("style")).get("enum"));
+    assertEquals(List.of("NONE", "LIFT", "POP", "SHINE"), ((Map<String, Object>) properties.get("hover_effect")).get("enum"));
     assertEquals("array", ((Map<String, Object>) properties.get("application_ids")).get("type"));
     assertEquals("array", ((Map<String, Object>) properties.get("category_ids")).get("type"));
     assertEquals("string", ((Map<String, Object>) properties.get("color")).get("type"));
@@ -275,7 +282,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(45, settings.get("icon_size"));
     assertEquals(true, settings.get("show_name"));
     assertEquals("#AABBCC", settings.get("color"));
-    assertEquals(false, settings.get("outlined"));
+    assertEquals("FILLED", settings.get("style"));
+    assertEquals("LIFT", settings.get("hover_effect"));
     assertEquals("END", settings.get("h_align"));
     assertEquals("CENTER", settings.get("v_align"));
   }
@@ -289,6 +297,11 @@ class MyApplicationsApplicationSettingsPluginTest {
     storedHeader(LEGACY_ID, Map.of(Locale.ENGLISH, "Legacy"));
     assertEquals(Map.of("en", "Legacy"),
                  plugin.read(context(Map.of("name", SETTING_NAME, "applicationId", LEGACY_ID), false)).get("header_title"));
+    // Only 7.2 wrote the key, made of digits: a setting name typed there reads no block's title
+    storedHeader("Untitled-12-other", Map.of(Locale.ENGLISH, "Other block"));
+    Object otherTitle = plugin.read(context(Map.of("name", SETTING_NAME, "applicationId", "Untitled-12-other"), false))
+                              .get("header_title");
+    assertFalse(Map.of("en", "Other block").equals(otherTitle));
     assertEquals(Map.of("fr", "Raccourcis"),
                  plugin.read(context(Map.of("data.init", payload(Map.of("fr", "Raccourcis", "", "x"), 1L)), false))
                        .get("header_title"));
@@ -321,11 +334,18 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(context, Map.of("template", "List"), "value is not accepted for template");
     assertRefused(context, Map.of("show_icon", "true"), "value is not accepted for show_icon");
     assertRefused(context, Map.of("icon_size", 11), "value is not accepted for icon_size");
-    assertRefused(context, Map.of("icon_size", 61), "value is not accepted for icon_size");
+    assertRefused(context, Map.of("icon_size", 81), "value is not accepted for icon_size");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
     assertRefused(context, Map.of("color", "#ABC"), "value is not accepted for color");
     assertRefused(context, Map.of("color", 0), "value is not accepted for color");
     assertRefused(context, Map.of("h_align", "LEFT"), "value is not accepted for h_align");
+    assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
+    assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
+    assertRefused(context, Map.of("app_colors", "true"), "value is not accepted for app_colors");
+    assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("style", "PLAIN"), "value is not accepted for style");
+    assertRefused(context, Map.of("border", "true"), "value is not accepted for border");
+    assertRefused(context, Map.of("hover_effect", "lift"), "value is not accepted for hover_effect");
     assertRefused(context, Map.of("v_align", true), "value is not accepted for v_align");
     assertRefused(context, Map.of("view_template", "List"), "value is not accepted for view_template");
     assertRefused(context, Map.of("header_title", Map.of("en", "x".repeat(256))), "value is not accepted for header_title");
@@ -342,7 +362,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 1)));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("max_apps_to_list", 100)));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 12, "color", "", "h_align", "START")));
-    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 60, "color", "#aabbccdd", "v_align", "END")));
+    assertDoesNotThrow(() -> plugin.validate(context, Map.of("icon_size", 80, "color", "#aabbccdd", "v_align", "END")));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("header_title", Map.of("en", "x".repeat(255)))));
     assertDoesNotThrow(() -> plugin.validate(context, Map.of("category_ids", List.of(8, "9"))));
   }
@@ -359,7 +379,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertRefused(legacy, Map.of("color", ""), "value is not accepted for color");
     assertDoesNotThrow(() -> plugin.validate(legacy, Map.of("template", "ROW", "show_icon", true)));
     plugin.apply(legacy, Map.of("template", "ROW", "show_icon", true, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(legacy, Map.of("template", "ROW", "showIcon", "true"));
+    verify(applicationSettingsService).updatePreferences(legacy, picked(Map.of(), "ROW", Map.of()));
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
   }
@@ -662,32 +682,156 @@ class MyApplicationsApplicationSettingsPluginTest {
                         "color", "#AABBCC",
                         "h_align", "END"));
     verify(applicationSettingsService).updatePreferences(context,
-                                                         Map.of("maxAppsToList", "10",
-                                                                "listingMode", "SELECTED",
-                                                                "applicationIds", "1,2",
-                                                                "showHeader", "false",
-                                                                "iconSize", "20",
-                                                                "color", "#AABBCC",
-                                                                "hAlign", "END"));
+                                                         Map.ofEntries(Map.entry("maxAppsToList", "10"),
+                                                                      Map.entry("listingMode", "SELECTED"),
+                                                                      Map.entry("applicationIds", "1,2"),
+                                                                      Map.entry("showHeader", "false"),
+                                                                      Map.entry("iconSize", "20"),
+                                                                      Map.entry("color", "#AABBCC"),
+                                                                      Map.entry("style", "OUTLINE"),
+                                                                      Map.entry("listInRow", "true"),
+                                                                      Map.entry("hoverEffect", "LIFT"),
+                                                                      Map.entry("hAlign", "END")));
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
   }
 
+  @Test
+  void testApplyWritesTheCardsLook() throws Exception {
+    ApplicationSettingsContext context = context(Map.of("template", "CARDS"), false);
+    plugin.apply(context,
+                 Map.of("radius", "32",
+                        "icon_size", 26,
+                        "app_colors", true,
+                        "name_position", "BELOW",
+                        "style", "TINT",
+                        "border", true,
+                        "hover_effect", "SHINE"));
+    verify(applicationSettingsService).updatePreferences(context,
+                                                         Map.of("radius", "32",
+                                                                "color", "#00000000",
+                                                                "iconSize", "26",
+                                                                "appColors", "true",
+                                                                "namePosition", "BELOW",
+                                                                "style", "TINT",
+                                                                "listInRow", "true",
+                                                                "border", "true",
+                                                                "hoverEffect", "SHINE"));
+  }
+
   /**
-   * A template change keeps the other display options as stored;
-   * "unchanged" is judged against the defaults of the template the view
-   * will read them with
+   * The style of a list made before the styles is read from its color and its
+   * outline: it is stored along with a change that would move it
    */
   @Test
-  void testTemplateChangeIsComparedAgainstTheNewTemplateDefaults() throws Exception {
-    ApplicationSettingsContext toCards = context(Map.of("template", "ROW"), false);
-    plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
-    verify(applicationSettingsService).updatePreferences(toCards, Map.of("template", "CARDS", "showIcon", "false"));
+  void testApplyKeepsTheStyleAFormerListIsDrawnWith() throws Exception {
+    ApplicationSettingsContext row = context(Map.of("template", "ROW", "outlined", "false"), false);
+    plugin.apply(row, Map.of("color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(row,
+                                                         Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "hoverEffect", "LIFT"));
+    // The read forces list in row while the style is unstored: turning it off stores the style read
+    Map<String, String> outlinedRow = Map.of("template", "ROW");
+    ApplicationSettingsContext wrapped = context(outlinedRow, false);
+    plugin.apply(wrapped, Map.of("list_in_row", false));
+    Map<String, String> unwrapped = Map.of("listInRow", "false", "hoverEffect", "LIFT", "style", "OUTLINE", "color", "#00000000");
+    verify(applicationSettingsService).updatePreferences(wrapped, unwrapped);
+    Map<String, String> readBack = new HashMap<>(outlinedRow);
+    readBack.putAll(unwrapped);
+    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(readBack);
+    assertEquals(false, display.get("listInRow"));
+    assertEquals("OUTLINE", display.get("style"));
+    assertEquals("#00000000", display.get("color"));
+    // List in row is read as stored on other displays: older outlined Cards keep their marker
+    ApplicationSettingsContext outlinedCardsNotInRow = context(Map.of("template", "CARDS", "outlined", "true", "listInRow", "true"), false);
+    plugin.apply(outlinedCardsNotInRow, Map.of("list_in_row", false));
+    verify(applicationSettingsService).updatePreferences(outlinedCardsNotInRow, Map.of("listInRow", "false", "hoverEffect", "LIFT"));
+    // An outlined list with no color keeps its marker, the unstored style, and so today's look
+    ApplicationSettingsContext unchanged = context(outlinedRow, false);
+    plugin.apply(unchanged, Map.of("app_colors", true));
+    verify(applicationSettingsService).updatePreferences(unchanged, Map.of("appColors", "true", "listInRow", "true", "hoverEffect", "LIFT"));
+    ApplicationSettingsContext outlinedCards = context(Map.of("template", "CARDS", "outlined", "true"), false);
+    plugin.apply(outlinedCards, Map.of("app_colors", true));
+    verify(applicationSettingsService).updatePreferences(outlinedCards, Map.of("appColors", "true", "listInRow", "true", "hoverEffect", "LIFT"));
+    // A color picked draws it in that color: the style is stored
+    ApplicationSettingsContext colored = context(Map.of("template", "ROW"), false);
+    plugin.apply(colored, Map.of("color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(colored,
+                                                         Map.of("color", "#AABBCC", "style", "OUTLINE", "listInRow", "true", "hoverEffect", "LIFT"));
+    ApplicationSettingsContext sized = context(Map.of("template", "ROW"), false);
+    plugin.apply(sized, Map.of("icon_size", 20));
+    verify(applicationSettingsService).updatePreferences(sized, Map.of("iconSize", "20"));
+    ApplicationSettingsContext styled = context(Map.of("template", "ROW", "style", "TINT"), false);
+    plugin.apply(styled, Map.of("color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(styled, Map.of("color", "#AABBCC"));
+  }
 
-    ApplicationSettingsContext toColumn = context(Map.of("template", "ROW", "iconSize", "40"), false);
-    plugin.apply(toColumn, Map.of("template", "COLUMN", "show_see_more", true, "h_align", "START", "icon_size", 40));
-    verify(applicationSettingsService).updatePreferences(toColumn, Map.of("template", "COLUMN"));
+  /** A write through the layout tools changes the window's options only: Allow hiding and the users' hidden blocks stay as they are */
+  @Test
+  void testAToolsWriteKeepsTheUsersChoices() throws Exception {
+    ApplicationSettingsContext window = context(Map.of("template", "CARDS", "style", "FILLED"), false);
+    plugin.apply(window, Map.of("show_name", false, "template", "ROW"));
+    verify(applicationSettingsService).updatePreferences(eq(window), any());
+    verify(settingsService, never()).saveHideAllowed(any(), any(), anyBoolean(), any());
+    verify(settingsService, never()).setCopyHideAllowed(any(), anyBoolean());
+  }
+
+  /** A template picked through the tools clears the no-fill a list saved before the styles stores, as the drawer does */
+  @Test
+  void testTemplateChangeClearsTheNoFillOfAFormerList() throws Exception {
+    Map<String, String> stored = Map.of("template", "CARDS", "outlined", "false", "color", "#00000000", "listInRow", "true");
+    ApplicationSettingsContext toRow = context(stored, false);
+    plugin.apply(toRow, Map.of("template", "ROW"));
+    ArgumentCaptor<Map<String, String>> written = ArgumentCaptor.forClass(Map.class);
+    verify(applicationSettingsService).updatePreferences(eq(toRow), written.capture());
+    assertEquals("", written.getValue().get("color"));
+    Map<String, String> readBack = new HashMap<>(stored);
+    readBack.putAll(written.getValue());
+    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(readBack).get("color"));
+
+    // A color given along still wins
+    Map<String, String> storedRound = new HashMap<>(stored);
+    storedRound.put("radius", "0");
+    ApplicationSettingsContext colored = context(storedRound, false);
+    plugin.apply(colored, Map.of("template", "ROW", "color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(eq(colored), written.capture());
+    assertEquals("#AABBCC", written.getValue().get("color"));
+  }
+
+  /** What the change of a template writes, the options given along and the stored values apart */
+  private static Map<String, String> picked(Map<String, String> stored, String template, Map<String, String> given) {
+    Map<String, String> picked = new HashMap<>(MyApplicationsSettingsService.getPickedDisplay(stored, template));
+    picked.putAll(given);
+    picked.entrySet().removeIf(setting -> setting.getValue().equals(stored.get(setting.getKey())));
+    return picked;
+  }
+
+  /**
+   * A template change sets what the drawer's pick does, the options given
+   * along winning over it
+   */
+  @Test
+  void testTemplateChangePicksTheTemplateAsTheDrawerDoes() throws Exception {
+    Map<String, String> row = Map.of("template", "ROW", "color", "#FFFFFF00");
+    ApplicationSettingsContext toCards = context(row, false);
+    plugin.apply(toCards, Map.of("template", "CARDS", "show_icon", false, "list_in_row", true));
+    verify(applicationSettingsService).updatePreferences(toCards, picked(row, "CARDS", Map.of("showIcon", "false", "listInRow", "true")));
+
+    Map<String, String> column = Map.of("template", "COLUMN", "iconSize", "40", "color", "#AABBCC");
+    ApplicationSettingsContext toRoundCards = context(column, false);
+    plugin.apply(toRoundCards, Map.of("template", "CARDS", "radius", "32", "icon_size", 26, "border", false));
+    verify(applicationSettingsService).updatePreferences(toRoundCards,
+                                                         picked(column, "CARDS", Map.of("radius", "32", "listInRow", "true")));
+
+    Map<String, String> cards = Map.of("template", "CARDS", "style", "FILLED", "radius", "0", "iconSize", "40");
+    ApplicationSettingsContext toRow = context(cards, false);
+    plugin.apply(toRow, Map.of("template", "ROW", "hover_effect", "LIFT"));
+    verify(applicationSettingsService).updatePreferences(toRow, picked(cards, "ROW", Map.of("hoverEffect", "LIFT")));
+
+    // The template sent back unchanged picks nothing
+    ApplicationSettingsContext sameTemplate = context(Map.of("template", "CARDS", "iconSize", "41"), false);
+    plugin.apply(sameTemplate, Map.of("template", "CARDS", "icon_size", 41));
+    verify(applicationSettingsService, never()).updatePreferences(eq(sameTemplate), anyMap());
   }
 
   /**
@@ -834,7 +978,9 @@ class MyApplicationsApplicationSettingsPluginTest {
     inOrder.verify(applicationSettingsService).markOwner(eq(context), preferences.capture());
     assertEquals("2,1", source.getValue().get("applicationIds"));
     assertEquals(payload, source.getValue().get("data.init"));
-    assertEquals(Map.of("template", "ROW", "listingMode", "SELECTED", "applicationIds", "2,41", "name", NEW_NAME, "data.init", ""),
+    assertEquals(picked(Map.of(),
+                        "ROW",
+                        Map.of("listingMode", "SELECTED", "applicationIds", "2,41", "name", NEW_NAME, "data.init", "")),
                  preferences.getValue());
     verify(applicationSettingsService, never()).updatePreferences(any(), anyMap());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
@@ -866,7 +1012,7 @@ class MyApplicationsApplicationSettingsPluginTest {
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> plugin.validate(context, changedHeader));
     assertEquals("not configurable in a site container: header_title", e.getMessage());
     plugin.apply(context, Map.of("show_header", true, "header_title", Map.of("en", "Tools"), "template", "COLUMN"));
-    verify(applicationSettingsService).updatePreferences(context, Map.of("showHeader", "true", "template", "COLUMN"));
+    verify(applicationSettingsService).updatePreferences(context, picked(Map.of(), "COLUMN", Map.of("showHeader", "true")));
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), anyMap(), anyString(), anyBoolean());
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
   }
@@ -884,7 +1030,8 @@ class MyApplicationsApplicationSettingsPluginTest {
 
     plugin.apply(context, Map.of("template", "ROW", "application_ids", List.of(1, 2)));
 
-    verify(applicationSettingsService).updatePreferences(context, Map.of("template", "ROW", "applicationIds", "1,2"));
+    verify(applicationSettingsService).updatePreferences(context,
+                                                         picked(Map.of(), "ROW", Map.of("applicationIds", "1,2")));
     verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
     verify(copyService, never()).copyListToSetting(anyMap(), anyString(), anyString());
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());

@@ -128,6 +128,7 @@ public class AppCenterPwaShortcutPluginTest {
                                               false,
                                               false,
                                               null,
+                                              null,
                                               null);
     applicationList.setApplications(Collections.singletonList(application));
     shortcuts = pwaShortcutPlugin.getShortcuts(TEST_USER);

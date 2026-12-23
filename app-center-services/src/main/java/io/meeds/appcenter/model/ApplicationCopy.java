@@ -61,6 +61,8 @@ public class ApplicationCopy {
 
   private String              badgeName;
 
+  private String              color;
+
   private boolean             sameTab;
 
   private boolean             mobile;
