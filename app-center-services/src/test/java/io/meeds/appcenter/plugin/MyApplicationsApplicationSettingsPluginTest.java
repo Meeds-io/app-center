@@ -742,6 +742,10 @@ class MyApplicationsApplicationSettingsPluginTest {
     assertEquals(false, display.get("listInRow"));
     assertEquals("OUTLINE", display.get("style"));
     assertEquals("#00000000", display.get("color"));
+    // List in row is read as stored on other displays: older outlined Cards keep their marker
+    ApplicationSettingsContext outlinedCardsNotInRow = context(Map.of("template", "CARDS", "outlined", "true", "listInRow", "true"), false);
+    plugin.apply(outlinedCardsNotInRow, Map.of("list_in_row", false));
+    verify(applicationSettingsService).updatePreferences(outlinedCardsNotInRow, Map.of("listInRow", "false", "hoverEffect", "LIFT"));
     // An outlined list with no color keeps its marker, the unstored style, and so today's look
     ApplicationSettingsContext unchanged = context(outlinedRow, false);
     plugin.apply(unchanged, Map.of("app_colors", true));
@@ -768,8 +772,8 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext window = context(Map.of("template", "CARDS", "style", "FILLED"), false);
     plugin.apply(window, Map.of("show_name", false, "template", "ROW"));
     verify(applicationSettingsService).updatePreferences(eq(window), any());
-    verify(settingsService, never()).saveHideAllowed(anyString(), anyString(), anyBoolean(), any());
-    verify(settingsService, never()).setCopyHideAllowed(anyString(), anyBoolean());
+    verify(settingsService, never()).saveHideAllowed(any(), any(), anyBoolean(), any());
+    verify(settingsService, never()).setCopyHideAllowed(any(), anyBoolean());
   }
 
   /** A template picked through the tools clears the no-fill a list saved before the styles stores, as the drawer does */

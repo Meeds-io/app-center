@@ -272,7 +272,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " in COLUMN, hover_effect SHINE in CARDS and NONE elsewhere, style FILLED in CARDS and NONE elsewhere. The first change of a"
                                   + " list with no template yet also sets radius "
                                   + MyApplicationsSettingsService.NEW_LIST_RADIUS
-                                  + ", border, app_colors, list_in_row and show_see_more true, h_align and v_align CENTER, and keeps show_header"));
+                                  + ", border, app_colors, list_in_row and show_see_more true, h_align and v_align CENTER, and keeps show_header."
+                                  + " Whenever COLUMN is picked, h_align is START and v_align CENTER"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
     properties.put(LIST_IN_ROW, booleanSchema("CARDS and ROW templates only: true keeps the apps on one line, which scrolls; false wraps them"));
     properties.put(SHOW_ICON, booleanSchema("Shows the apps' icons"));
@@ -627,7 +628,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
       }
     }
     if (FORMER_STYLE_SETTINGS.stream().anyMatch(posted::containsKey)) {
-      putFormerStyle(stored, display, posted);
+      putFormerStyle(stored, template, display, posted);
     }
   }
 
@@ -635,7 +636,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
    * Stores the style a list made before the styles is drawn with, which the
    * view reads from the changed settings otherwise
    */
-  private void putFormerStyle(Map<String, String> stored, Map<String, Object> display, Map<String, String> posted) {
+  private void putFormerStyle(Map<String, String> stored, String template, Map<String, Object> display, Map<String, String> posted) {
     if (MyApplicationsSettingsService.getStyle(stored.get(MyApplicationsSettingsService.STYLE)) == null) {
       boolean noColor = MyApplicationsSettingsService.TRANSPARENT_COLOR.equals(display.get(MyApplicationsSettingsService.COLOR));
       // An outlined list with no color is told by its unstored style, kept while a write leaves both as read
@@ -643,7 +644,8 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                             && !posted.containsKey(MyApplicationsSettingsService.STYLE)
                             && !posted.containsKey(MyApplicationsSettingsService.COLOR)
                             // The read forces list in row on a former Row: turning it off needs the stored style
-                            && !posted.containsKey(MyApplicationsSettingsService.LIST_IN_ROW);
+                            && !(MyApplicationsSettingsService.TEMPLATE_ROW.equals(template)
+                                 && posted.containsKey(MyApplicationsSettingsService.LIST_IN_ROW));
       if (!keepsMarker) {
         posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
       }
