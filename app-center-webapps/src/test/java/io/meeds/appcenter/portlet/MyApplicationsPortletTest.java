@@ -30,7 +30,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -38,7 +37,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -60,8 +58,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -72,6 +68,8 @@ import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.ApplicationState;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.portal.mop.SiteType;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.webui.application.UIPortlet;
@@ -84,11 +82,14 @@ import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.webui.Utils;
 
-import io.meeds.appcenter.constant.WindowKind;
+import io.meeds.social.cms.model.CMSSetting;
+import io.meeds.social.cms.model.WindowKind;
 import io.meeds.appcenter.service.ApplicationCenterService;
 import io.meeds.appcenter.service.MyApplicationsCopyService;
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.service.WindowKindService;
+import io.meeds.social.hidden.service.HiddenApplicationService.WindowWrite;
 
 @ExtendWith(MockitoExtension.class)
 class MyApplicationsPortletTest {
@@ -116,6 +117,9 @@ class MyApplicationsPortletTest {
 
   @Mock
   private MyApplicationsSettingsService       settingsService;
+
+  @Mock
+  private WindowKindService                   windowKindService;
 
   @Mock
   private CMSService                          cmsService;
@@ -192,6 +196,7 @@ class MyApplicationsPortletTest {
     containerContext = mockStatic(ExoContainerContext.class);
     containerContext.when(() -> ExoContainerContext.getService(MyApplicationsSettingsService.class)).thenReturn(settingsService);
     containerContext.when(() -> ExoContainerContext.getService(CMSService.class)).thenReturn(cmsService);
+    containerContext.when(() -> ExoContainerContext.getService(WindowKindService.class)).thenReturn(windowKindService);
     containerContext.when(() -> ExoContainerContext.getService(LayoutService.class)).thenReturn(layoutService);
     containerContext.when(() -> ExoContainerContext.getService(MyApplicationsCopyService.class)).thenReturn(copyService);
     containerContext.when(() -> ExoContainerContext.getService(ApplicationCenterService.class)).thenReturn(applicationCenterService);
@@ -224,12 +229,22 @@ class MyApplicationsPortletTest {
     lenient().when(layoutService.getApplicationModel(STORAGE_ID)).thenReturn(applicationModel);
     lenient().when(applicationModel.getState()).thenReturn(applicationState);
     lenient().when(layoutService.load(applicationState)).thenReturn(storedPreferences);
-    lenient().when(settingsService.getContextSpaceId(anyString(), anyString())).thenReturn(SPACE_ID);
-    lenient().when(settingsService.getSettingPageReference(anyString(), anyString(), any()))
+    lenient().when(windowKindService.getContextSpaceId(anyString(), anyString())).thenReturn(SPACE_ID);
+    lenient().when(windowKindService.getSettingPageReference(anyString(), anyString(), any()))
              .thenAnswer(invocation -> invocation.getArgument(1));
     lenient().when(portalRequestContext.getSiteKey()).thenReturn(REQUESTED_SITE);
     lenient().when(portalRequestContext.getPortalConfig()).thenReturn(new PortalConfig());
     lenient().when(portalRequestContext.getMetaPortal()).thenReturn("meeds");
+    // The kind a generated name is marked with, as WindowKindServiceImpl reads it
+    lenient().when(windowKindService.getWindowKind(anyString())).thenAnswer(invocation -> {
+      String name = invocation.getArgument(0);
+      if (name.contains("-site-")) {
+        return WindowKind.SITE_LAYOUT;
+      } else if (name.contains("-sdraft-")) {
+        return WindowKind.SECTION_TEMPLATE_DRAFT;
+      }
+      return WindowKind.PAGE;
+    });
 
     portlet = new MyApplicationsPortlet();
     portlet.init(portletConfig);
@@ -246,158 +261,6 @@ class MyApplicationsPortletTest {
   }
 
   /**
-   * The new name is set on the preferences of the render request, the ones
-   * passed to CMSPortlet#doView, which reads the name from them: fails the
-   * mutant dropping that setValue, where CMSPortlet initializes and renders
-   * the window with the name it gave up. The window's committed name is the
-   * one it gives up, as in production: fails the mutant generating the new
-   * name through generateRandomId, which adopts the committed name and would
-   * keep the copied one
-   */
-  @Test
-  void doViewRendersAWindowWithTheNameItGetsInPlaceOfOneItMustNotKeep() throws Exception {
-    givenAPageWindow();
-    String copiedName = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    lenient().when(copyService.getOrStoreSettingName(eq(STORAGE_ID), any())).thenReturn(copiedName);
-    String newName = "Untitled-12-" + UUID.randomUUID();
-    when(settingsService.generateSettingName(STORAGE_ID, WindowKind.PAGE)).thenReturn(newName);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(copyService).saveWindowPreference(STORAGE_ID, NAME, newName);
-    verify(settingsService).copyHeaderTitle(copiedName, newName);
-    verify(cmsService).saveSettingName(SETTING_TYPE, newName, PAGE_REFERENCE, SPACE_ID, Long.parseLong(VIEWER_IDENTITY_ID));
-    InOrder inOrder = inOrder(preferences, renderRequest, requestDispatcher);
-    inOrder.verify(preferences).setValue(NAME, newName);
-    inOrder.verify(renderRequest).setAttribute("settingName", newName);
-    inOrder.verify(requestDispatcher).include(renderRequest, renderResponse);
-  }
-
-  @Test
-  void doViewKeepsTheNameOfAWindowThatKeepsIt() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(eq(name),
-                                          eq(STORAGE_ID),
-                                          eq(WindowKind.PAGE),
-                                          eq(PAGE_REFERENCE),
-                                          any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(copyService, never()).saveWindowPreference(any(), any(), any());
-    verify(settingsService, never()).generateSettingName(anyString(), any());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  @Test
-  void doViewChecksTheNameOfAWindowByItsKind() throws Exception {
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(eq(name), eq(STORAGE_ID), any(), eq(PAGE_REFERENCE), any()))
-                                                                                                                  .thenReturn(true);
-
-    givenAPageWindow();
-    portlet.doView(renderRequest, renderResponse);
-    givenASiteLayoutWindow();
-    portlet.doView(renderRequest, renderResponse);
-    givenASharedLayoutWindow();
-    portlet.doView(renderRequest, renderResponse);
-
-    InOrder inOrder = inOrder(settingsService);
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.PAGE), any(), any());
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.SITE_LAYOUT), any(), any());
-    inOrder.verify(settingsService).keepsSettingName(eq(name), any(), eq(WindowKind.SHARED_LAYOUT), any(), any());
-  }
-
-  /**
-   * Fails the mutant dropping the scan of the site layout: a site-layout
-   * window would keep a name another window of the site layout carries
-   */
-  @Test
-  void doViewComparesASiteLayoutWindowWithTheOtherWindowsOfTheSiteAndOfThePage() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-99-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-    givenTheWindows(uiPortal, window(STORAGE_ID, name), window("13", "site-window"), window("14", null));
-    givenTheWindows(uiPage, window("15", "page-window"));
-
-    portlet.doView(renderRequest, renderResponse);
-
-    assertEquals(List.of("site-window", "page-window"), List.copyOf(otherWindowNames(name, WindowKind.SITE_LAYOUT)));
-  }
-
-  @Test
-  void doViewComparesAPageWindowWithTheOtherWindowsOfThePageOnly() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-    lenient().doAnswer(invocation -> {
-      invocation.<List<UIPortlet>> getArgument(0).add(window("13", "site-window"));
-      return null;
-    }).when(uiPortal).findComponentOfType(any(), eq(UIPortlet.class));
-    givenTheWindows(uiPage, window(STORAGE_ID, name), window("15", "page-window"));
-
-    portlet.doView(renderRequest, renderResponse);
-
-    assertEquals(List.of("page-window"), List.copyOf(otherWindowNames(name, WindowKind.PAGE)));
-  }
-
-  @Test
-  void doViewNeverChecksTheNameOnADraftSite() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(portalRequestContext.isDraftSite()).thenReturn(true);
-    // Were the name checked, it would be kept: the verification below is what fails
-    lenient().when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  @Test
-  void doViewNeverChecksAWindowWithoutStorageId() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPortlet.getStorageId()).thenReturn(null);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  /**
-   * A configured shared layout gives its windows no storage id, so their names
-   * must be configured: fails the mutant checking such a window, whose new
-   * name could not be stored
-   */
-  @Test
-  void doViewLeavesAWindowOfAConfiguredSharedLayoutWithItsConfiguredName() throws Exception {
-    givenASharedLayoutWindow();
-    when(uiPortlet.getStorageId()).thenReturn(null);
-    String name = givenTheWindowCarries("shared-shortcuts");
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    // Were the name checked, it would be kept: the verification below is what fails
-    lenient().when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService, never()).keepsSettingName(any(), any(), any(), any(), any());
-    verify(preferences, never()).setValue(anyString(), anyString());
-    verify(renderRequest).setAttribute("settingName", name);
-  }
-
-  /**
    * Fails the mutant marking the name of a window without a storage id, as a
    * window of a configured shared layout: CMSPortlet generates it
    */
@@ -408,22 +271,9 @@ class MyApplicationsPortletTest {
 
     String name = portlet.generateRandomId();
 
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
     assertTrue(name.startsWith("Untitled-"));
     assertFalse(name.contains("-shared-"));
-  }
-
-  @Test
-  void doViewTakesThePageADraftPageIsADraftOf() throws Exception {
-    givenAPageWindow();
-    String name = givenTheWindowCarries("Untitled-99-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPage.getPageId()).thenReturn(PAGE_REFERENCE + "_draft_john");
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService).keepsSettingName(eq(name), eq(STORAGE_ID), eq(WindowKind.PAGE), eq(PAGE_REFERENCE), any());
   }
 
   @Test
@@ -431,7 +281,7 @@ class MyApplicationsPortletTest {
     givenASiteLayoutWindow();
     String takenName = "Untitled-12-site-" + UUID.randomUUID();
     String freeName = "Untitled-12-site-" + UUID.randomUUID();
-    when(settingsService.generateSettingName(STORAGE_ID, WindowKind.SITE_LAYOUT)).thenReturn(takenName, freeName);
+    when(windowKindService.generateSettingName(STORAGE_ID, WindowKind.SITE_LAYOUT)).thenReturn(takenName, freeName);
     when(cmsService.isSettingNameExists(SETTING_TYPE, takenName)).thenReturn(true);
 
     assertEquals(freeName, portlet.generateRandomId());
@@ -442,7 +292,7 @@ class MyApplicationsPortletTest {
     currentPortlet.when(UIPortlet::getCurrentUIPortlet).thenReturn(null);
 
     assertTrue(portlet.generateRandomId().startsWith("Untitled--"));
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   /**
@@ -456,17 +306,17 @@ class MyApplicationsPortletTest {
     when(copyService.getOrStoreSettingName(eq(STORAGE_ID), any())).thenReturn("Untitled-12-other");
 
     assertEquals("Untitled-12-other", portlet.generateRandomId());
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   @Test
   void generateRandomIdOnASectionTemplateDraftPageMarksTheTemplate() {
     givenASectionTemplateDraftWindow();
     String name = "Untitled-12-sdraft-7-" + UUID.randomUUID();
-    when(settingsService.generateSectionTemplateDraftSettingName(STORAGE_ID, 7L)).thenReturn(name);
+    when(windowKindService.generateSectionTemplateDraftSettingName(STORAGE_ID, 7L)).thenReturn(name);
 
     assertEquals(name, portlet.generateRandomId());
-    verify(settingsService, never()).generateSettingName(any(), any());
+    verify(windowKindService, never()).generateSettingName(any(), any());
   }
 
   /**
@@ -493,7 +343,7 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheSectionTemplateDraftPageUncut() throws Exception {
     givenASectionTemplateDraftWindow();
     String name = "Untitled-12-sdraft-7-" + UUID.randomUUID();
-    when(settingsService.getContextSpaceId(name, SECTION_DRAFT_PAGE)).thenReturn(0L);
+    when(windowKindService.getContextSpaceId(name, SECTION_DRAFT_PAGE)).thenReturn(0L);
 
     portlet.saveSettingName(name, "portal::global::section", SPACE_ID);
 
@@ -527,7 +377,6 @@ class MyApplicationsPortletTest {
     String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
     preferenceValues.put("data.init", PAYLOAD);
     when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
 
     portlet.doView(renderRequest, renderResponse);
 
@@ -628,8 +477,8 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheReferenceAndTheSpaceOfTheWindowContext() throws Exception {
     givenASiteLayoutWindow();
     String name = "Untitled-12-site-" + UUID.randomUUID();
-    when(settingsService.getSettingPageReference(name, "portal::global::profile", REQUESTED_SITE)).thenReturn("portal::meeds::profile");
-    when(settingsService.getContextSpaceId(name, "portal::meeds::profile")).thenReturn(0L);
+    when(windowKindService.getSettingPageReference(name, "portal::global::profile", REQUESTED_SITE)).thenReturn("portal::meeds::profile");
+    when(windowKindService.getContextSpaceId(name, "portal::meeds::profile")).thenReturn(0L);
 
     portlet.saveSettingName(name, "portal::global::profile", SPACE_ID);
 
@@ -645,7 +494,7 @@ class MyApplicationsPortletTest {
   void saveSettingNameRecordsTheSharedLayoutReferenceForAWindowOfASharedLayout() throws Exception {
     givenASharedLayoutWindow();
     String name = "shared-shortcuts";
-    when(settingsService.getContextSpaceId(name, MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE)).thenReturn(0L);
+    when(windowKindService.getContextSpaceId(name, MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE)).thenReturn(0L);
 
     portlet.saveSettingName(name, PAGE_REFERENCE, SPACE_ID);
 
@@ -654,48 +503,6 @@ class MyApplicationsPortletTest {
                                        MyApplicationsSettingsService.SHARED_LAYOUT_REFERENCE,
                                        0L,
                                        Long.parseLong(VIEWER_IDENTITY_ID));
-  }
-
-  /**
-   * Fails the mutant taking the requested site as the site of the layout: a
-   * displayed site is rendered with the meta portal's layout
-   */
-  @Test
-  void doViewTakesTheMetaPortalAsTheLayoutSiteOfADisplayedSite() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    PortalConfig displayedSite = new PortalConfig();
-    displayedSite.setDisplayed(true);
-    when(portalRequestContext.getPortalConfig()).thenReturn(displayedSite);
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService).getSettingPageReference(name, PAGE_REFERENCE, SiteKey.portal("meeds"));
-  }
-
-  /**
-   * Fails the mutant comparing the rendered page: a site-layout window shown
-   * with a page of another site, or under another displayed site, would give
-   * up its name
-   */
-  @Test
-  void doViewChecksTheNameOfAWindowAgainstTheReferenceItsSettingRecords() throws Exception {
-    givenASiteLayoutWindow();
-    String name = givenTheWindowCarries("Untitled-99-site-" + UUID.randomUUID());
-    when(cmsService.isSettingNameExists(SETTING_TYPE, name)).thenReturn(true);
-    when(uiPage.getPageId()).thenReturn("portal::global::activity");
-    when(settingsService.getSettingPageReference(name, "portal::global::activity", REQUESTED_SITE)).thenReturn("portal::meeds::activity");
-    when(settingsService.keepsSettingName(any(), any(), any(), any(), any())).thenReturn(true);
-
-    portlet.doView(renderRequest, renderResponse);
-
-    verify(settingsService).keepsSettingName(eq(name),
-                                             eq(STORAGE_ID),
-                                             eq(WindowKind.SITE_LAYOUT),
-                                             eq("portal::meeds::activity"),
-                                             any());
   }
 
   /**
@@ -734,10 +541,22 @@ class MyApplicationsPortletTest {
 
     portlet.processAction(request, mock(ActionResponse.class));
 
-    InOrder inOrder = inOrder(actionPreferences);
-    inOrder.verify(actionPreferences).setValue(MyApplicationsSettingsService.LISTING_MODE, "SELECTED");
-    inOrder.verify(actionPreferences).setValue("data.init", "");
-    inOrder.verify(actionPreferences).store();
+    verifyTheWindowSaved(actionPreferences, Map.of(MyApplicationsSettingsService.LISTING_MODE, "SELECTED", "data.init", ""));
+    verify(settingsService, never()).saveHideAllowed(any(), any(), anyBoolean(), any());
+  }
+
+  /**
+   * Fails the mutant letting a window with no storage id, as one of a
+   * configured shared layout, take settings the portal would never save
+   */
+  @Test
+  void processActionIsRefusedOnAWindowNeverSaved() throws Exception {
+    ActionRequest request = actionRequest(Map.of(MyApplicationsSettingsService.LISTING_MODE, "SELECTED"));
+    when(uiPortlet.getStorageId()).thenReturn(" ");
+
+    assertThrows(PortletException.class, () -> portlet.processAction(request, mock(ActionResponse.class)));
+    verify(settingsService, never()).getSettingsToStore(any(), any(), any());
+    verify(layoutService, never()).save(any(ApplicationState.class), any(Portlet.class));
   }
 
   @Test
@@ -750,18 +569,26 @@ class MyApplicationsPortletTest {
     doThrow(new IllegalArgumentException("refused")).when(settingsService).getSettingsToStore(any(), any(), any());
     assertThrows(PortletException.class, () -> portlet.processAction(request, mock(ActionResponse.class)));
     verify(actionPreferences, never()).store();
+    verify(layoutService, never()).save(any(ApplicationState.class), any(Portlet.class));
   }
 
+  /**
+   * Fails the mutant writing the window outside the hiding option's
+   * transaction, and the mutant staging the settings on the action's
+   * preferences, which the portal stores after that transaction committed
+   */
   @Test
   void processActionSavesTheHidingOptionWithTheSettings() throws Exception {
     Map<String, String> parameters = Map.of(MyApplicationsSettingsService.ALLOW_HIDE, "false");
     ActionRequest request = actionRequest(parameters);
-    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of(MyApplicationsSettingsService.LISTING_MODE,
+                                                                                                         "ALL"));
+    runTheWindowWrite();
 
     portlet.processAction(request, mock(ActionResponse.class));
 
-    verify(settingsService).saveHideAllowed("Untitled-12-name", USERNAME, false);
-    verify(request.getPreferences()).store();
+    verify(settingsService).saveHideAllowed(eq("Untitled-12-name"), eq(USERNAME), eq(false), any());
+    verifyTheWindowSaved(request.getPreferences(), Map.of(MyApplicationsSettingsService.LISTING_MODE, "ALL", "data.init", ""));
   }
 
   @Test
@@ -770,10 +597,43 @@ class MyApplicationsPortletTest {
     ActionRequest request = actionRequest(parameters);
     PortletPreferences actionPreferences = request.getPreferences();
     when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
-    doThrow(new IllegalAccessException("not allowed")).when(settingsService).saveHideAllowed(any(), any(), anyBoolean());
+    doThrow(new IllegalAccessException("not allowed")).when(settingsService).saveHideAllowed(any(), any(), anyBoolean(), any());
 
     assertThrows(PortletException.class, () -> portlet.processAction(request, mock(ActionResponse.class)));
     verify(actionPreferences, never()).store();
+    verify(layoutService, never()).save(any(ApplicationState.class), any(Portlet.class));
+  }
+
+  /**
+   * The window is written by the hiding service, inside its transaction:
+   * fails the mutant writing it before or after that call
+   */
+  @Test
+  void processActionWritesTheWindowOnlyInsideTheHidingTransaction() throws Exception {
+    Map<String, String> parameters = Map.of(MyApplicationsSettingsService.ALLOW_HIDE, "true");
+    ActionRequest request = actionRequest(parameters);
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+
+    portlet.processAction(request, mock(ActionResponse.class));
+
+    verify(settingsService).saveHideAllowed(eq("Untitled-12-name"), eq(USERNAME), eq(true), any());
+    verify(layoutService, never()).save(any(ApplicationState.class), any(Portlet.class));
+  }
+
+  /**
+   * Fails the mutant swallowing a failed window write, which would leave the
+   * hiding option saved without the settings drawn with it
+   */
+  @Test
+  void processActionFailsWithTheWindowWrite() throws Exception {
+    Map<String, String> parameters = Map.of(MyApplicationsSettingsService.ALLOW_HIDE, "true");
+    ActionRequest request = actionRequest(parameters);
+    when(settingsService.getSettingsToStore("Untitled-12-name", USERNAME, parameters)).thenReturn(Map.of());
+    runTheWindowWrite();
+    doThrow(new IllegalStateException("database unreachable")).when(layoutService)
+                                                               .save(any(ApplicationState.class), any(Portlet.class));
+
+    assertThrows(IllegalStateException.class, () -> portlet.processAction(request, mock(ActionResponse.class)));
   }
 
   /**
@@ -790,10 +650,195 @@ class MyApplicationsPortletTest {
     verify(actionPreferences, never()).store();
   }
 
+  @Test
+  void canEditIsRefusedOnAWindowNeverSaved() {
+    Identity identity = new Identity(USERNAME);
+    lenient().when(settingsService.canEditSettings("name", USERNAME)).thenReturn(true);
+    when(uiPortlet.getStorageId()).thenReturn(null);
+
+    assertFalse(portlet.canEdit("name", identity));
+    currentPortlet.when(UIPortlet::getCurrentUIPortlet).thenReturn(null);
+    assertFalse(portlet.canEdit("name", identity));
+  }
+
+  /**
+   * Fails the mutant telling the hiding option of a block the viewer cannot
+   * see: a name written by hand may record another page's block
+   */
+  @Test
+  void setViewRequestAttributesTellsNoHidingToAViewerWhoCannotSeeTheBlock() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
+    when(renderRequest.getRemoteUser()).thenReturn(USERNAME);
+    when(settingsService.isHideAllowed(name, USERNAME)).thenReturn(false);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(renderRequest).setAttribute(MyApplicationsSettingsService.ALLOW_HIDE, false);
+    verify(renderRequest).setAttribute("hidden", false);
+    verify(settingsService, never()).isHideAllowed(name);
+    verify(settingsService, never()).isHidden(any(), any());
+  }
+
+  @Test
+  void setViewRequestAttributesTellsTheHidingOfAViewerWhoSeesTheBlock() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
+    when(renderRequest.getRemoteUser()).thenReturn(USERNAME);
+    when(settingsService.isHideAllowed(name, USERNAME)).thenReturn(true);
+    when(settingsService.isHidden(name, USERNAME)).thenReturn(true);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(renderRequest).setAttribute(MyApplicationsSettingsService.ALLOW_HIDE, true);
+    verify(renderRequest).setAttribute("hidden", true);
+  }
+
+  /**
+   * Fails the mutant importing a copy into a setting another page records:
+   * a name written by hand would overwrite that page's block
+   */
+  @Test
+  void setViewRequestAttributesImportsNoCopyIntoTheSettingOfAnotherPage() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
+    givenTheSettingRecords(name, "portal::dw::other");
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService, never()).consumeWindowCopy(any(), any());
+    verify(copyService).saveWindowPreference(STORAGE_ID, "data.init", "");
+    assertEquals("", preferenceValues.get("data.init"));
+  }
+
+  /**
+   * A page's draft renders the window of its page: fails the mutant comparing
+   * the draft page itself with the page its setting records
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyOnTheDraftOfItsPage() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
+    when(uiPage.getPageId()).thenReturn(PAGE_REFERENCE + "_draft_x");
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+  }
+
+  /**
+   * A site-layout window records a page of its site, any page: fails the
+   * mutant comparing the pages, and the mutant comparing nothing
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyIntoTheSettingOfItsSiteLayoutOnly() throws Exception {
+    givenASiteLayoutWindow();
+    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
+    when(windowKindService.getSettingPageReference(name, PAGE_REFERENCE, REQUESTED_SITE)).thenReturn("portal::public::home");
+    givenTheSettingRecords(name, "portal::public::profile");
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+
+    givenTheSettingRecords(name, "portal::other::profile");
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+    assertEquals("", preferenceValues.get("data.init"));
+  }
+
+  /**
+   * A site template's layout holds its own site-layout windows: fails the
+   * mutant refusing a site whose type is not portal
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyIntoTheSettingOfATemplatesLayout() throws Exception {
+    givenASiteLayoutWindow();
+    SiteKey template = new SiteKey(SiteType.PORTAL_TEMPLATE, "foo");
+    when(portalRequestContext.getSiteKey()).thenReturn(template);
+    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
+    when(windowKindService.getSettingPageReference(name, PAGE_REFERENCE, template)).thenReturn(new PageKey(template, "home").format());
+    givenTheSettingRecords(name, new PageKey(template, "profile").format());
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+  }
+
+  /**
+   * A setting saved on a site's draft names the draft site: fails the mutant
+   * comparing the draft site with the published one
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyIntoTheSettingOfTheDraftOfItsSite() throws Exception {
+    givenASiteLayoutWindow();
+    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
+    when(windowKindService.getSettingPageReference(name, PAGE_REFERENCE, REQUESTED_SITE)).thenReturn("portal::public::home");
+    givenTheSettingRecords(name, new PageKey(new SiteKey(SiteType.DRAFT, "portal_public_draft_mary"), "home").format());
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+  }
+
+  /**
+   * The former key's title is not part of the copy: a list copied on 7.2
+   * keeps its source's name, which records another page, and its title.
+   * Fails the mutant moving it only to a setting of the window's own place
+   */
+  @Test
+  void setViewRequestAttributesMovesTheLegacyHeaderTitleOfAListCopiedOn72() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-" + UUID.randomUUID());
+    givenTheSettingRecords(name, "portal::dw::other");
+    preferenceValues.put("applicationId", "4242");
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(settingsService).copyHeaderTitle("4242", name);
+    verify(copyService).saveWindowPreference(STORAGE_ID, "applicationId", "");
+  }
+
+  /**
+   * A page window naming a site-layout block first rendered on that same
+   * page: fails the mutant comparing the place only
+   */
+  @Test
+  void setViewRequestAttributesImportsNoCopyIntoASettingOfAnotherKind() throws Exception {
+    givenAPageWindow();
+    String name = givenTheWindowCarries("Untitled-12-site-" + UUID.randomUUID());
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService, never()).consumeWindowCopy(any(), any());
+    assertEquals("", preferenceValues.get("data.init"));
+  }
+
+  /**
+   * A section-template draft window records its draft page itself: fails the
+   * mutant comparing it with the page cut at _draft_
+   */
+  @Test
+  void setViewRequestAttributesImportsTheCopyOfASectionTemplateDraftWindow() throws Exception {
+    givenASectionTemplateDraftWindow();
+    String name = givenTheWindowCarries("Untitled-12-sdraft-7-" + UUID.randomUUID());
+    givenTheSettingRecords(name, SECTION_DRAFT_PAGE);
+    preferenceValues.put("data.init", PAYLOAD);
+
+    portlet.setViewRequestAttributes(name, renderRequest, renderResponse);
+
+    verify(copyService).consumeWindowCopy(STORAGE_ID, name);
+  }
+
   private void givenASectionTemplateDraftWindow() {
     givenAPageWindow();
     lenient().when(uiPage.getPageId()).thenReturn(SECTION_DRAFT_PAGE);
-    lenient().when(settingsService.getSectionTemplateId(SECTION_DRAFT_PAGE)).thenReturn(7L);
+    lenient().when(windowKindService.getSectionTemplateId(SECTION_DRAFT_PAGE)).thenReturn(7L);
   }
 
   private void givenAPageWindow() {
@@ -813,7 +858,28 @@ class MyApplicationsPortletTest {
 
   private String givenTheWindowCarries(String name) {
     preferenceValues.put(NAME, name);
+    givenTheSettingRecords(name, PAGE_REFERENCE);
     return name;
+  }
+
+  private void givenTheSettingRecords(String name, String pageReference) {
+    lenient().when(settingsService.getSetting(name)).thenReturn(new CMSSetting(SETTING_TYPE, name, pageReference, 0L));
+  }
+
+  private void runTheWindowWrite() throws Exception {
+    doAnswer(invocation -> {
+      invocation.<WindowWrite<?>> getArgument(3).write();
+      return null;
+    }).when(settingsService).saveHideAllowed(any(), any(), anyBoolean(), any());
+  }
+
+  private void verifyTheWindowSaved(PortletPreferences actionPreferences, Map<String, String> values) throws Exception {
+    verify(layoutService).save(applicationState, storedPreferences);
+    values.forEach((key, value) -> assertEquals(value, storedPreferences.getValue(key), key));
+    verify(actionPreferences, never()).setValue(anyString(), anyString());
+    verify(actionPreferences, never()).store();
+    // The settings and Allow hiding are saved in one transaction: no preference is written on its own
+    verify(copyService, never()).saveWindowPreference(any(), any(), any());
   }
 
   private void givenTheWindows(org.exoplatform.webui.core.UIContainer container, UIPortlet... windows) {
@@ -832,17 +898,6 @@ class MyApplicationsPortletTest {
     }
     lenient().when(window.getPreferences()).thenReturn(windowPreferences);
     return window;
-  }
-
-  @SuppressWarnings("unchecked")
-  private Collection<String> otherWindowNames(String name, WindowKind windowKind) {
-    ArgumentCaptor<Supplier<Collection<String>>> otherWindowNames = ArgumentCaptor.forClass(Supplier.class);
-    verify(settingsService).keepsSettingName(eq(name),
-                                             eq(STORAGE_ID),
-                                             eq(windowKind),
-                                             any(),
-                                             otherWindowNames.capture());
-    return otherWindowNames.getValue().get();
   }
 
   private ActionRequest actionRequest(Map<String, String> parameters) throws Exception {

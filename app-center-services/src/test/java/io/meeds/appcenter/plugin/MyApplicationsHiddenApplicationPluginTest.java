@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.ListResourceBundle;
@@ -35,14 +36,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.exoplatform.portal.config.UserPortalConfigService;
+import org.exoplatform.portal.mop.service.LayoutService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.appcenter.service.MyApplicationsSettingsService;
 import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.utils.PageContentBlockUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.translation.service.TranslationService;
 
@@ -52,6 +58,8 @@ class MyApplicationsHiddenApplicationPluginTest {
   private static final String                   NAME           = "Untitled-12-abc";
 
   private static final String                   PAGE_REFERENCE = "portal::dw::overview";
+
+  private static final String                   META_PORTAL    = "dw";
 
   @Mock
   private CMSService                            cmsService;
@@ -64,6 +72,12 @@ class MyApplicationsHiddenApplicationPluginTest {
 
   @Mock
   private ResourceBundleService                 resourceBundleService;
+
+  @Mock
+  private LayoutService                         layoutService;
+
+  @Mock
+  private UserPortalConfigService               portalConfigService;
 
   @InjectMocks
   private MyApplicationsHiddenApplicationPlugin plugin;
@@ -121,14 +135,38 @@ class MyApplicationsHiddenApplicationPluginTest {
   }
 
   @Test
+  void pageWindowRecordsItsOwnPage() {
+    mockSetting();
+
+    assertTrue(plugin.getApplication(NAME, "fr").isOwnPage(),
+               "Hidden content drops the choice of a window removed from its own page");
+  }
+
+  @Test
   void sharedLayoutWindowHasNoPageAndShowsToEveryUser() {
     mockSetting();
     when(myApplicationsSettingsService.isSharedLayoutWindow(NAME, PAGE_REFERENCE)).thenReturn(true);
+    when(portalConfigService.getMetaPortal()).thenReturn(META_PORTAL);
 
-    assertNull(plugin.getApplication(NAME, "fr").getPageReference());
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      blocks.when(() -> PageContentBlockUtils.findSharedLayoutWindowPreferences(layoutService, META_PORTAL, NAME))
+            .thenReturn(new Portlet());
+      assertNull(plugin.getApplication(NAME, "fr").getPageReference());
+    }
     assertTrue(plugin.canView(NAME, new Identity("user")));
     assertFalse(plugin.canView(NAME, new Identity(org.exoplatform.services.security.IdentityConstants.ANONIM)));
     assertFalse(plugin.canView(NAME, null));
+  }
+
+  @Test
+  void sharedLayoutWindowRemovedFromTheLayoutIsGone() {
+    mockSetting();
+    when(myApplicationsSettingsService.isSharedLayoutWindow(NAME, PAGE_REFERENCE)).thenReturn(true);
+    when(portalConfigService.getMetaPortal()).thenReturn(META_PORTAL);
+
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      assertNull(plugin.getApplication(NAME, "fr"));
+    }
   }
 
   @Test
@@ -138,10 +176,24 @@ class MyApplicationsHiddenApplicationPluginTest {
     Identity siteUser = new Identity("siteUser");
     when(myApplicationsSettingsService.canViewSiteLayoutWindow(PAGE_REFERENCE, siteUser)).thenReturn(true);
 
-    assertNull(plugin.getApplication(NAME, "fr").getPageReference(),
-               "A site-layout window is in no page: Hidden content would drop it for its recorded page");
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      blocks.when(() -> PageContentBlockUtils.findSiteLayoutWindowPreferences(layoutService, PAGE_REFERENCE, NAME))
+            .thenReturn(new Portlet());
+      assertNull(plugin.getApplication(NAME, "fr").getPageReference(),
+                 "A site-layout window is in no page: Hidden content would drop it for its recorded page");
+    }
     assertTrue(plugin.canView(NAME, siteUser));
     assertFalse(plugin.canView(NAME, new Identity("other")));
+  }
+
+  @Test
+  void siteLayoutWindowRemovedFromTheLayoutIsGone() {
+    mockSetting();
+    when(myApplicationsSettingsService.isSiteLayoutWindow(NAME, PAGE_REFERENCE)).thenReturn(true);
+
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      assertNull(plugin.getApplication(NAME, "fr"));
+    }
   }
 
   private void mockSetting() {
