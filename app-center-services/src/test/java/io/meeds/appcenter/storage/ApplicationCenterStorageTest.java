@@ -384,7 +384,7 @@ public class ApplicationCenterStorageTest {
                                                                                                             new Object[] { 5L, null },
                                                                                                             new Object[] { 6L, null }));
 
-    assertEquals(Set.of(1L, 4L, 5L),
+    assertEquals(Set.of(1L, 4L),
                  applicationCenterStorage.getFavoriteApplicationIds(List.of(defaultWithoutEntry,
                                                                             otherWithoutEntry,
                                                                             defaultUnchecked,

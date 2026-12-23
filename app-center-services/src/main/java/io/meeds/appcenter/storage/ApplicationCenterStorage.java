@@ -341,8 +341,9 @@ public class ApplicationCenterStorage {
 
   /**
    * Tells which of the given applications are favorites of the user, reading
-   * the user's entries once: the flag of the stored entry and, without an entry
-   * or a flag, whether the application is a default one.
+   * the user's entries once, by the rule of the favorites list: with a stored
+   * entry, only a true flag makes a favorite; without an entry, whether the
+   * application is a default one.
    *
    * @param applications the applications to check
    * @param username the user
@@ -360,8 +361,8 @@ public class ApplicationCenterStorage {
                           .forEach(row -> storedFlags.put((Long) row[0], (Boolean) row[1]));
     return applications.stream()
                        .filter(application -> {
-                         Boolean storedFlag = storedFlags.get(application.getId());
-                         return storedFlag == null ? application.isDefault() : storedFlag.booleanValue();
+                         Long id = application.getId();
+                         return storedFlags.containsKey(id) ? Boolean.TRUE.equals(storedFlags.get(id)) : application.isDefault();
                        })
                        .map(Application::getId)
                        .collect(Collectors.toSet());
