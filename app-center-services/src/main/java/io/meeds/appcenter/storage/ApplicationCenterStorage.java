@@ -559,7 +559,8 @@ public class ApplicationCenterStorage {
                            applicationEntity.isAllowStick(),
                            applicationEntity.isAllowDetach(),
                            applicationEntity.getContextSettingName(),
-                           applicationEntity.getContextSpaceId());
+                           applicationEntity.getContextSpaceId(),
+                           applicationEntity.getColor());
   }
 
   private UserApplication toUserApplicationDTO(Long applicationId) {
@@ -614,6 +615,7 @@ public class ApplicationCenterStorage {
                                    application.isAllowDetach(),
                                    application.getContextSettingName(),
                                    application.getContextSpaceId(),
+                                   application.getColor(),
                                    null);
     }
   }
