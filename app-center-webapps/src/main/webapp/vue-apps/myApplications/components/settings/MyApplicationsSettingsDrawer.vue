@@ -79,7 +79,7 @@
               <my-applications-display-step
                 :show-header.sync="showHeader"
                 :allow-hide.sync="allowHide"
-                :display.sync="display"
+                :display="display"
                 :version="displayVersion"
                 :preview-applications="previewApplications"
                 :setting-name="settingName"
@@ -89,6 +89,7 @@
                 :disabled="isSaving"
                 @update:header-title="updateFieldValue"
                 @translations-updated="translationUpdated"
+                @update-look="updateLook"
                 @select-template="selectTemplate" />
             </div>
           </v-slide-y-transition>
@@ -116,7 +117,7 @@
 </template>
 
 <script>
-import {getDisplaySettings, getTemplateDisplaySettings, getTemplateShowHeader, isSameDisplay} from '../../myApplicationsDisplay.js';
+import {getDisplaySettings, isSameDisplay, toDisplaySettings, toLook} from '../../myApplicationsDisplay.js';
 
 export default {
   data() {
@@ -129,6 +130,8 @@ export default {
       display: null,
       // Renewed whenever the display settings are replaced rather than edited
       displayVersion: 0,
+      // The looks left since the drawer is opened, by template, with the header they had
+      visitedLooks: {},
       maxAppsToList: 4,
       listingMode: 'FAVORITES',
       selectionMode: 'MANUAL',
@@ -207,7 +210,7 @@ export default {
     previewApplications() {
       // The apps picked in the first step are those the portlet will list
       const applications = this.listingMode === 'SELECTED' && this.selectionMode === 'MANUAL' ? this.applications : this.displayedApplications;
-      return applications.slice(0, 5);
+      return applications.slice(0, 3);
     },
     savedMaxAppsToList() {
       // A value stored before the 1–100 bounds is shown clamped
@@ -249,10 +252,25 @@ export default {
         this.translationsInitialized = true;
       }
     },
-    // Each template comes with its own configuration, which every pick applies
+    updateLook(values) {
+      this.display = toDisplaySettings({...toLook(this.display), ...values});
+    },
+    // A list with no template starts as a new one but keeps its header and its See All, which it always showed;
+    // a template visited gets its own header back.
+    // The drawer offers no alignment for a column, as the server's getPickedDisplay
     selectTemplate(template) {
-      this.display = getTemplateDisplaySettings(template);
-      this.showHeader = getTemplateShowHeader(template);
+      const look = toLook(this.display);
+      const visited = this.visitedLooks[template];
+      const pickedLook = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: true});
+      // The no-fill of a list saved before the styles would draw the picked display with none, as getPickedDisplay clears it
+      const picked = pickedLook.color?.toUpperCase() === '#00000000' ? {...pickedLook, color: null} : pickedLook;
+      if (look) {
+        this.visitedLooks[look.layout] = {...look, showHeader: this.showHeader};
+      }
+      if (visited) {
+        this.showHeader = visited.showHeader;
+      }
+      this.display = toDisplaySettings(template === 'COLUMN' ? {...picked, hAlign: 'START', vAlign: 'CENTER'} : picked);
       this.displayVersion++;
     },
     updateFieldValue(value) {
@@ -484,6 +502,7 @@ export default {
       this.showHeader = this.settings.showHeader;
       this.allowHide = !!this.settings.allowHide;
       this.display = this.savedDisplay && {...this.savedDisplay};
+      this.visitedLooks = {};
       this.displayVersion++;
     }
   }

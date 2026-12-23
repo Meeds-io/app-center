@@ -294,6 +294,10 @@ public class ApplicationCenterInjectService {
         applicationForm.setChangedManually(false);
         applicationForm.setId(storedApplication.getId());
         applicationForm.setImageFileId(storedApplication.getImageFileId());
+        if (StringUtils.isBlank(applicationForm.getColor())) {
+          // Set by an administrator: a descriptor that names no color keeps it
+          applicationForm.setColor(storedApplication.getColor());
+        }
         applicationCenterService.updateApplication(applicationForm);
         saveStoredApplicationId(pluginName, storedApplication.getId());
       } catch (Exception e) {

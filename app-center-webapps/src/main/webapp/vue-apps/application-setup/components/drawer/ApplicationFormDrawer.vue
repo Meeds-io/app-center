@@ -237,6 +237,26 @@
           @icon="application.icon = $event"
           @reset="resetImage" />
         <template v-if="!personal">
+          <div class="mb-2">
+            {{ $t('appCenter.adminSetupForm.appColor') }}
+          </div>
+          <div
+            v-if="imageIcon"
+            class="text-subtitle mb-4">
+            {{ $t('appCenter.adminSetupForm.appColor.image') }}
+          </div>
+          <div v-else class="mb-4">
+            <color-picker
+              :value="$itemLook.withAlpha(application.color)"
+              :label="$t('appCenter.adminSetupForm.appColor')"
+              :swatches="$itemLook.SUGGESTED_SWATCHES"
+              class="text-start"
+              resettable
+              @input="$set(application, 'color', $event || null)" />
+            <div class="text-subtitle mt-2">
+              {{ $t('appCenter.adminSetupForm.appColor.hint') }}
+            </div>
+          </div>
           <div class="text-header mb-2">
             {{ $t('appCenter.adminSetupForm.advancedOptions') }}
           </div>
@@ -527,6 +547,9 @@ export default {
     loading: false
   }),
   computed: {
+    imageIcon() {
+      return !!(this.application?.imageUrl || this.uploadedImage?.uploadId);
+    },
     drawerTitle() {
       if (this.personal) {
         return this.application?.id
@@ -791,6 +814,12 @@ export default {
     },
   },
   watch: {
+    // A color does not apply to an uploaded image
+    imageIcon() {
+      if (this.imageIcon && this.application?.color) {
+        this.application.color = null;
+      }
+    },
     uploadedImage: {
       handler() {
         // Null once the image input is reset: a discarded upload is not sent
