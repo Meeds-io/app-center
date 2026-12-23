@@ -1,4 +1,6 @@
 <%@page import="org.apache.commons.text.StringEscapeUtils"%>
+<%@ page import="java.util.HashMap" %>
+<%@ page import="java.util.Map" %>
 <%@ page import="javax.portlet.PortletPreferences" %>
 <%@ page import="org.exoplatform.commons.utils.CommonsUtils" %>
 <%@ page import="org.exoplatform.portal.localization.LocaleContextInfoUtils" %>
@@ -31,17 +33,27 @@
   String selectionMode = MyApplicationsSettingsService.getSelectionMode(preferences.getValue(MyApplicationsSettingsService.SELECTION_MODE, null));
   String applicationIds = MyApplicationsSettingsService.getApplicationIds(preferences.getValue(MyApplicationsSettingsService.APPLICATION_IDS, null)).toString().replace(" ", "");
   String categoryIds = MyApplicationsSettingsService.getCategoryIds(preferences.getValue(MyApplicationsSettingsService.CATEGORY_IDS, null)).toString().replace(" ", "");
-  // Each display setting is printed from its parsed value, never as stored: null when unset or invalid, the color empty
-  String template = MyApplicationsSettingsService.getTemplate(preferences.getValue(MyApplicationsSettingsService.TEMPLATE, null));
-  Boolean showSeeMore = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_SEE_MORE, null));
-  Boolean listInRow = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.LIST_IN_ROW, null));
-  Boolean showIcon = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_ICON, null));
-  Integer iconSize = MyApplicationsSettingsService.getIconSize(preferences.getValue(MyApplicationsSettingsService.ICON_SIZE, null));
-  Boolean showName = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_NAME, null));
-  String color = MyApplicationsSettingsService.getColor(preferences.getValue(MyApplicationsSettingsService.COLOR, null));
-  Boolean outlined = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.OUTLINED, null));
-  String hAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.H_ALIGN, null));
-  String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
+  // Each display setting is printed as the service reads it, never as stored: null without a template
+  Map<String, String> storedDisplay = new HashMap<>();
+  for (String setting : preferences.getMap().keySet()) {
+    storedDisplay.put(setting, preferences.getValue(setting, null));
+  }
+  String template = MyApplicationsSettingsService.getTemplate(storedDisplay.get(MyApplicationsSettingsService.TEMPLATE));
+  Map<String, Object> display = template == null ? Map.of() : MyApplicationsSettingsService.getDisplaySettings(storedDisplay);
+  Object showSeeMore = display.get(MyApplicationsSettingsService.SHOW_SEE_MORE);
+  Object listInRow = display.get(MyApplicationsSettingsService.LIST_IN_ROW);
+  Object showIcon = display.get(MyApplicationsSettingsService.SHOW_ICON);
+  Object iconSize = display.get(MyApplicationsSettingsService.ICON_SIZE);
+  Object showName = display.get(MyApplicationsSettingsService.SHOW_NAME);
+  Object color = display.get(MyApplicationsSettingsService.COLOR);
+  Object style = display.get(MyApplicationsSettingsService.STYLE);
+  Object radius = display.get(MyApplicationsSettingsService.RADIUS);
+  Object appColors = display.get(MyApplicationsSettingsService.APP_COLORS);
+  Object namePosition = display.get(MyApplicationsSettingsService.NAME_POSITION);
+  Object border = display.get(MyApplicationsSettingsService.BORDER);
+  Object hoverEffect = display.get(MyApplicationsSettingsService.HOVER_EFFECT);
+  Object hAlign = display.get(MyApplicationsSettingsService.H_ALIGN);
+  Object vAlign = display.get(MyApplicationsSettingsService.V_ALIGN);
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
           settingName, fieldName, LocaleContextInfoUtils.getUserLocale(request.getRemoteUser()));
   // One mount point per window: several Shortcuts portlets can share a page
@@ -68,7 +80,12 @@
         iconSize: <%=iconSize%>,
         showName: <%=showName%>,
         color: <%=scriptString(color)%>,
-        outlined: <%=outlined%>,
+        style: <%=scriptString(style)%>,
+        radius: <%=scriptString(radius)%>,
+        appColors: <%=appColors%>,
+        namePosition: <%=scriptString(namePosition)%>,
+        border: <%=border%>,
+        hoverEffect: <%=scriptString(hoverEffect)%>,
         hAlign: <%=scriptString(hAlign)%>,
         vAlign: <%=scriptString(vAlign)%>,
         headerTitle: <%=scriptString(headerTitle)%>,

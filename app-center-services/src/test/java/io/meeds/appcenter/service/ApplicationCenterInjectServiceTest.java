@@ -160,6 +160,31 @@ public class ApplicationCenterInjectServiceTest {
     }
   }
 
+  /**
+   * The color an administrator gave a product application outlives a
+   * descriptor that names none, and gives way to one that names its own
+   */
+  @Test
+  @SneakyThrows
+  void injectKeepsTheColorAnAdministratorSet() {
+    String pluginName = "testappcolor";
+    Application stored = application();
+    stored.setColor("#7B61FF");
+    when(applicationCenterService.findSystemApplicationByUrl(URL)).thenReturn(stored);
+    Application described = application();
+    ApplicationDescriptor descriptor = new ApplicationDescriptor(pluginName, described, null, "write", true, true);
+    try {
+      applicationCenterInjectService.addApplicationPlugin(descriptor);
+      applicationCenterInjectService.injectDefaultApplications();
+      verify(applicationCenterService).updateApplication(argThat(app -> "#7B61FF".equals(app.getColor())));
+      described.setColor("#E0569B");
+      applicationCenterInjectService.injectDefaultApplications();
+      verify(applicationCenterService).updateApplication(argThat(app -> "#E0569B".equals(app.getColor())));
+    } finally {
+      applicationCenterInjectService.removeApplicationPlugin(pluginName);
+    }
+  }
+
   private Application application() {
     return application(ID);
   }
@@ -190,6 +215,7 @@ public class ApplicationCenterInjectServiceTest {
                            null,
                            false,
                            false,
+                           null,
                            null,
                            null);
   }

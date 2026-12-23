@@ -53,6 +53,12 @@ public class ApplicationListCopy {
    */
   private String                signature;
 
+  /**
+   * Whether the source window let each user hide it, which the copy takes
+   * at its first render. Not signed: an editor of the copy may change it.
+   */
+  private Boolean               hideAllowed;
+
   public ApplicationListCopy(Map<String, String> headerTitles, List<ApplicationCopy> applications) {
     this.headerTitles = headerTitles;
     this.applications = applications;

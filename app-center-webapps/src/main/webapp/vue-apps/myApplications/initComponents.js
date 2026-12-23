@@ -22,16 +22,15 @@ import MyApplicationsList from './components/view/MyApplicationsList.vue';
 import MyApplicationsTemplateList from './components/view/MyApplicationsTemplateList.vue';
 import MyApplicationsToolbar from './components/view/MyApplicationsToolbar.vue';
 import MyApplicationsHideButton from './components/view/MyApplicationsHideButton.vue';
-import MyApplicationsAllowHideSwitch from './components/settings/MyApplicationsAllowHideSwitch.vue';
 import MyApplicationsSeeMore from './components/view/MyApplicationsSeeMore.vue';
 import MyApplicationsCog from './components/view/MyApplicationsCog.vue';
 import MyApplicationItem from './components/view/MyApplicationItem.vue';
 import MyApplicationItemContent from './components/view/MyApplicationItemContent.vue';
 import MyApplicationItemFace from './components/view/MyApplicationItemFace.vue';
+import MyApplicationItemShape from './components/view/MyApplicationItemShape.vue';
 import MyApplicationsSettingsDrawer from './components/settings/MyApplicationsSettingsDrawer.vue';
 import MyApplicationsListingStep from './components/settings/MyApplicationsListingStep.vue';
 import MyApplicationsDisplayStep from './components/settings/MyApplicationsDisplayStep.vue';
-import MyApplicationsDisplayOptions from './components/settings/MyApplicationsDisplayOptions.vue';
 import MyApplicationsApplicationSuggester from './components/settings/MyApplicationsApplicationSuggester.vue';
 import MyApplicationsCategoryList from './components/settings/MyApplicationsCategoryList.vue';
 
@@ -43,16 +42,15 @@ const components = {
   'my-applications-template-list': MyApplicationsTemplateList,
   'my-applications-toolbar': MyApplicationsToolbar,
   'my-applications-hide-button': MyApplicationsHideButton,
-  'my-applications-allow-hide-switch': MyApplicationsAllowHideSwitch,
   'my-applications-see-more': MyApplicationsSeeMore,
   'my-applications-cog': MyApplicationsCog,
   'my-application-item': MyApplicationItem,
   'my-application-item-content': MyApplicationItemContent,
   'my-application-item-face': MyApplicationItemFace,
+  'my-application-item-shape': MyApplicationItemShape,
   'my-applications-settings-drawer': MyApplicationsSettingsDrawer,
   'my-applications-listing-step': MyApplicationsListingStep,
   'my-applications-display-step': MyApplicationsDisplayStep,
-  'my-applications-display-options': MyApplicationsDisplayOptions,
   'my-applications-application-suggester': MyApplicationsApplicationSuggester,
   'my-applications-category-list': MyApplicationsCategoryList,
 };

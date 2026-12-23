@@ -51,7 +51,8 @@ class AppCenterJspScriptValuesTest {
                                                            "showIcon",
                                                            "iconSize",
                                                            "showName",
-                                                           "outlined",
+                                                           "appColors",
+                                                           "border",
                                                            "canEdit",
                                                            "allowHide",
                                                            "hidden");

@@ -12,6 +12,21 @@
       },
       "illustrationPath": "war:/../images/portlets/myApplicationsPortlet.png",
       "preferences": [
+        {"name": "template", "value": "CARDS"},
+        {"name": "showSeeMore", "value": "false"},
+        {"name": "listInRow", "value": "true"},
+        {"name": "radius", "value": "8"},
+        {"name": "appColors", "value": "true"},
+        {"name": "border", "value": "true"},
+        {"name": "hAlign", "value": "CENTER"},
+        {"name": "vAlign", "value": "CENTER"},
+        {"name": "style", "value": "FILLED"},
+        {"name": "hoverEffect", "value": "SHINE"},
+        {"name": "showIcon", "value": "true"},
+        {"name": "iconSize", "value": "26"},
+        {"name": "showName", "value": "true"},
+        {"name": "namePosition", "value": "BELOW"},
+        {"name": "showHeader", "value": "false"}
       ],
       "permissions": [
         "*:/platform/users"

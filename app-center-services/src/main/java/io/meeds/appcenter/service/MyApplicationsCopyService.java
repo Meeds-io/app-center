@@ -205,6 +205,7 @@ public class MyApplicationsCopyService {
     }
     if (listCopy != null) {
       copyHeaderTitle(settingName, listCopy.getHeaderTitles());
+      copyHideAllowed(settingName, listCopy);
     }
     return StringUtils.join(ids, ",");
   }
@@ -237,6 +238,7 @@ public class MyApplicationsCopyService {
                                                        preferences.get(MyApplicationsSettingsService.APPLICATION_IDS));
     if (listCopy != null) {
       copyHeaderTitle(settingName, listCopy.getHeaderTitles());
+      copyHideAllowed(settingName, listCopy);
     }
     return created;
   }
@@ -383,6 +385,13 @@ public class MyApplicationsCopyService {
     return preferences;
   }
 
+  /** The copy takes the Allow hiding of its source, which is set by name */
+  private void copyHideAllowed(String settingName, ApplicationListCopy listCopy) {
+    if (Boolean.TRUE.equals(listCopy.getHideAllowed())) {
+      myApplicationsSettingsService.setCopyHideAllowed(settingName, true);
+    }
+  }
+
   private ApplicationListCopy getListCopy(String settingName,
                                           String legacyHeaderKey,
                                           String applicationIds,
@@ -390,7 +399,7 @@ public class MyApplicationsCopyService {
     Map<String, String> headerTitles = getLabels(MyApplicationsSettingsService.SETTING_TYPE,
                                                  settingName,
                                                  MyApplicationsSettingsService.HEADER_TITLE_FIELD);
-    if (headerTitles.isEmpty() && StringUtils.isNotBlank(legacyHeaderKey)) {
+    if (headerTitles.isEmpty() && MyApplicationsSettingsService.isLegacyHeaderKey(legacyHeaderKey)) {
       headerTitles = getLabels(MyApplicationsSettingsService.SETTING_TYPE,
                                legacyHeaderKey,
                                MyApplicationsSettingsService.HEADER_TITLE_FIELD);
@@ -407,11 +416,13 @@ public class MyApplicationsCopyService {
     List<ApplicationCopy> copies = applications.stream()
                                                .map(application -> toCopy(application, categoryIds.get(application.getId())))
                                                .toList();
-    if (headerTitles.isEmpty() && copies.isEmpty()) {
+    boolean hideAllowed = myApplicationsSettingsService.isHideAllowed(settingName);
+    if (headerTitles.isEmpty() && copies.isEmpty() && !hideAllowed) {
       return null;
     }
     ApplicationListCopy listCopy = new ApplicationListCopy(headerTitles, copies);
     copySigner.sign(listCopy, username);
+    listCopy.setHideAllowed(hideAllowed ? Boolean.TRUE : null);
     return listCopy;
   }
 
@@ -463,6 +474,7 @@ public class MyApplicationsCopyService {
     copy.setHelpPageURL(application.getHelpPageURL());
     copy.setIcon(application.getIcon());
     copy.setBadgeName(application.getBadgeName());
+    copy.setColor(application.getColor());
     copy.setSameTab(application.isSameTab());
     copy.setMobile(application.isMobile());
     copy.setAllowDetach(application.isAllowDetach());
@@ -633,6 +645,7 @@ public class MyApplicationsCopyService {
     form.setHelpPageURL(copiedApplication.getHelpPageURL());
     form.setIcon(copiedApplication.getIcon());
     form.setBadgeName(copiedApplication.getBadgeName());
+    form.setColor(copiedApplication.getColor());
     form.setSameTab(copiedApplication.isSameTab());
     form.setMobile(copiedApplication.isMobile());
     form.setAllowDetach(copiedApplication.isAllowDetach());
