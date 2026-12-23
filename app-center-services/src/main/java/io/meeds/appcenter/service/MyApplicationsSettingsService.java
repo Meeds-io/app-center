@@ -716,6 +716,10 @@ public class MyApplicationsSettingsService {
       picked.put(H_ALIGN, ALIGN_START);
       picked.put(V_ALIGN, ALIGN_CENTER);
     }
+    // The no-fill of a list saved before the styles would draw the picked display with none
+    if (TRANSPARENT_COLOR.equalsIgnoreCase(preferences.get(COLOR))) {
+      picked.put(COLOR, "");
+    }
     boolean cards = TEMPLATE_CARDS.equals(template);
     picked.put(STYLE, cards ? STYLE_FILLED : STYLE_NONE);
     picked.put(HOVER_EFFECT, cards ? HOVER_SHINE : HOVER_NONE);
@@ -728,8 +732,8 @@ public class MyApplicationsSettingsService {
 
   /**
    * Leaves the style and the color of a list stored before {@link #STYLE}
-   * unstored while a write sends back the ones it is read with, an empty color
-   * for its no-fill included: the list keeps drawing as before the styles.
+   * unstored while a write sends back the ones it is read with, its no-fill
+   * as {@link #TRANSPARENT_COLOR}: the list keeps drawing as before the styles.
    *
    * @param stored the window's stored preferences
    * @param settings the preferences a write stores, changed in place
@@ -743,8 +747,7 @@ public class MyApplicationsSettingsService {
     Map<String, Object> read = getDisplaySettings(stored, template);
     String readColor = (String) read.get(COLOR);
     String writtenColor = settings.get(COLOR);
-    boolean sameColor = writtenColor == null || StringUtils.equalsIgnoreCase(writtenColor, readColor)
-                        || writtenColor.isEmpty() && TRANSPARENT_COLOR.equals(readColor);
+    boolean sameColor = writtenColor == null || StringUtils.equalsIgnoreCase(writtenColor, readColor);
     // The read forces LIST_IN_ROW on a former Row list: a write turning it off needs the stored style
     Object writtenListInRow = readDisplaySetting(LIST_IN_ROW, settings.get(LIST_IN_ROW));
     boolean sameListInRow = !TEMPLATE_ROW.equals(template) || writtenListInRow == null

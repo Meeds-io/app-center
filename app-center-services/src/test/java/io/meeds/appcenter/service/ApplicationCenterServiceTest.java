@@ -865,7 +865,7 @@ public class ApplicationCenterServiceTest {
     input.setAllowStick(true);
     input.setAllowDetach(true);
     input.setColor("#7B61FF");
-    owned.setColor(null);
+    owned.setColor("#AABBCC");
     applicationCenterService.updatePersonalApplication(input, TEST_USER);
     verify(appCenterStorage).updateApplication(input);
     assertTrue(input.isPersonal());
@@ -875,7 +875,13 @@ public class ApplicationCenterServiceTest {
     assertTrue(input.isMobile());
     assertFalse(input.isAllowStick());
     assertFalse(input.isAllowDetach());
-    assertNull(input.getColor());
+    assertEquals("#AABBCC", input.getColor());
+
+    // The REST endpoint sends the form it is posted, a color included: the stored one is kept
+    ApplicationForm form = new ApplicationForm(personalApp(TEST_USER));
+    form.setColor("#7B61FF");
+    applicationCenterService.updatePersonalApplication(form, TEST_USER);
+    assertEquals("#AABBCC", form.getColor());
   }
 
   @Test

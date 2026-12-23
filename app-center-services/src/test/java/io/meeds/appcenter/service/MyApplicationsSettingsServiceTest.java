@@ -802,14 +802,22 @@ class MyApplicationsSettingsServiceTest {
   @Test
   void keepFormerStyleLeavesTheReadStyleOfAFormerListUnstored() {
     Map<String, String> outlined = Map.of(TEMPLATE, "ROW", OUTLINED, "true");
-    // Sent back as read, the border color included, or with no color picked
-    for (String color : new String[] { "#00000000", "" }) {
-      Map<String, String> settings = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, color, HOVER_EFFECT, "LIFT"));
-      MyApplicationsSettingsService.keepFormerStyle(outlined, settings);
-      assertFalse(settings.containsKey(STYLE), color);
-      assertFalse(settings.containsKey(COLOR), color);
-      assertEquals("LIFT", settings.get(HOVER_EFFECT));
-    }
+    // Sent back as read, its no-fill included, or with no color sent
+    Map<String, String> settings = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "#00000000", HOVER_EFFECT, "LIFT"));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, settings);
+    assertFalse(settings.containsKey(STYLE));
+    assertFalse(settings.containsKey(COLOR));
+    assertEquals("LIFT", settings.get(HOVER_EFFECT));
+    Map<String, String> noColorSent = new HashMap<>(Map.of(STYLE, "OUTLINE"));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, noColorSent);
+    assertFalse(noColorSent.containsKey(STYLE));
+
+    // An empty color is the skin color a pick of another display gives back: stored
+    Map<String, String> skinColor = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, ""));
+    MyApplicationsSettingsService.keepFormerStyle(outlined, skinColor);
+    assertEquals("OUTLINE", skinColor.get(STYLE));
+    assertEquals("", skinColor.get(COLOR));
+    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(skinColor, "ROW").get(COLOR));
     Map<String, String> picked = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "#AABBCC"));
     MyApplicationsSettingsService.keepFormerStyle(outlined, picked);
     assertEquals("#AABBCC", picked.get(COLOR));
@@ -832,7 +840,7 @@ class MyApplicationsSettingsServiceTest {
     MyApplicationsSettingsService.keepFormerStyle(outlined, notInRow);
     assertEquals("OUTLINE", notInRow.get(STYLE));
     assertEquals("false", MyApplicationsSettingsService.getDisplaySettings(notInRow, "ROW").get(LIST_IN_ROW).toString());
-    Map<String, String> inRow = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "", LIST_IN_ROW, "true"));
+    Map<String, String> inRow = new HashMap<>(Map.of(STYLE, "OUTLINE", COLOR, "#00000000", LIST_IN_ROW, "true"));
     MyApplicationsSettingsService.keepFormerStyle(outlined, inRow);
     assertFalse(inRow.containsKey(STYLE));
   }
@@ -893,6 +901,21 @@ class MyApplicationsSettingsServiceTest {
     assertEquals(Map.of(TEMPLATE, "COLUMN", STYLE, "NONE", HOVER_EFFECT, "NONE", SHOW_ICON, "true", ICON_SIZE, "32", SHOW_NAME, "true",
                         NAME_POSITION, "BELOW", H_ALIGN, "START", V_ALIGN, "CENTER"),
                  MyApplicationsSettingsService.getPickedDisplay(stored, "COLUMN"));
+  }
+
+  /** A pick clears the no-fill a list saved before the styles stores, so the picked display draws its fill */
+  @Test
+  void getPickedDisplayClearsTheNoFillOfAFormerList() {
+    for (String template : List.of("ROW", "CARDS", "COLUMN")) {
+      Map<String, String> stored = Map.of(TEMPLATE, template, OUTLINED, "false", COLOR, "#00000000");
+      for (String picked : List.of("ROW", "CARDS", "COLUMN")) {
+        Map<String, String> preferences = new HashMap<>(stored);
+        preferences.putAll(MyApplicationsSettingsService.getPickedDisplay(stored, picked));
+        assertEquals("", preferences.get(COLOR), template + " to " + picked);
+        assertEquals("", MyApplicationsSettingsService.getDisplaySettings(preferences, picked).get(COLOR), template + " to " + picked);
+      }
+    }
+    assertFalse(MyApplicationsSettingsService.getPickedDisplay(Map.of(TEMPLATE, "CARDS", COLOR, "#AABBCC"), "ROW").containsKey(COLOR));
   }
 
   /** A list added from the gallery starts as one whose Cards are picked, without a header */
@@ -991,6 +1014,7 @@ class MyApplicationsSettingsServiceTest {
     settingsService.saveHideAllowed(PAGE_NAME, USERNAME, true, windowWrite);
 
     verify(hiddenApplicationService).setHideAllowed(MyApplicationsSettingsService.APPLICATION_TYPE, PAGE_NAME, true, windowWrite);
+    verify(hiddenApplicationService, never()).setHideAllowed(anyString(), anyString(), anyBoolean());
   }
 
   @Test

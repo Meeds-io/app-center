@@ -311,6 +311,7 @@ class AppCenterMcpToolTest {
   @Test
   void updatePersonalApp() throws Exception {
     Application stored = app(APP_ID, "Old", true);
+    stored.setColor("#AABBCC");
     when(applicationCenterService.getApplication(APP_ID)).thenReturn(stored);
 
     AppModel result = appCenterMcpTool.updatePersonalApp(APP_ID, "New title", null, "fa-star");
@@ -322,6 +323,8 @@ class AppCenterMcpToolTest {
     assertEquals("New title", sent.getTitle());
     assertEquals("https://example.org/7", sent.getUrl()); // unchanged
     assertEquals("fa-star", sent.getIcon());
+    // The tool offers no color: the stored one is sent back
+    assertEquals("#AABBCC", sent.getColor());
   }
 
   @Test

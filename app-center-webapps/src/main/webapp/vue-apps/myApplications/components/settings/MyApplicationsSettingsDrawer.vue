@@ -261,7 +261,9 @@ export default {
     selectTemplate(template) {
       const look = toLook(this.display);
       const visited = this.visitedLooks[template];
-      const picked = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: true});
+      const pickedLook = this.$itemLook.pickLayout(look, template, this.visitedLooks, {showSeeMore: true});
+      // The no-fill of a list saved before the styles would draw the picked display with none, as getPickedDisplay clears it
+      const picked = pickedLook.color?.toUpperCase() === '#00000000' ? {...pickedLook, color: null} : pickedLook;
       if (look) {
         this.visitedLooks[look.layout] = {...look, showHeader: this.showHeader};
       }

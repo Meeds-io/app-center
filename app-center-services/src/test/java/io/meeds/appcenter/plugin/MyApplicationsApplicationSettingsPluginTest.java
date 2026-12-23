@@ -730,10 +730,22 @@ class MyApplicationsApplicationSettingsPluginTest {
     plugin.apply(row, Map.of("color", "#AABBCC"));
     verify(applicationSettingsService).updatePreferences(row,
                                                          Map.of("color", "#AABBCC", "style", "FILLED", "listInRow", "true", "hoverEffect", "LIFT"));
-    ApplicationSettingsContext wrapped = context(Map.of("template", "ROW"), false);
+    // The read forces list in row while the style is unstored: turning it off stores the style read
+    Map<String, String> outlinedRow = Map.of("template", "ROW");
+    ApplicationSettingsContext wrapped = context(outlinedRow, false);
     plugin.apply(wrapped, Map.of("list_in_row", false));
+    Map<String, String> unwrapped = Map.of("listInRow", "false", "hoverEffect", "LIFT", "style", "OUTLINE", "color", "#00000000");
+    verify(applicationSettingsService).updatePreferences(wrapped, unwrapped);
+    Map<String, String> readBack = new HashMap<>(outlinedRow);
+    readBack.putAll(unwrapped);
+    Map<String, Object> display = MyApplicationsSettingsService.getDisplaySettings(readBack);
+    assertEquals(false, display.get("listInRow"));
+    assertEquals("OUTLINE", display.get("style"));
+    assertEquals("#00000000", display.get("color"));
     // An outlined list with no color keeps its marker, the unstored style, and so today's look
-    verify(applicationSettingsService).updatePreferences(wrapped, Map.of("listInRow", "false", "hoverEffect", "LIFT"));
+    ApplicationSettingsContext unchanged = context(outlinedRow, false);
+    plugin.apply(unchanged, Map.of("app_colors", true));
+    verify(applicationSettingsService).updatePreferences(unchanged, Map.of("appColors", "true", "listInRow", "true", "hoverEffect", "LIFT"));
     ApplicationSettingsContext outlinedCards = context(Map.of("template", "CARDS", "outlined", "true"), false);
     plugin.apply(outlinedCards, Map.of("app_colors", true));
     verify(applicationSettingsService).updatePreferences(outlinedCards, Map.of("appColors", "true", "listInRow", "true", "hoverEffect", "LIFT"));
@@ -748,6 +760,38 @@ class MyApplicationsApplicationSettingsPluginTest {
     ApplicationSettingsContext styled = context(Map.of("template", "ROW", "style", "TINT"), false);
     plugin.apply(styled, Map.of("color", "#AABBCC"));
     verify(applicationSettingsService).updatePreferences(styled, Map.of("color", "#AABBCC"));
+  }
+
+  /** A write through the layout tools changes the window's options only: Allow hiding and the users' hidden blocks stay as they are */
+  @Test
+  void testAToolsWriteKeepsTheUsersChoices() throws Exception {
+    ApplicationSettingsContext window = context(Map.of("template", "CARDS", "style", "FILLED"), false);
+    plugin.apply(window, Map.of("show_name", false, "template", "ROW"));
+    verify(applicationSettingsService).updatePreferences(eq(window), any());
+    verify(settingsService, never()).saveHideAllowed(anyString(), anyString(), anyBoolean(), any());
+    verify(settingsService, never()).setCopyHideAllowed(anyString(), anyBoolean());
+  }
+
+  /** A template picked through the tools clears the no-fill a list saved before the styles stores, as the drawer does */
+  @Test
+  void testTemplateChangeClearsTheNoFillOfAFormerList() throws Exception {
+    Map<String, String> stored = Map.of("template", "CARDS", "outlined", "false", "color", "#00000000", "listInRow", "true");
+    ApplicationSettingsContext toRow = context(stored, false);
+    plugin.apply(toRow, Map.of("template", "ROW"));
+    ArgumentCaptor<Map<String, String>> written = ArgumentCaptor.forClass(Map.class);
+    verify(applicationSettingsService).updatePreferences(eq(toRow), written.capture());
+    assertEquals("", written.getValue().get("color"));
+    Map<String, String> readBack = new HashMap<>(stored);
+    readBack.putAll(written.getValue());
+    assertEquals("", MyApplicationsSettingsService.getDisplaySettings(readBack).get("color"));
+
+    // A color given along still wins
+    Map<String, String> storedRound = new HashMap<>(stored);
+    storedRound.put("radius", "0");
+    ApplicationSettingsContext colored = context(storedRound, false);
+    plugin.apply(colored, Map.of("template", "ROW", "color", "#AABBCC"));
+    verify(applicationSettingsService).updatePreferences(eq(colored), written.capture());
+    assertEquals("#AABBCC", written.getValue().get("color"));
   }
 
   /** What the change of a template writes, the options given along and the stored values apart */

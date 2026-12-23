@@ -270,7 +270,7 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                   + " in ROW and "
                                   + MyApplicationsSettingsService.getPickedIconSize(MyApplicationsSettingsService.TEMPLATE_COLUMN)
                                   + " in COLUMN, hover_effect SHINE in CARDS and NONE elsewhere, style FILLED in CARDS and NONE elsewhere. The first change of a"
-                                  + " list made before these options also sets radius "
+                                  + " list with no template yet also sets radius "
                                   + MyApplicationsSettingsService.NEW_LIST_RADIUS
                                   + ", border, app_colors, list_in_row and show_see_more true, h_align and v_align CENTER, and keeps show_header"));
     properties.put(SHOW_SEE_MORE, booleanSchema("Shows 'see more'; the display options need a template"));
@@ -282,12 +282,13 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
                                  "Icon size in pixels, which a card follows, kept while the icons are hidden"));
     properties.put(SHOW_NAME, booleanSchema("Shows the apps' names"));
     properties.put(COLOR,
-                   stringSchema("Color of the apps, as app_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
-                       + " icon color"));
+                   stringSchema("Color of the apps, as app_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the page's"
+                       + " icon color, the one the layout editor sets or else the theme's"));
     properties.put(STYLE,
                    enumSchema(MyApplicationsSettingsService.STYLES,
                               "How each card, each app of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
-                                  + " filled with the color, the icon turning white, grey or black, TINT a soft tint of the color, OUTLINE a"
+                                  + " filled with the color, the icon turning white or black, or keeping the page's icon color, the theme's or the one the layout editor"
+                                  + " sets, where it stays readable on a light fill, TINT a soft tint of the color, OUTLINE a"
                                   + " border of the color"));
     properties.put(RADIUS,
                    stringSchema("CARDS template only: the items' corners in pixels, 0 to " + MyApplicationsSettingsService.MAX_RADIUS
@@ -640,7 +641,9 @@ public class MyApplicationsApplicationSettingsPlugin implements ApplicationSetti
       // An outlined list with no color is told by its unstored style, kept while a write leaves both as read
       boolean keepsMarker = noColor && MyApplicationsSettingsService.STYLE_OUTLINE.equals(display.get(MyApplicationsSettingsService.STYLE))
                             && !posted.containsKey(MyApplicationsSettingsService.STYLE)
-                            && !posted.containsKey(MyApplicationsSettingsService.COLOR);
+                            && !posted.containsKey(MyApplicationsSettingsService.COLOR)
+                            // The read forces list in row on a former Row: turning it off needs the stored style
+                            && !posted.containsKey(MyApplicationsSettingsService.LIST_IN_ROW);
       if (!keepsMarker) {
         posted.putIfAbsent(MyApplicationsSettingsService.STYLE, (String) display.get(MyApplicationsSettingsService.STYLE));
       }
