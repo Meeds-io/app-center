@@ -878,6 +878,8 @@ class MyApplicationsPortletTest {
     values.forEach((key, value) -> assertEquals(value, storedPreferences.getValue(key), key));
     verify(actionPreferences, never()).setValue(anyString(), anyString());
     verify(actionPreferences, never()).store();
+    // The settings and Allow hiding are saved in one transaction: no preference is written on its own
+    verify(copyService, never()).saveWindowPreference(any(), any(), any());
   }
 
   private void givenTheWindows(org.exoplatform.webui.core.UIContainer container, UIPortlet... windows) {
