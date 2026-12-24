@@ -99,6 +99,7 @@ import io.meeds.layout.model.SectionTemplate;
 import io.meeds.layout.service.ContainerLayoutService;
 import io.meeds.layout.service.LayoutAclService;
 import io.meeds.layout.service.PageTemplateService;
+import io.meeds.layout.service.PortletInstanceService;
 import io.meeds.layout.service.SectionTemplateService;
 import io.meeds.layout.storage.PageTemplateStorage;
 import io.meeds.layout.storage.SectionTemplateLayoutStorage;
@@ -144,6 +145,9 @@ class MyApplicationsTemplateCopyUpgradePluginTest {
 
   @MockitoBean
   private ContainerLayoutService   containerLayoutService;
+
+  @MockitoBean
+  private PortletInstanceService   portletInstanceService;
 
   @MockitoBean
   private ListenerService          listenerService;
