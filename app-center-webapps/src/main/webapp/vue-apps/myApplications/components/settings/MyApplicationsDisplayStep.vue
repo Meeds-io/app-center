@@ -65,6 +65,7 @@
       v-if="display"
       :look="look"
       :own-colors-label="$t('myApplications.appColors.label')"
+      :own-colors-hint="$t('myApplications.appColors.hint')"
       :version="version"
       column-lift
       :disabled="disabled"

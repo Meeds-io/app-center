@@ -250,11 +250,12 @@
               :value="$itemLook.withAlpha(application.color)"
               :label="$t('appCenter.adminSetupForm.appColor')"
               :swatches="$itemLook.SUGGESTED_SWATCHES"
+              :placeholder="defaultColor"
+              :resettable="!!application.color"
               class="text-start"
-              resettable
               @input="$set(application, 'color', $event || null)" />
             <div class="text-subtitle mt-2">
-              {{ $t('appCenter.adminSetupForm.appColor.hint') }}
+              {{ $t(application.color ? 'appCenter.adminSetupForm.appColor.hint' : 'appCenter.adminSetupForm.appColor.default') }}
             </div>
           </div>
           <div class="text-header mb-2">
@@ -547,6 +548,10 @@ export default {
     loading: false
   }),
   computed: {
+    // An app without a color shows the icon color of the branding, which a list without its own color gives it
+    defaultColor() {
+      return this.$itemLook.withAlpha(this.$itemLook.getBrandingIconColor());
+    },
     imageIcon() {
       return !!(this.application?.imageUrl || this.uploadedImage?.uploadId);
     },
