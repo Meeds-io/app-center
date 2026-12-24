@@ -94,6 +94,7 @@
           </v-slide-y-transition>
         </div>
       </v-stepper>
+      <show-hidden-application-dialog ref="showHiddenApplicationDialog" />
     </template>
     <template #footer>
       <div class="d-flex align-center">
@@ -269,7 +270,24 @@ export default {
     close() {
       this.$refs.myApplicationsSettingsDrawer.close();
     },
+    /**
+     * @returns {Promise<boolean>} whether to show the portlet again to the
+     *          users who hid it, null when the editor cancels the save. Asked
+     *          only when the portlet still allows hiding and some users hid
+     *          it: turning the option off already shows it again to them.
+     */
+    async askShowAgain() {
+      if (!this.settings?.allowHide || !this.allowHide || !this.settings?.hiddenByUsers) {
+        return false;
+      }
+      const answer = await this.$refs.showHiddenApplicationDialog.open();
+      return answer === 'cancel' ? null : answer === 'yes';
+    },
     async save() {
+      const showAgain = await this.askShowAgain();
+      if (showAgain === null) {
+        return;
+      }
       // Read before the save's waits: what is posted is what becomes saved
       const applications = [...this.applications];
       const categories = [...this.categories];
@@ -292,6 +310,9 @@ export default {
         // No template picked: the legacy layout is kept
         ...this.display,
       };
+      if (showAgain) {
+        settings.showAgain = true;
+      }
       this.isSaving = true;
       this.settingsActions++;
       try {
