@@ -19,12 +19,14 @@
 package io.meeds.appcenter.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +40,8 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import org.exoplatform.commons.file.services.FileService;
@@ -47,12 +51,13 @@ import io.meeds.appcenter.constant.ApplicationType;
 import io.meeds.appcenter.dao.ApplicationDAO;
 import io.meeds.appcenter.dao.FavoriteApplicationDAO;
 import io.meeds.appcenter.entity.ApplicationEntity;
+import io.meeds.appcenter.entity.FavoriteApplicationEntity;
 import io.meeds.appcenter.model.Application;
 
 /**
- * The update of an application a Shortcuts portlet created, against a real
- * cache manager: a key drift of its eviction is a silent no-op a mocked
- * storage cannot see.
+ * The reads and writes of the cached applications, against a real cache
+ * manager: a key drift of an eviction is a silent no-op a mocked storage
+ * cannot see.
  */
 @SpringBootTest(classes = { ApplicationCenterStorage.class, ApplicationCenterStorageCacheTest.CacheTestConfiguration.class })
 @ExtendWith(MockitoExtension.class)
@@ -122,6 +127,104 @@ class ApplicationCenterStorageCacheTest {
     applicationCenterStorage.updateContextApplication(application);
 
     assertEquals("After", applicationCenterStorage.getApplication(ID).getTitle());
+  }
+
+  /**
+   * Fails on a list reading past the cache: each listing then costs one read
+   * per application
+   */
+  @Test
+  void getApplicationsReadsEachApplicationOnceThroughTheCache() {
+    mockApplications(1L, 2L, 3L);
+
+    List<Application> first = applicationCenterStorage.getApplications(null);
+    List<Application> second = applicationCenterStorage.getApplications(null);
+
+    assertEquals(List.of("App 1", "App 2", "App 3"), first.stream().map(Application::getTitle).toList());
+    assertEquals(first, second);
+    verify(applicationDAO, times(1)).findById(1L);
+    verify(applicationDAO, times(1)).findById(2L);
+    verify(applicationDAO, times(1)).findById(3L);
+  }
+
+  /**
+   * Fails on a list handing out the cached instances, which its caller
+   * decorates in place
+   */
+  @Test
+  void getApplicationsHandsOutCopiesOfTheCachedApplications() {
+    mockApplications(1L);
+
+    Application listed = applicationCenterStorage.getApplications(null).get(0);
+    listed.setTitle("Translated");
+    listed.getPermissions().clear();
+    listed.setCategoryIds(List.of(7L));
+
+    Application cached = applicationCenterStorage.getApplication(1L);
+    assertEquals("App 1", cached.getTitle());
+    assertEquals(List.of("*:/spaces/team"), cached.getPermissions());
+    assertNull(cached.getCategoryIds());
+  }
+
+  @Test
+  void getMandatoryAndFavoriteApplicationsReadsEachApplicationThroughTheCache() {
+    mockApplications(1L, 2L);
+    Pageable pageable = Pageable.unpaged();
+    when(applicationDAO.findFavoriteAndMandatoryApplications("john",
+                                                             pageable)).thenReturn(new PageImpl<>(List.of(favorite(1L),
+                                                                                                          favorite(2L))));
+
+    applicationCenterStorage.getMandatoryAndFavoriteApplications("john", pageable).get(0).setTitle("Translated");
+
+    assertEquals(List.of("App 1", "App 2"),
+                 applicationCenterStorage.getMandatoryAndFavoriteApplications("john", pageable)
+                                         .stream()
+                                         .map(Application::getTitle)
+                                         .toList());
+    verify(applicationDAO, times(1)).findById(1L);
+    verify(applicationDAO, times(1)).findById(2L);
+  }
+
+  @Test
+  void updateApplicationEvictsTheApplicationListed() {
+    mockApplications(1L);
+    when(applicationDAO.save(any())).thenAnswer(invocation -> {
+      ApplicationEntity saved = invocation.getArgument(0);
+      when(applicationDAO.findById(1L)).thenReturn(Optional.of(saved));
+      return saved;
+    });
+    Application application = applicationCenterStorage.getApplications(null).get(0);
+    application.setTitle("After");
+
+    applicationCenterStorage.updateApplication(application);
+
+    assertEquals("After", applicationCenterStorage.getApplications(null).get(0).getTitle());
+  }
+
+  @Test
+  void deleteApplicationEvictsTheApplicationListed() throws Exception {
+    mockApplications(1L);
+    assertEquals(1, applicationCenterStorage.getApplications(null).size());
+
+    applicationCenterStorage.deleteApplication(1L);
+    when(applicationDAO.findById(1L)).thenReturn(Optional.empty());
+
+    assertEquals(0, applicationCenterStorage.getApplications(null).size());
+  }
+
+  private void mockApplications(Long... ids) {
+    when(applicationDAO.getApplicationIds()).thenReturn(List.of(ids));
+    for (Long id : ids) {
+      ApplicationEntity entity = contextApplicationEntity("App " + id);
+      entity.setId(id);
+      when(applicationDAO.findById(id)).thenReturn(Optional.of(entity));
+    }
+  }
+
+  private FavoriteApplicationEntity favorite(Long applicationId) {
+    ApplicationEntity applicationEntity = new ApplicationEntity();
+    applicationEntity.setId(applicationId);
+    return new FavoriteApplicationEntity(null, applicationEntity, "john", 0L, true);
   }
 
   private ApplicationEntity contextApplicationEntity(String title) {
