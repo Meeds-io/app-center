@@ -229,13 +229,15 @@
         <div class="mb-2">
           {{ $t('appCenter.adminSetupForm.updateTheIcon') }}
         </div>
-        <app-center-image-input
-          v-model="uploadedImage"
-          :application="application"
+        <icon-image-input
+          :icon.sync="application.icon"
+          :image-url="application.imageUrl"
+          :default-icon="defaultIcon"
           :accept="imageTypes"
+          file-input-id="iconFileInput"
           class="mb-4"
-          @icon="application.icon = $event"
-          @reset="resetImage" />
+          @image="changeImage"
+          @restore-default="application.icon = defaultIcon" />
         <template v-if="!personal">
           <div class="mb-2">
             {{ $t('appCenter.adminSetupForm.appColor') }}
@@ -552,6 +554,10 @@ export default {
     defaultColor() {
       return this.$itemLook.withAlpha(this.$itemLook.getBrandingIconColor());
     },
+    /** @returns {String} the icon of an application given neither an icon nor an image */
+    defaultIcon() {
+      return this.personal ? 'fa-link' : 'fa-dot-circle';
+    },
     imageIcon() {
       return !!(this.application?.imageUrl || this.uploadedImage?.uploadId);
     },
@@ -827,9 +833,12 @@ export default {
     },
     uploadedImage: {
       handler() {
-        // Null once the image input is reset: a discarded upload is not sent
-        this.$set(this.application, 'imageUploadId', this.uploadedImage?.uploadId);
-        this.$set(this.application, 'illustrationMimeType', this.uploadedImage?.mimeType);
+        // No application yet while the form reads the one it opens on
+        if (this.application) {
+          // Null once the image input is reset: a discarded upload is not sent
+          this.$set(this.application, 'imageUploadId', this.uploadedImage?.uploadId);
+          this.$set(this.application, 'illustrationMimeType', this.uploadedImage?.mimeType);
+        }
       },
       deep: true,
     },
@@ -886,9 +895,11 @@ export default {
     async open(app) {
       this.$root.$emit('close-alert-message');
       this.application = null;
+      // The image uploaded for an application opened before is not this one's
+      this.uploadedImage = null;
       if (this.personal) {
         this.application = app?.id ? { ...app } : {
-          icon: 'fa-link',
+          icon: this.defaultIcon,
           imageUrl: null,
           url: null,
           sameTab: false,
@@ -920,7 +931,7 @@ export default {
         }
         if (!this.application) {
           this.application = {
-            icon: 'fa-dot-circle',
+            icon: this.defaultIcon,
             imageUrl: null,
             url: null,
             order: 1,
@@ -977,6 +988,18 @@ export default {
       }
       await this.$nextTick();
       this.$refs.formDrawer.open();
+    },
+    /**
+     * Takes the image chosen, or removes the application's one.
+     *
+     * @param {Object} image the upload's id and type, null once the image is removed
+     * @returns {void}
+     */
+    changeImage(image) {
+      this.uploadedImage = image;
+      if (!image) {
+        this.resetImage();
+      }
     },
     resetImage() {
       this.application.imageUrl = null;
