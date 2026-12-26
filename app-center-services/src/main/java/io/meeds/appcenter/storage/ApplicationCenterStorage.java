@@ -39,6 +39,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -76,6 +77,9 @@ public class ApplicationCenterStorage {
 
   public static final Long       DEFAULT_LAST_MODIFIED               = System.currentTimeMillis();
 
+  /** The ids of all the applications, sorted by title, kept in one entry */
+  public static final String     APPLICATION_IDS_CACHE_NAME          = "app-center.application.ids";
+
   private static final Log       LOG                                 = ExoLogger.getLogger(ApplicationCenterStorage.class);
 
   private static final String    APPLICATION_NOT_FOUND_MESSAGE       = "Application with id %s doesn't exist";
@@ -87,6 +91,8 @@ public class ApplicationCenterStorage {
   private static final String    APPLICATION_ID_IS_MANDATORY_MESSAGE = "applicationId is mandatory";
 
   private static final String    USERNAME_IS_MANDATORY_MESSAGE       = "username is mandatory";
+
+  private static final String    ALL_APPLICATION_IDS_KEY             = "'sortedByTitle'";
 
   @Autowired
   private FileService            fileService;
@@ -119,6 +125,7 @@ public class ApplicationCenterStorage {
    * @param application the application to create
    * @return the created application
    */
+  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY)
   public Application createApplication(Application application) {
     if (application == null) {
       throw new IllegalArgumentException("application is mandatory");
@@ -149,6 +156,7 @@ public class ApplicationCenterStorage {
    *          platform context
    * @return the created application
    */
+  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY)
   public Application createContextApplication(Application application, String contextSettingName, long contextSpaceId) {
     if (application == null) {
       throw new IllegalArgumentException("application is mandatory");
@@ -183,7 +191,8 @@ public class ApplicationCenterStorage {
    * @throws ApplicationNotFoundException when the application no longer
    *           exists as the update reads it
    */
-  @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()")
+  @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()"),
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
   public void updateContextApplication(Application application) throws ApplicationNotFoundException {
     ApplicationEntity storedApplicationEntity =
                                               applicationDAO.findById(application.getId())
@@ -205,7 +214,8 @@ public class ApplicationCenterStorage {
     }
   }
 
-  @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()")
+  @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()"),
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
   public void updateApplication(Application application) {
     Long applicationId = application.getId();
     ApplicationEntity storedApplicationEntity = applicationDAO.findById(applicationId).orElseThrow();
@@ -238,7 +248,8 @@ public class ApplicationCenterStorage {
     applicationDAO.save(applicationEntity);
   }
 
-  @CacheEvict(cacheNames = "app-center.application", key = "#p0")
+  @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0"),
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
   public void deleteApplication(long applicationId) throws ApplicationNotFoundException {
     if (applicationId <= 0) {
       throw new IllegalArgumentException(APPLICATION_ID_IS_MANDATORY_MESSAGE);
@@ -410,10 +421,23 @@ public class ApplicationCenterStorage {
 
   /**
    * @param  keyword matched in title and url, all applications when blank
-   * @return         the ids of the matching applications, sorted by title
+   * @return         the ids of the matching applications, sorted by title;
+   *                 without a keyword, in an unmodifiable list
    */
   public List<Long> getApplicationIds(String keyword) {
-    return StringUtils.isBlank(keyword) ? applicationDAO.getApplicationIds() : applicationDAO.getApplicationIds(keyword);
+    return StringUtils.isBlank(keyword) ? self.getAllApplicationIds() : applicationDAO.getApplicationIds(keyword);
+  }
+
+  /**
+   * Every listing of all the applications reads these ids: they stay cached
+   * until an application is created, changed or deleted.
+   *
+   * @return the ids of all the applications, sorted by title, in an
+   *         unmodifiable list: the instance the cache holds
+   */
+  @Cacheable(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY, sync = true)
+  public List<Long> getAllApplicationIds() {
+    return List.copyOf(applicationDAO.getApplicationIds());
   }
 
   /**
@@ -422,13 +446,11 @@ public class ApplicationCenterStorage {
    *         sorted by title
    */
   public List<Application> getApplications(String keyword) {
-    List<Long> applicationIds = StringUtils.isBlank(keyword) ? applicationDAO.getApplicationIds() :
-                                                             applicationDAO.getApplicationIds(keyword);
-    return applicationIds.stream()
-                         .map(self::getApplication)
-                         .filter(Objects::nonNull)
-                         .map(Application::new)
-                         .toList();
+    return getApplicationIds(keyword).stream()
+                                     .map(self::getApplication)
+                                     .filter(Objects::nonNull)
+                                     .map(Application::new)
+                                     .toList();
   }
 
   public long countApplications() {

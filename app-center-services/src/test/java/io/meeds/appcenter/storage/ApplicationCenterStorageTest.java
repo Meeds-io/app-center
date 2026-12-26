@@ -364,6 +364,16 @@ public class ApplicationCenterStorageTest {
   }
 
   @Test
+  void theSortedIdsOfAllApplicationsAreUnmodifiable() {
+    when(applicationDAO.getApplicationIds()).thenReturn(new ArrayList<>(List.of(3L, 2L)));
+
+    List<Long> applicationIds = applicationCenterStorage.getApplicationIds(null);
+
+    assertEquals(List.of(3L, 2L), applicationIds);
+    assertThrows(UnsupportedOperationException.class, () -> applicationIds.add(5L));
+  }
+
+  @Test
   void countApplications() {
     assertEquals(0l, applicationCenterStorage.countApplications());
     when(applicationDAO.count()).thenReturn(1l);

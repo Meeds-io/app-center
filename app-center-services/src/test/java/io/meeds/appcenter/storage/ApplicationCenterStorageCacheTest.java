@@ -20,18 +20,25 @@ package io.meeds.appcenter.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,7 +99,7 @@ class ApplicationCenterStorageCacheTest {
   static class CacheTestConfiguration {
     @Bean
     ConcurrentMapCacheManager cacheManager() {
-      return new ConcurrentMapCacheManager(CACHE_NAME);
+      return new ConcurrentMapCacheManager(CACHE_NAME, ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME);
     }
   }
 
@@ -103,6 +110,7 @@ class ApplicationCenterStorageCacheTest {
   @BeforeEach
   void setup() {
     cacheManager.getCache(CACHE_NAME).clear();
+    cacheManager.getCache(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME).clear();
   }
 
   /**
@@ -210,6 +218,139 @@ class ApplicationCenterStorageCacheTest {
     when(applicationDAO.findById(1L)).thenReturn(Optional.empty());
 
     assertEquals(0, applicationCenterStorage.getApplications(null).size());
+  }
+
+  /**
+   * Fails on a list of all the applications reading the ids again: each page
+   * request then costs that read
+   */
+  @Test
+  void theSortedIdsOfAllTheApplicationsAreReadOnce() {
+    mockApplications(1L, 2L);
+
+    assertEquals(2, applicationCenterStorage.getApplications(null).size());
+    assertEquals(2, applicationCenterStorage.getApplications(null).size());
+    assertEquals(List.of(1L, 2L), applicationCenterStorage.getApplicationIds(null));
+    assertEquals(List.of(1L, 2L), applicationCenterStorage.getApplicationIds(" "));
+
+    verify(applicationDAO, times(1)).getApplicationIds();
+  }
+
+  @Test
+  void aKeywordSearchIsReadEachTime() {
+    when(applicationDAO.getApplicationIds("app")).thenReturn(List.of(1L), List.of(2L));
+
+    assertEquals(List.of(1L), applicationCenterStorage.getApplicationIds("app"));
+    assertEquals(List.of(2L), applicationCenterStorage.getApplicationIds("app"));
+  }
+
+  @Test
+  void createApplicationForgetsTheSortedIds() throws Throwable {
+    mockApplications(ID);
+    mockSave();
+    Application application = new Application(applicationCenterStorage.getApplication(ID));
+
+    assertForgetsTheSortedIds(() -> applicationCenterStorage.createApplication(application));
+  }
+
+  @Test
+  void createContextApplicationForgetsTheSortedIds() throws Throwable {
+    mockApplications(ID);
+    mockSave();
+    Application application = new Application(applicationCenterStorage.getApplication(ID));
+
+    assertForgetsTheSortedIds(() -> applicationCenterStorage.createContextApplication(application, SETTING_NAME, 5L));
+  }
+
+  @Test
+  void updateApplicationForgetsTheSortedIds() throws Throwable {
+    mockApplications(ID);
+    mockSave();
+    Application application = new Application(applicationCenterStorage.getApplication(ID));
+
+    assertForgetsTheSortedIds(() -> applicationCenterStorage.updateApplication(application));
+  }
+
+  @Test
+  void updateContextApplicationForgetsTheSortedIds() throws Throwable {
+    mockApplications(ID);
+    mockSave();
+    Application application = new Application(applicationCenterStorage.getApplication(ID));
+
+    assertForgetsTheSortedIds(() -> applicationCenterStorage.updateContextApplication(application));
+  }
+
+  @Test
+  void deleteApplicationForgetsTheSortedIds() throws Throwable {
+    mockApplications(ID);
+
+    assertForgetsTheSortedIds(() -> applicationCenterStorage.deleteApplication(ID));
+  }
+
+  @Test
+  void aChangedTitleMovesTheApplicationInTheList() {
+    Map<Long, ApplicationEntity> stored = new HashMap<>();
+    for (Map.Entry<Long, String> application : Map.of(1L, "Beta", 2L, "Alpha").entrySet()) {
+      ApplicationEntity entity = contextApplicationEntity(application.getValue());
+      entity.setId(application.getKey());
+      stored.put(application.getKey(), entity);
+    }
+    when(applicationDAO.getApplicationIds()).thenAnswer(invocation -> stored.values()
+                                                                            .stream()
+                                                                            .sorted(Comparator.comparing(ApplicationEntity::getTitle))
+                                                                            .map(ApplicationEntity::getId)
+                                                                            .toList());
+    when(applicationDAO.findById(anyLong())).thenAnswer(invocation -> Optional.ofNullable(stored.get(invocation.<Long> getArgument(0))));
+    when(applicationDAO.save(any())).thenAnswer(invocation -> {
+      ApplicationEntity saved = invocation.getArgument(0);
+      stored.put(saved.getId(), saved);
+      return saved;
+    });
+    assertEquals(List.of("Alpha", "Beta"), listedTitles());
+
+    Application application = new Application(applicationCenterStorage.getApplication(1L));
+    application.setTitle("Aaa");
+    applicationCenterStorage.updateApplication(application);
+
+    assertEquals(List.of("Aaa", "Alpha"), listedTitles());
+  }
+
+  @Test
+  void aCallerCannotChangeTheListKept() {
+    List<Long> stored = new ArrayList<>(List.of(1L, 2L));
+    when(applicationDAO.getApplicationIds()).thenReturn(stored);
+
+    List<Long> listed = applicationCenterStorage.getApplicationIds(null);
+    assertThrows(UnsupportedOperationException.class, () -> listed.add(3L));
+    assertThrows(UnsupportedOperationException.class, () -> listed.remove(0));
+    stored.add(3L);
+
+    assertEquals(List.of(1L, 2L), applicationCenterStorage.getApplicationIds(null));
+  }
+
+  private List<String> listedTitles() {
+    return applicationCenterStorage.getApplications(null).stream().map(Application::getTitle).toList();
+  }
+
+  private void assertForgetsTheSortedIds(Executable write) throws Throwable {
+    when(applicationDAO.getApplicationIds()).thenReturn(List.of(ID), List.of(ID, 3L));
+    assertEquals(List.of(ID), applicationCenterStorage.getApplicationIds(null));
+    assertEquals(List.of(ID), applicationCenterStorage.getApplicationIds(null));
+
+    write.execute();
+
+    assertEquals(List.of(ID, 3L), applicationCenterStorage.getApplicationIds(null));
+  }
+
+  private void mockSave() {
+    when(applicationDAO.save(any())).thenAnswer(invocation -> {
+      ApplicationEntity saved = invocation.getArgument(0);
+      if (saved.getId() == null) {
+        saved.setId(ID);
+      }
+      when(applicationDAO.findById(saved.getId())).thenReturn(Optional.of(saved));
+      return saved;
+    });
   }
 
   private void mockApplications(Long... ids) {
