@@ -20,6 +20,7 @@
 
 import { clearApplicationsCache } from './ApplicationService';
 
+// myApplications.jsp announces this address to the browser: both have to stay the same
 export function getFavorites(size) {
   return fetch(`/app-center/rest/favorites?size=${size || 0}`, {
     method: 'GET',

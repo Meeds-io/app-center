@@ -1,7 +1,11 @@
 <%@page import="org.apache.commons.text.StringEscapeUtils"%>
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="java.nio.charset.StandardCharsets" %>
 <%@ page import="javax.portlet.PortletPreferences" %>
 <%@ page import="org.exoplatform.commons.utils.CommonsUtils" %>
+<%@ page import="org.exoplatform.portal.application.PortalRequestContext" %>
 <%@ page import="org.exoplatform.portal.localization.LocaleContextInfoUtils" %>
+<%@ page import="org.exoplatform.web.PortalHttpServletResponseWrapper" %>
 <%@ page import="io.meeds.social.translation.service.TranslationService" %>
 <%@ page import="io.meeds.appcenter.service.MyApplicationsSettingsService" %>
 <%@ taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
@@ -44,6 +48,19 @@
   String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
           settingName, fieldName, LocaleContextInfoUtils.getUserLocale(request.getRemoteUser()));
+  // The browser asks the portlet's list while the scripts load, and uses its answer only for the exact address that the
+  // page asks: ApplicationFavoriteService.js#getFavorites or myApplicationsService.js#getListedApplications
+  String listAddress = "/app-center/rest/favorites?size=" + maxAppsToList;
+  if (MyApplicationsSettingsService.LISTING_MODE_SELECTED.equals(listingMode)) {
+    boolean byCategory = MyApplicationsSettingsService.SELECTION_MODE_CATEGORY.equals(selectionMode);
+    String listedIds = (byCategory ? categoryIds : applicationIds).replaceAll("[\\[\\]]", "");
+    listAddress = listedIds.isEmpty() ? null : "/app-center/rest/applications/list?settingName=" + URLEncoder.encode(String.valueOf(settingName), StandardCharsets.UTF_8)
+        + (byCategory ? "&categoryIds=" : "&ids=") + URLEncoder.encode(listedIds, StandardCharsets.UTF_8);
+  }
+  if (request.getRemoteUser() != null && listAddress != null) {
+    PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) PortalRequestContext.getCurrentInstance().getResponse();
+    responseWrapper.addHeader("Link", "<" + listAddress + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);
+  }
   // One mount point per window: several Shortcuts portlets can share a page
   String appId = "myApplications" + renderRequest.getWindowID();
 %>
