@@ -252,7 +252,7 @@
               :swatches="$itemLook.SUGGESTED_SWATCHES"
               :placeholder="defaultColor"
               :resettable="!!application.color"
-              class="text-start"
+              class="application-color text-start"
               @input="$set(application, 'color', $event || null)" />
             <div class="text-subtitle mt-2">
               {{ $t(application.color ? 'appCenter.adminSetupForm.appColor.hint' : 'appCenter.adminSetupForm.appColor.default') }}
@@ -975,6 +975,8 @@ export default {
           categoryIds: this.newCategoryIds,
         };
       }
+      // The form is a single instance: an image uploaded for the application opened before is not this one's
+      this.uploadedImage = null;
       await this.$nextTick();
       this.$refs.formDrawer.open();
     },
