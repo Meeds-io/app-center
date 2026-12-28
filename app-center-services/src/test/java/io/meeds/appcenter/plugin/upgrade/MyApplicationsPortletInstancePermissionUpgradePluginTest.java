@@ -265,13 +265,6 @@ class MyApplicationsPortletInstancePermissionUpgradePluginTest {
     verify(portletInstanceService, never()).getPortletInstances();
   }
 
-  /**
-   * Reads the shipped declaration: the plugin must run once, execute.once being
-   * the run-once gate (a target version is none: VersionComparator ranks the .x
-   * and dated builds of a line before its release), including on a server whose
-   * version did not change, and asynchronously, since it waits for the server
-   * startup.
-   */
   /** The look upgrade saves the gallery entry on another thread: neither may read it before the other has saved it */
   @Test
   void readAndSaveEachInstanceUnderTheLockOfTheLookUpgrade() throws Exception {
@@ -293,6 +286,13 @@ class MyApplicationsPortletInstancePermissionUpgradePluginTest {
     assertTrue(held[1]);
   }
 
+  /**
+   * Reads the shipped declaration: the plugin must run once, execute.once being
+   * the run-once gate (a target version is none: VersionComparator ranks the .x
+   * and dated builds of a line before its release), including on a server whose
+   * version did not change, and asynchronously, since it waits for the server
+   * startup.
+   */
   @Test
   void runOnceWhateverTheVersion() {
     assertEquals(MyApplicationsPortletInstancePermissionUpgradePlugin.class.getName(), declaration.getType());

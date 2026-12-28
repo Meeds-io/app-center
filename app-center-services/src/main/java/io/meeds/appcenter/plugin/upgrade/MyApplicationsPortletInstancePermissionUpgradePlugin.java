@@ -65,12 +65,12 @@ public class MyApplicationsPortletInstancePermissionUpgradePlugin extends Upgrad
 
   public static final List<String> NEW_PERMISSIONS    = List.of("*:/platform/users");
 
+  // Held from the read to the save by each upgrade of the Shortcuts gallery entry: they run on threads of their own
+  static final Object              GALLERY_ENTRY_LOCK = new Object();
+
   private static final Log         LOG                = ExoLogger.getLogger(MyApplicationsPortletInstancePermissionUpgradePlugin.class);
 
   private static final String      DESCRIPTION        = "Shortcuts portlet instance permissions upgrade";
-
-  // Held from the read to the save by each upgrade of the Shortcuts gallery entry: they run on threads of their own
-  static final Object              GALLERY_ENTRY_LOCK = new Object();
 
   public MyApplicationsPortletInstancePermissionUpgradePlugin(InitParams initParams) {
     super(initParams);
