@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
@@ -127,6 +128,27 @@ class MyApplicationsGalleryLookUpgradePluginTest {
     when(portletInstanceService.getPortletInstance(8)).thenReturn(withNoList);
     assertTrue(plugin.upgradeGalleryEntry(settingService, portletInstanceService));
     verify(portletInstanceService).updatePortletInstance(withNoList);
+  }
+
+  /** The permission upgrade saves the same entry on another thread: neither may read it before the other has saved it */
+  @Test
+  void readAndSaveTheEntryUnderTheLockOfThePermissionUpgrade() throws Exception {
+    PortletInstance entry = shortcutsEntry(7, new ArrayList<>());
+    recordImport("7");
+    boolean[] held = new boolean[2];
+    when(portletInstanceService.getPortletInstance(7)).thenAnswer(invocation -> {
+      held[0] = Thread.holdsLock(MyApplicationsPortletInstancePermissionUpgradePlugin.GALLERY_ENTRY_LOCK);
+      return entry;
+    });
+    doAnswer(invocation -> {
+      held[1] = Thread.holdsLock(MyApplicationsPortletInstancePermissionUpgradePlugin.GALLERY_ENTRY_LOCK);
+      return null;
+    }).when(portletInstanceService).updatePortletInstance(entry);
+
+    assertTrue(plugin.upgradeGalleryEntry(settingService, portletInstanceService));
+
+    assertTrue(held[0]);
+    assertTrue(held[1]);
   }
 
   @Test

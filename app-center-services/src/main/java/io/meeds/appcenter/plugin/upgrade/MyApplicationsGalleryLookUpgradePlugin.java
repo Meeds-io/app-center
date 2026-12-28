@@ -101,7 +101,12 @@ public class MyApplicationsGalleryLookUpgradePlugin extends UpgradeProductPlugin
   }
 
   boolean upgradeGalleryEntry(SettingService settingService, PortletInstanceService portletInstanceService) {
-    long id = getImportedId(settingService);
+    synchronized (MyApplicationsPortletInstancePermissionUpgradePlugin.GALLERY_ENTRY_LOCK) {
+      return upgradeGalleryEntry(portletInstanceService, getImportedId(settingService));
+    }
+  }
+
+  private boolean upgradeGalleryEntry(PortletInstanceService portletInstanceService, long id) {
     PortletInstance portletInstance = id > 0 ? portletInstanceService.getPortletInstance(id) : null;
     if (!isShippedEntry(portletInstance)) {
       return false;

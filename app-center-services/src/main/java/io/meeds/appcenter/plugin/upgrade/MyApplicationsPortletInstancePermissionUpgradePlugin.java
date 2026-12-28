@@ -69,6 +69,9 @@ public class MyApplicationsPortletInstancePermissionUpgradePlugin extends Upgrad
 
   private static final String      DESCRIPTION        = "Shortcuts portlet instance permissions upgrade";
 
+  // Held from the read to the save by each upgrade of the Shortcuts gallery entry: they run on threads of their own
+  static final Object              GALLERY_ENTRY_LOCK = new Object();
+
   public MyApplicationsPortletInstancePermissionUpgradePlugin(InitParams initParams) {
     super(initParams);
   }
@@ -95,9 +98,11 @@ public class MyApplicationsPortletInstancePermissionUpgradePlugin extends Upgrad
     int upgradedCount = 0;
     for (PortletInstance listedInstance : portletInstanceService.getPortletInstances()) {
       if (isShippedShortcutsInstance(listedInstance)) {
-        PortletInstance portletInstance = portletInstanceService.getPortletInstance(listedInstance.getId());
-        if (isShippedShortcutsInstance(portletInstance) && openToAllUsers(portletInstanceService, portletInstance)) {
-          upgradedCount++;
+        synchronized (GALLERY_ENTRY_LOCK) {
+          PortletInstance portletInstance = portletInstanceService.getPortletInstance(listedInstance.getId());
+          if (isShippedShortcutsInstance(portletInstance) && openToAllUsers(portletInstanceService, portletInstance)) {
+            upgradedCount++;
+          }
         }
       }
     }
