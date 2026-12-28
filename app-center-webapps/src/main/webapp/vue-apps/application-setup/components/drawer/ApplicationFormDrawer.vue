@@ -245,14 +245,14 @@
             class="text-subtitle mb-4">
             {{ $t('appCenter.adminSetupForm.appColor.image') }}
           </div>
-          <div v-else class="mb-4">
+          <div v-else class="application-color mb-4">
             <color-picker
               :value="$itemLook.withAlpha(application.color)"
               :label="$t('appCenter.adminSetupForm.appColor')"
               :swatches="$itemLook.SUGGESTED_SWATCHES"
               :placeholder="defaultColor"
               :resettable="!!application.color"
-              class="application-color text-start"
+              class="text-start"
               @input="$set(application, 'color', $event || null)" />
             <div class="text-subtitle mt-2">
               {{ $t(application.color ? 'appCenter.adminSetupForm.appColor.hint' : 'appCenter.adminSetupForm.appColor.default') }}
