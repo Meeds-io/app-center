@@ -283,7 +283,6 @@ public class MyApplicationsSettingsService {
   @Autowired
   private WindowKindService windowKindService;
 
-
   /**
    * Stores the option and writes the window in one transaction: a failed
    * window write rolls back the option and the choices a turn off cleared.
