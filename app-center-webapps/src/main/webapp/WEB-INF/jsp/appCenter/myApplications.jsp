@@ -1,7 +1,10 @@
 <%@page import="org.apache.commons.text.StringEscapeUtils"%>
+<%@ page import="java.util.List" %>
 <%@ page import="javax.portlet.PortletPreferences" %>
 <%@ page import="org.exoplatform.commons.utils.CommonsUtils" %>
+<%@ page import="org.exoplatform.portal.application.PortalRequestContext" %>
 <%@ page import="org.exoplatform.portal.localization.LocaleContextInfoUtils" %>
+<%@ page import="org.exoplatform.web.PortalHttpServletResponseWrapper" %>
 <%@ page import="io.meeds.social.translation.service.TranslationService" %>
 <%@ page import="io.meeds.appcenter.service.MyApplicationsSettingsService" %>
 <%@ taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
@@ -29,8 +32,10 @@
   boolean showHeader = Boolean.parseBoolean(preferences.getValue("showHeader", "true"));
   String listingMode = MyApplicationsSettingsService.getListingMode(preferences.getValue(MyApplicationsSettingsService.LISTING_MODE, null));
   String selectionMode = MyApplicationsSettingsService.getSelectionMode(preferences.getValue(MyApplicationsSettingsService.SELECTION_MODE, null));
-  String applicationIds = MyApplicationsSettingsService.getApplicationIds(preferences.getValue(MyApplicationsSettingsService.APPLICATION_IDS, null)).toString().replace(" ", "");
-  String categoryIds = MyApplicationsSettingsService.getCategoryIds(preferences.getValue(MyApplicationsSettingsService.CATEGORY_IDS, null)).toString().replace(" ", "");
+  List<Long> listedApplicationIds = MyApplicationsSettingsService.getApplicationIds(preferences.getValue(MyApplicationsSettingsService.APPLICATION_IDS, null));
+  List<Long> listedCategoryIds = MyApplicationsSettingsService.getCategoryIds(preferences.getValue(MyApplicationsSettingsService.CATEGORY_IDS, null));
+  String applicationIds = listedApplicationIds.toString().replace(" ", "");
+  String categoryIds = listedCategoryIds.toString().replace(" ", "");
   // Each display setting is printed from its parsed value, never as stored: null when unset or invalid, the color empty
   String template = MyApplicationsSettingsService.getTemplate(preferences.getValue(MyApplicationsSettingsService.TEMPLATE, null));
   Boolean showSeeMore = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_SEE_MORE, null));
@@ -44,6 +49,14 @@
   String vAlign = MyApplicationsSettingsService.getAlignment(preferences.getValue(MyApplicationsSettingsService.V_ALIGN, null));
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
           settingName, fieldName, LocaleContextInfoUtils.getUserLocale(request.getRemoteUser()));
+  // The browser asks the portlet's list while the scripts load, and uses its answer only for the exact address that the
+  // page asks
+  String listAddress = MyApplicationsSettingsService.getListAddress(settingName, listingMode, selectionMode, maxAppsToList,
+          listedApplicationIds, listedCategoryIds);
+  if (request.getRemoteUser() != null && listAddress != null) {
+    PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) PortalRequestContext.getCurrentInstance().getResponse();
+    responseWrapper.addHeader("Link", "<" + listAddress + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);
+  }
   // One mount point per window: several Shortcuts portlets can share a page
   String appId = "myApplications" + renderRequest.getWindowID();
 %>

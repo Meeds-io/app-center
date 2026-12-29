@@ -126,6 +126,7 @@ export function getContextSuggestions(settingName, keyword, excludedIds, limit) 
   });
 }
 
+// myApplications.jsp announces the address of its 'list' to the browser: both have to stay the same
 function getApplications(path, settingName, ids, categoryIds) {
   const params = new URLSearchParams({settingName});
   if (categoryIds?.length) {
