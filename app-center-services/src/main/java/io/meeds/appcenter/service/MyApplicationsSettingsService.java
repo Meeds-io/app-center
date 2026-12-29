@@ -18,6 +18,8 @@
  */
 package io.meeds.appcenter.service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -528,6 +530,42 @@ public class MyApplicationsSettingsService {
   public static List<Long> getCategoryIds(String storedValue) {
     List<Long> ids = parseIds(StringUtils.deleteWhitespace(storedValue), MAX_LISTED_CATEGORIES);
     return ids == null ? Collections.emptyList() : ids;
+  }
+
+  /**
+   * Builds the address of the list a window displays, the one its page asks,
+   * ApplicationFavoriteService.js#getFavorites or
+   * myApplicationsService.js#getListedApplications: the browser uses the answer
+   * to an announced address only for the same address, order of the parameters
+   * and their encoding included.
+   *
+   * @param settingName the window's CMS setting name
+   * @param listingMode the listing mode to render
+   * @param selectionMode the selection mode to render
+   * @param maxAppsToList the most favorite apps the window lists
+   * @param applicationIds the chosen application ids
+   * @param categoryIds the chosen category ids
+   * @return the address, null when the window lists a selection with nothing in
+   *         it, which its page doesn't ask
+   */
+  public static String getListAddress(String settingName,
+                                      String listingMode,
+                                      String selectionMode,
+                                      int maxAppsToList,
+                                      List<Long> applicationIds,
+                                      List<Long> categoryIds) {
+    if (!LISTING_MODE_SELECTED.equals(listingMode)) {
+      return "/app-center/rest/favorites?size=" + maxAppsToList;
+    }
+    boolean byCategory = SELECTION_MODE_CATEGORY.equals(selectionMode);
+    List<Long> ids = byCategory ? categoryIds : applicationIds;
+    if (ids.isEmpty()) {
+      return null;
+    }
+    return "/app-center/rest/applications/list?settingName="
+        + URLEncoder.encode(String.valueOf(settingName), StandardCharsets.UTF_8)
+        + (byCategory ? "&categoryIds=" : "&ids=")
+        + URLEncoder.encode(StringUtils.join(ids, ","), StandardCharsets.UTF_8);
   }
 
   /**

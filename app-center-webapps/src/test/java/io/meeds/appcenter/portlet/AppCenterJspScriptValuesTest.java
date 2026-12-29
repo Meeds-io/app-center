@@ -36,6 +36,8 @@ class AppCenterJspScriptValuesTest {
 
   private static final Path        JSP_FOLDER     = Path.of("src/main/webapp/WEB-INF/jsp/appCenter");
 
+  private static final Path        SCRIPT_FOLDER  = Path.of("src/main/webapp/vue-apps");
+
   // the values printed as they are: booleans, numbers, lists of numbers, and
   // the literals the scriptlets build through the script-string escapers
   private static final Set<String> TYPED_VALUES   = Set.of("isAdmin",
@@ -104,8 +106,29 @@ class AppCenterJspScriptValuesTest {
     assertTrue(read("appLauncher.jsp").contains("JsonUtils.toJsonString(placements).replace(\"<\", \"\\\\u003c\")"));
   }
 
+  @Test
+  void myApplicationsAnnouncesTheAddressesItsScriptsAsk() throws Exception {
+    // the browser uses the answer to an announced address only when the script asks the same one:
+    // MyApplicationsSettingsServiceTest pins the announced addresses, this test what the scripts ask
+    String jsp = read("myApplications.jsp");
+    assertTrue(jsp.contains("MyApplicationsSettingsService.getListAddress(settingName, listingMode, selectionMode, maxAppsToList,"));
+    assertTrue(jsp.contains("listedApplicationIds, listedCategoryIds);"));
+    assertTrue(readScript("application-common/js/ApplicationFavoriteService.js").contains("fetch(`/app-center/rest/favorites?size=${size || 0}`"));
+
+    String script = readScript("myApplications/myApplicationsService.js");
+    assertTrue(script.contains("return getApplications('list', settingName, ids, categoryIds);"));
+    assertTrue(script.contains("const params = new URLSearchParams({settingName});"));
+    assertTrue(script.contains("params.append('categoryIds', categoryIds.join(','));"));
+    assertTrue(script.contains("params.append('ids', ids.join(','));"));
+    assertTrue(script.contains("fetch(`/app-center/rest/applications/${path}?${params}`"));
+  }
+
   private static String read(String jspName) throws Exception {
     return Files.readString(JSP_FOLDER.resolve(jspName), StandardCharsets.UTF_8);
+  }
+
+  private static String readScript(String scriptPath) throws Exception {
+    return Files.readString(SCRIPT_FOLDER.resolve(scriptPath), StandardCharsets.UTF_8);
   }
 
 }

@@ -409,6 +409,66 @@ class MyApplicationsSettingsServiceTest {
   }
 
   @Test
+  void listAddressOfTheFavoritesCarriesTheNumberOfAppsToList() {
+    assertEquals("/app-center/rest/favorites?size=7",
+                 MyApplicationsSettingsService.getListAddress(PAGE_NAME,
+                                                              LISTING_MODE_FAVORITES,
+                                                              SELECTION_MODE_CATEGORY,
+                                                              7,
+                                                              List.of(3L),
+                                                              List.of(5L)));
+  }
+
+  @Test
+  void listAddressOfChosenApplicationsNamesTheirIds() {
+    assertEquals("/app-center/rest/applications/list?settingName=" + PAGE_NAME + "&ids=3%2C12",
+                 MyApplicationsSettingsService.getListAddress(PAGE_NAME,
+                                                              LISTING_MODE_SELECTED,
+                                                              SELECTION_MODE_MANUAL,
+                                                              7,
+                                                              List.of(3L, 12L),
+                                                              List.of(5L)));
+  }
+
+  @Test
+  void listAddressOfChosenCategoriesNamesTheirIds() {
+    assertEquals("/app-center/rest/applications/list?settingName=" + PAGE_NAME + "&categoryIds=5%2C6",
+                 MyApplicationsSettingsService.getListAddress(PAGE_NAME,
+                                                              LISTING_MODE_SELECTED,
+                                                              SELECTION_MODE_CATEGORY,
+                                                              7,
+                                                              List.of(3L),
+                                                              List.of(5L, 6L)));
+  }
+
+  @Test
+  void listAddressEncodesTheSettingNameAsThePageDoes() {
+    assertEquals("/app-center/rest/applications/list?settingName=a+b%26c%3Dd%7E&ids=3",
+                 MyApplicationsSettingsService.getListAddress("a b&c=d~",
+                                                              LISTING_MODE_SELECTED,
+                                                              SELECTION_MODE_MANUAL,
+                                                              7,
+                                                              List.of(3L),
+                                                              List.of()));
+  }
+
+  @Test
+  void listAddressIsNullForASelectionWithNothingInIt() {
+    assertNull(MyApplicationsSettingsService.getListAddress(PAGE_NAME,
+                                                            LISTING_MODE_SELECTED,
+                                                            SELECTION_MODE_MANUAL,
+                                                            7,
+                                                            List.of(),
+                                                            List.of(5L)));
+    assertNull(MyApplicationsSettingsService.getListAddress(PAGE_NAME,
+                                                            LISTING_MODE_SELECTED,
+                                                            SELECTION_MODE_CATEGORY,
+                                                            7,
+                                                            List.of(3L),
+                                                            List.of()));
+  }
+
+  @Test
   void getWritableSettingsKeepsFavoritesListingMode() {
     assertEquals(Map.of(LISTING_MODE, LISTING_MODE_FAVORITES),
                  settingsService.getWritableSettings(PAGE_NAME, Map.of(LISTING_MODE, " FAVORITES ")));
