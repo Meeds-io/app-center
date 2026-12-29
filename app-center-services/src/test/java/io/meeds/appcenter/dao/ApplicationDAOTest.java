@@ -22,7 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -135,6 +137,26 @@ class ApplicationDAOTest {
     assertEquals(List.of(sectionDraftApplication.getId()),
                  applicationDAO.findIdsByContextSettingNameLike("Untitled-21-sdraft-7-1b4e28ba"));
     assertEquals(List.of(), applicationDAO.findIdsByContextSettingNameLike("Untitled-%-sdraft-8-%"));
+  }
+
+  @Test
+  void getFavoriteFlagsReadsTheUserEntriesOfTheGivenApplications() {
+    FavoriteApplicationDAO favoriteApplicationDAO =
+                                                  new JpaRepositoryFactory(entityManager).getRepository(FavoriteApplicationDAO.class);
+    entityManager.persist(new FavoriteApplicationEntity(null, spaceApplication, "john", 0L, true));
+    entityManager.persist(new FavoriteApplicationEntity(null, otherSpaceApplication, "john", 0L, false));
+    entityManager.persist(new FavoriteApplicationEntity(null, platformApplication, "john", 0L, true));
+    entityManager.persist(new FavoriteApplicationEntity(null, secondSpaceApplication, "mary", 0L, true));
+    entityManager.flush();
+
+    Map<Object, Object> flags = favoriteApplicationDAO.getFavoriteFlags("john",
+                                                                       List.of(spaceApplication.getId(),
+                                                                               otherSpaceApplication.getId(),
+                                                                               secondSpaceApplication.getId()))
+                                                      .stream()
+                                                      .collect(Collectors.toMap(row -> row[0], row -> row[1]));
+
+    assertEquals(Map.of(spaceApplication.getId(), true, otherSpaceApplication.getId(), false), flags);
   }
 
   private static ApplicationEntity application(String title, String description, String url) {
