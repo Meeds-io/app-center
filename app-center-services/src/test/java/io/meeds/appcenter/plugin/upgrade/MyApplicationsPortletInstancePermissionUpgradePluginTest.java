@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -262,6 +263,27 @@ class MyApplicationsPortletInstancePermissionUpgradePluginTest {
     }
     verify(upgradePlugin, never()).portletInstanceService();
     verify(portletInstanceService, never()).getPortletInstances();
+  }
+
+  /** The look upgrade saves the gallery entry on another thread: neither may read it before the other has saved it */
+  @Test
+  void readAndSaveEachInstanceUnderTheLockOfTheLookUpgrade() throws Exception {
+    PortletInstance shortcuts = shortcutsInstance(1, ADMINISTRATORS);
+    when(portletInstanceService.getPortletInstances()).thenReturn(List.of(shortcuts));
+    boolean[] held = new boolean[2];
+    when(portletInstanceService.getPortletInstance(1)).thenAnswer(invocation -> {
+      held[0] = Thread.holdsLock(MyApplicationsPortletInstancePermissionUpgradePlugin.GALLERY_ENTRY_LOCK);
+      return shortcuts;
+    });
+    doAnswer(invocation -> {
+      held[1] = Thread.holdsLock(MyApplicationsPortletInstancePermissionUpgradePlugin.GALLERY_ENTRY_LOCK);
+      return null;
+    }).when(portletInstanceService).updatePortletInstance(shortcuts);
+
+    assertEquals(1, plugin.replaceFormerPermissions(portletInstanceService));
+
+    assertTrue(held[0]);
+    assertTrue(held[1]);
   }
 
   /**

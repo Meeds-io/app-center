@@ -67,6 +67,11 @@ class ChangelogTest {
       assertTrue(columnExists(connection, "ALLOW_DETACH"));
       assertTrue(columnExists(connection, "CONTEXT_SETTING_NAME"));
       assertTrue(columnExists(connection, "CONTEXT_SPACE_ID"));
+      assertTrue(columnExists(connection, "COLOR"));
+
+      liquibase.rollback(1, (String) null);
+      assertFalse(columnExists(connection, "COLOR"));
+      assertTrue(columnExists(connection, "CONTEXT_SPACE_ID"));
 
       liquibase.rollback(1, (String) null);
       assertFalse(columnExists(connection, "CONTEXT_SETTING_NAME"));
@@ -92,7 +97,12 @@ class ChangelogTest {
       for (int id = 1; id <= 3; id++) {
         assertNull(columnValue(connection, id, "CONTEXT_SETTING_NAME"));
         assertNull(columnValue(connection, id, "CONTEXT_SPACE_ID"));
+        assertNull(columnValue(connection, id, "COLOR"));
       }
+      try (Statement statement = connection.createStatement()) {
+        statement.executeUpdate("UPDATE AC_APPLICATION SET COLOR = '#7B61FF80' WHERE ID = 1");
+      }
+      assertEquals("#7B61FF80", columnValue(connection, 1, "COLOR"));
 
       ChangeSet executedChangeSet = liquibase.getDatabaseChangeLog()
                                              .getChangeSets()

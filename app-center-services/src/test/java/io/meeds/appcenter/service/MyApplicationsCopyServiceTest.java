@@ -93,6 +93,7 @@ import io.meeds.appcenter.plugin.ApplicationTranslationPlugin;
 import io.meeds.appcenter.storage.PortletWindow;
 import io.meeds.appcenter.storage.PortletWindowStorage;
 import io.meeds.social.cms.model.CMSSetting;
+import io.meeds.social.cms.service.WindowKindServiceImpl;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 import io.meeds.social.util.JsonUtils;
@@ -176,6 +177,7 @@ class MyApplicationsCopyServiceTest {
     lenient().when(applicationCenterService.isShown(any(), any(), any(), anyBoolean())).thenCallRealMethod();
     // The settings service's own way to tell a shared-layout window and a
     // site-layout window, which read the setting name and its page only
+    ReflectionTestUtils.setField(myApplicationsSettingsService, "windowKindService", new WindowKindServiceImpl(null, null, null, null, null));
     lenient().when(myApplicationsSettingsService.isSharedLayoutWindow(any(), any())).thenCallRealMethod();
     lenient().when(myApplicationsSettingsService.isSiteLayoutWindow(any(), any())).thenCallRealMethod();
     // The service is the Spring context's, shared by the tests: no claim
@@ -221,6 +223,7 @@ class MyApplicationsCopyServiceTest {
   void getCopyPreferencesCarriesTheWindowApplicationsAndHeaderTitleInPlaceOfItsSetting() throws Exception {
     Application owned = contextApplication(1L, SETTING_NAME);
     owned.setImageFileId(9L);
+    owned.setColor("#7257FF");
     when(applicationCenterService.getApplicationImageInputStream(1L)).thenReturn(new ByteArrayInputStream(PNG));
     givenLabels(APP_TYPE, "1", "title", Map.of(Locale.FRENCH, "Wiki fr", Locale.ENGLISH, "Wiki"));
     givenLabels(APP_TYPE, "1", "description", Map.of(Locale.ENGLISH, "<b>Wiki</b>"));
@@ -246,6 +249,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals(Map.of("fr", "Wiki fr", "en", "Wiki"), copy.getTitles());
     assertEquals(Map.of("en", "<b>Wiki</b>"), copy.getDescriptions());
     assertArrayEquals(PNG, Base64.getDecoder().decode(copy.getIllustration()));
+    assertEquals("#7257FF", copy.getColor());
     // Every application is in the user's audience: no settings right to read
     verify(myApplicationsSettingsService, never()).canEditSettings(any(), any());
   }
@@ -587,6 +591,22 @@ class MyApplicationsCopyServiceTest {
                  JsonUtils.fromJsonString(copyPreferences.get(DATA_INIT_PREFERENCE), ApplicationListCopy.class).getHeaderTitles());
   }
 
+  /**
+   * Fails the mutant carrying the title of a block whose setting name was
+   * typed under the former key
+   */
+  @Test
+  void getCopyPreferencesCarriesNoTitleFromAFormerKeyNotMadeOfDigits() throws Exception {
+    givenLabels(HEADER_TYPE, "Untitled-12-other", HEADER_FIELD, Map.of(Locale.ENGLISH, "Other block"));
+    Map<String, String> preferences = preferences(SETTING_NAME, "", null);
+    preferences.put(APPLICATION_ID_PREFERENCE, "Untitled-12-other");
+
+    Map<String, String> copyPreferences = copyService.getCopyPreferences(preferences, false, USERNAME);
+
+    assertFalse(copyPreferences.containsKey(APPLICATION_ID_PREFERENCE));
+    assertFalse(copyPreferences.containsKey(DATA_INIT_PREFERENCE));
+  }
+
   @Test
   void getCopyPreferencesOmitsAnIllustrationLargerThanAnIllustrationMayBe() throws Exception {
     Application owned = contextApplication(1L, SETTING_NAME);
@@ -626,6 +646,7 @@ class MyApplicationsCopyServiceTest {
     copiedApplication.setTitles(Map.of("fr", "Wiki fr"));
     copiedApplication.setDescriptions(Map.of("en", "<b>Wiki</b>"));
     copiedApplication.setIllustration(Base64.getEncoder().encodeToString(PNG));
+    copiedApplication.setColor("#7257FF");
     appCenterApplication(2L);
     contextApplication(3L, OTHER_NAME);
     when(applicationCenterService.createCopiedContextApplication(any(), any(), eq(COPY_NAME), any(), anyBoolean())).thenReturn(created(41L));
@@ -642,6 +663,7 @@ class MyApplicationsCopyServiceTest {
     assertEquals(ApplicationType.LINK, form.getValue().getType());
     assertEquals("https://wiki.example.org/1", form.getValue().getUrl());
     assertTrue(form.getValue().isSameTab());
+    assertEquals("#7257FF", form.getValue().getColor());
     assertArrayEquals(PNG, illustration.getValue());
     verify(translationService).saveTranslationLabels(APP_TYPE, "41", "title", Map.of(Locale.FRENCH, "Wiki fr"), false);
     verify(translationService).saveTranslationLabels(APP_TYPE, "41", "description", Map.of(Locale.ENGLISH, "<b>Wiki</b>"), true);
@@ -770,6 +792,40 @@ class MyApplicationsCopyServiceTest {
     assertEquals(Map.of(), copyService.copyListToSetting(preferences(null, "2", null), COPY_NAME, USERNAME));
     verify(applicationCenterService, never()).createCopiedContextApplication(any(), any(), any(), any(), anyBoolean());
     verify(translationService, never()).saveTranslationLabels(anyString(), anyString(), anyString(), any(), anyBoolean());
+  }
+
+  /** A copy carries its source's Allow hiding, even with nothing else to carry */
+  @Test
+  void getCopyPreferencesCarriesTheAllowHidingOfItsSource() {
+    appCenterApplication(2L);
+    when(myApplicationsSettingsService.isHideAllowed(SETTING_NAME)).thenReturn(true);
+
+    ApplicationListCopy listCopy = listCopy(copyService.getCopyPreferences(preferences(SETTING_NAME, "2", null), false, USERNAME));
+
+    assertEquals(Boolean.TRUE, listCopy.getHideAllowed());
+    assertTrue(listCopy.getApplications().isEmpty());
+  }
+
+  @Test
+  void consumeCopyAllowsHidingTheCopyOnlyWhenItsSourceDid() throws Exception {
+    ApplicationListCopy hideable = new ApplicationListCopy(null, List.of());
+    hideable.setHideAllowed(true);
+
+    copyService.consumeCopy(OTHER_NAME, payload(null), "");
+    copyService.consumeCopy(COPY_NAME, JsonUtils.toJsonString(hideable), "");
+
+    verify(myApplicationsSettingsService).setCopyHideAllowed(COPY_NAME, true);
+    verify(myApplicationsSettingsService, never()).setCopyHideAllowed(eq(OTHER_NAME), anyBoolean());
+  }
+
+  @Test
+  void copyListToSettingAllowsHidingTheNewSettingWhenTheSourceDoes() {
+    appCenterApplication(2L);
+    when(myApplicationsSettingsService.isHideAllowed(SETTING_NAME)).thenReturn(true);
+
+    copyService.copyListToSetting(preferences(SETTING_NAME, "2", null), COPY_NAME, USERNAME);
+
+    verify(myApplicationsSettingsService).setCopyHideAllowed(COPY_NAME, true);
   }
 
   /**
