@@ -18,9 +18,12 @@
  */
 package io.meeds.appcenter.dao;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.meeds.appcenter.entity.FavoriteApplicationEntity;
@@ -33,6 +36,19 @@ public interface FavoriteApplicationDAO extends JpaRepository<FavoriteApplicatio
       AND favoriteApp.userName = ?2
       """)
   FavoriteApplicationEntity getFavoriteAppByUserNameAndAppId(Long applicationId, String userName);
+
+  /**
+   * @param userName the user
+   * @param applicationIds the applications to read, never empty
+   * @return one row per stored entry of the user for those applications: the
+   *         application id, then its favorite flag
+   */
+  @Query("""
+      SELECT favoriteApp.application.id, favoriteApp.favorite FROM FavoriteApplicationEntity favoriteApp
+      WHERE favoriteApp.userName = :userName
+      AND favoriteApp.application.id IN (:applicationIds)
+      """)
+  List<Object[]> getFavoriteFlags(@Param("userName") String userName, @Param("applicationIds") List<Long> applicationIds);
 
   @Query("""
       SELECT count(*) FROM FavoriteApplicationEntity favoriteApp

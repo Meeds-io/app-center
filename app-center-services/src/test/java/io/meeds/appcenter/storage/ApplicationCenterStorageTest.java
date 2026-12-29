@@ -49,6 +49,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -370,41 +371,45 @@ public class ApplicationCenterStorageTest {
   }
 
   @Test
-  void getFavoriteAppByUserNameAndAppId() {
-    assertThrows(IllegalArgumentException.class, () -> applicationCenterStorage.isFavoriteApplication(null, null));
-    assertThrows(IllegalArgumentException.class, () -> applicationCenterStorage.isFavoriteApplication(null, TEST_USER));
-    assertThrows(IllegalArgumentException.class, () -> applicationCenterStorage.isFavoriteApplication(0L, TEST_USER));
-    assertThrows(IllegalArgumentException.class, () -> applicationCenterStorage.isFavoriteApplication(1L, null));
-    FavoriteApplicationEntity favoriteApplicationEntity = mock(FavoriteApplicationEntity.class);
-    when(favoriteApplicationDAO.getFavoriteAppByUserNameAndAppId(ID, TEST_USER)).thenReturn(favoriteApplicationEntity);
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    when(favoriteApplicationEntity.getFavorite()).thenReturn(true);
-    assertTrue(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
+  void getFavoriteApplicationIdsReadsTheUserEntriesOnceForTheList() {
+    Application defaultWithoutEntry = listedApplication(1L, true);
+    Application otherWithoutEntry = listedApplication(2L, false);
+    Application defaultUnchecked = listedApplication(3L, true);
+    Application checked = listedApplication(4L, false);
+    Application defaultWithNullFlag = listedApplication(5L, true);
+    Application otherWithNullFlag = listedApplication(6L, false);
+    when(favoriteApplicationDAO.getFavoriteFlags(TEST_USER,
+                                                 List.of(1L, 2L, 3L, 4L, 5L, 6L))).thenReturn(Arrays.asList(new Object[] { 3L, false },
+                                                                                                            new Object[] { 4L, true },
+                                                                                                            new Object[] { 5L, null },
+                                                                                                            new Object[] { 6L, null }));
+
+    assertEquals(Set.of(1L, 4L),
+                 applicationCenterStorage.getFavoriteApplicationIds(List.of(defaultWithoutEntry,
+                                                                            otherWithoutEntry,
+                                                                            defaultUnchecked,
+                                                                            checked,
+                                                                            defaultWithNullFlag,
+                                                                            otherWithNullFlag),
+                                                                    TEST_USER));
+    verify(favoriteApplicationDAO, times(1)).getFavoriteFlags(any(), any());
+    verify(favoriteApplicationDAO, never()).getFavoriteAppByUserNameAndAppId(any(), any());
+    verify(applicationDAO, never()).findById(any());
   }
 
   @Test
-  void isFavoriteApplication() {
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    ApplicationEntity applicationEntity = mock(ApplicationEntity.class);
-    lenient().when(applicationDAO.findById(ID)).thenReturn(Optional.of(applicationEntity));
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    lenient().when(applicationEntity.isDefault()).thenReturn(true);
-    assertTrue(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
+  void getFavoriteApplicationIdsSendsNoQueryForAnEmptyList() {
+    List<Application> applications = Collections.emptyList();
+    assertEquals(Set.of(), applicationCenterStorage.getFavoriteApplicationIds(applications, TEST_USER));
+    verify(favoriteApplicationDAO, never()).getFavoriteFlags(any(), any());
+    assertThrows(IllegalArgumentException.class, () -> applicationCenterStorage.getFavoriteApplicationIds(applications, null));
   }
 
-  @Test
-  void isFavoriteApplicationWhenAppIsDefaultButNotFavorite() {
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    ApplicationEntity applicationEntity = mock(ApplicationEntity.class);
-    when(applicationDAO.findById(ID)).thenReturn(Optional.of(applicationEntity));
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    when(applicationEntity.isDefault()).thenReturn(true);
-    assertTrue(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    FavoriteApplicationEntity favoriteApplicationEntity = mock(FavoriteApplicationEntity.class);
-    when(favoriteApplicationDAO.getFavoriteAppByUserNameAndAppId(ID, TEST_USER)).thenReturn(favoriteApplicationEntity);
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
-    when(favoriteApplicationEntity.getFavorite()).thenReturn(false);
-    assertFalse(applicationCenterStorage.isFavoriteApplication(ID, TEST_USER));
+  private Application listedApplication(Long id, boolean isDefault) {
+    Application application = new Application();
+    application.setId(id);
+    application.setDefault(isDefault);
+    return application;
   }
 
   @Test
