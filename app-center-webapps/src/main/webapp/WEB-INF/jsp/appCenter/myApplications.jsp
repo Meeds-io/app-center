@@ -1,6 +1,5 @@
 <%@page import="org.apache.commons.text.StringEscapeUtils"%>
-<%@ page import="java.net.URLEncoder" %>
-<%@ page import="java.nio.charset.StandardCharsets" %>
+<%@ page import="java.util.List" %>
 <%@ page import="javax.portlet.PortletPreferences" %>
 <%@ page import="org.exoplatform.commons.utils.CommonsUtils" %>
 <%@ page import="org.exoplatform.portal.application.PortalRequestContext" %>
@@ -33,8 +32,10 @@
   boolean showHeader = Boolean.parseBoolean(preferences.getValue("showHeader", "true"));
   String listingMode = MyApplicationsSettingsService.getListingMode(preferences.getValue(MyApplicationsSettingsService.LISTING_MODE, null));
   String selectionMode = MyApplicationsSettingsService.getSelectionMode(preferences.getValue(MyApplicationsSettingsService.SELECTION_MODE, null));
-  String applicationIds = MyApplicationsSettingsService.getApplicationIds(preferences.getValue(MyApplicationsSettingsService.APPLICATION_IDS, null)).toString().replace(" ", "");
-  String categoryIds = MyApplicationsSettingsService.getCategoryIds(preferences.getValue(MyApplicationsSettingsService.CATEGORY_IDS, null)).toString().replace(" ", "");
+  List<Long> listedApplicationIds = MyApplicationsSettingsService.getApplicationIds(preferences.getValue(MyApplicationsSettingsService.APPLICATION_IDS, null));
+  List<Long> listedCategoryIds = MyApplicationsSettingsService.getCategoryIds(preferences.getValue(MyApplicationsSettingsService.CATEGORY_IDS, null));
+  String applicationIds = listedApplicationIds.toString().replace(" ", "");
+  String categoryIds = listedCategoryIds.toString().replace(" ", "");
   // Each display setting is printed from its parsed value, never as stored: null when unset or invalid, the color empty
   String template = MyApplicationsSettingsService.getTemplate(preferences.getValue(MyApplicationsSettingsService.TEMPLATE, null));
   Boolean showSeeMore = MyApplicationsSettingsService.getDisplayFlag(preferences.getValue(MyApplicationsSettingsService.SHOW_SEE_MORE, null));
@@ -49,14 +50,9 @@
   String headerTitle = CommonsUtils.getService(TranslationService.class).getTranslationLabelOrDefault(objectType,
           settingName, fieldName, LocaleContextInfoUtils.getUserLocale(request.getRemoteUser()));
   // The browser asks the portlet's list while the scripts load, and uses its answer only for the exact address that the
-  // page asks: ApplicationFavoriteService.js#getFavorites or myApplicationsService.js#getListedApplications
-  String listAddress = "/app-center/rest/favorites?size=" + maxAppsToList;
-  if (MyApplicationsSettingsService.LISTING_MODE_SELECTED.equals(listingMode)) {
-    boolean byCategory = MyApplicationsSettingsService.SELECTION_MODE_CATEGORY.equals(selectionMode);
-    String listedIds = (byCategory ? categoryIds : applicationIds).replaceAll("[\\[\\]]", "");
-    listAddress = listedIds.isEmpty() ? null : "/app-center/rest/applications/list?settingName=" + URLEncoder.encode(String.valueOf(settingName), StandardCharsets.UTF_8)
-        + (byCategory ? "&categoryIds=" : "&ids=") + URLEncoder.encode(listedIds, StandardCharsets.UTF_8);
-  }
+  // page asks
+  String listAddress = MyApplicationsSettingsService.getListAddress(settingName, listingMode, selectionMode, maxAppsToList,
+          listedApplicationIds, listedCategoryIds);
   if (request.getRemoteUser() != null && listAddress != null) {
     PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) PortalRequestContext.getCurrentInstance().getResponse();
     responseWrapper.addHeader("Link", "<" + listAddress + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);

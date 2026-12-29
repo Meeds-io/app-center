@@ -107,13 +107,13 @@ class AppCenterJspScriptValuesTest {
 
   @Test
   void myApplicationsAnnouncesTheAddressesItsScriptsAsk() throws Exception {
-    // the browser uses the answer to an announced address only when the script asks the same one
+    // the browser uses the answer to an announced address only when the script asks the same one:
+    // MyApplicationsSettingsServiceTest pins the announced addresses, this test what the scripts ask
     String jsp = read("myApplications.jsp");
-    assertTrue(jsp.contains("\"/app-center/rest/favorites?size=\" + maxAppsToList"));
+    assertTrue(jsp.contains("MyApplicationsSettingsService.getListAddress(settingName, listingMode, selectionMode, maxAppsToList,"));
+    assertTrue(jsp.contains("listedApplicationIds, listedCategoryIds);"));
     assertTrue(readScript("application-common/js/ApplicationFavoriteService.js").contains("fetch(`/app-center/rest/favorites?size=${size || 0}`"));
 
-    assertTrue(jsp.contains("\"/app-center/rest/applications/list?settingName=\" + URLEncoder.encode(String.valueOf(settingName), "));
-    assertTrue(jsp.contains("(byCategory ? \"&categoryIds=\" : \"&ids=\") + URLEncoder.encode(listedIds, "));
     String script = readScript("myApplications/myApplicationsService.js");
     assertTrue(script.contains("return getApplications('list', settingName, ids, categoryIds);"));
     assertTrue(script.contains("const params = new URLSearchParams({settingName});"));
