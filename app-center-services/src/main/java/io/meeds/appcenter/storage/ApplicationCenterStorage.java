@@ -77,7 +77,10 @@ public class ApplicationCenterStorage {
 
   public static final Long       DEFAULT_LAST_MODIFIED               = System.currentTimeMillis();
 
-  /** The ids of all the applications, sorted by title, kept in one entry */
+  /**
+   * The ids of all the applications, sorted by title, in one entry, and those of
+   * the applications of each badge: every write of an application clears it
+   */
   public static final String     APPLICATION_IDS_CACHE_NAME          = "app-center.application.ids";
 
   private static final Log       LOG                                 = ExoLogger.getLogger(ApplicationCenterStorage.class);
@@ -93,6 +96,9 @@ public class ApplicationCenterStorage {
   private static final String    USERNAME_IS_MANDATORY_MESSAGE       = "username is mandatory";
 
   private static final String    ALL_APPLICATION_IDS_KEY             = "'sortedByTitle'";
+
+  /** The badge name and the urls, which change with the installed portlets */
+  private static final String    BADGE_APPLICATION_IDS_KEY           = "'badge:' + #p0 + ':' + #p1";
 
   @Autowired
   private FileService            fileService;
@@ -125,7 +131,7 @@ public class ApplicationCenterStorage {
    * @param application the application to create
    * @return the created application
    */
-  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY)
+  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, allEntries = true)
   public Application createApplication(Application application) {
     if (application == null) {
       throw new IllegalArgumentException("application is mandatory");
@@ -156,7 +162,7 @@ public class ApplicationCenterStorage {
    *          platform context
    * @return the created application
    */
-  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY)
+  @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, allEntries = true)
   public Application createContextApplication(Application application, String contextSettingName, long contextSpaceId) {
     if (application == null) {
       throw new IllegalArgumentException("application is mandatory");
@@ -192,7 +198,7 @@ public class ApplicationCenterStorage {
    *           exists as the update reads it
    */
   @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()"),
-      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, allEntries = true) })
   public void updateContextApplication(Application application) throws ApplicationNotFoundException {
     ApplicationEntity storedApplicationEntity =
                                               applicationDAO.findById(application.getId())
@@ -215,7 +221,7 @@ public class ApplicationCenterStorage {
   }
 
   @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0.getId()"),
-      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, allEntries = true) })
   public void updateApplication(Application application) {
     Long applicationId = application.getId();
     ApplicationEntity storedApplicationEntity = applicationDAO.findById(applicationId).orElseThrow();
@@ -249,7 +255,7 @@ public class ApplicationCenterStorage {
   }
 
   @Caching(evict = { @CacheEvict(cacheNames = "app-center.application", key = "#p0"),
-      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, key = ALL_APPLICATION_IDS_KEY) })
+      @CacheEvict(cacheNames = APPLICATION_IDS_CACHE_NAME, allEntries = true) })
   public void deleteApplication(long applicationId) throws ApplicationNotFoundException {
     if (applicationId <= 0) {
       throw new IllegalArgumentException(APPLICATION_ID_IS_MANDATORY_MESSAGE);
@@ -277,14 +283,32 @@ public class ApplicationCenterStorage {
    * @return           the bound applications, never null
    */
   public List<Application> getApplicationsByBadge(String badgeName, List<String> urls) {
-    List<Long> applicationIds = CollectionUtils.isEmpty(urls) ? applicationDAO.getApplicationIdsByBadgeName(badgeName)
-                                                              : applicationDAO.getApplicationIdsByBadge(badgeName, urls);
     // Through the proxy, otherwise the @Cacheable on getApplication never runs:
     // this is the badge ACL check, on the read path of a badge that every user
     // hits on every page, and it would cost a findById plus a file lookup per
     // bound application every time. Callers here only read the applications,
     // never mutate them, so serving the cached instances is safe.
-    return applicationIds.stream().map(self::getApplication).filter(Objects::nonNull).toList();
+    return self.getApplicationIdsByBadge(badgeName, urls)
+               .stream()
+               .map(self::getApplication)
+               .filter(Objects::nonNull)
+               .toList();
+  }
+
+  /**
+   * Each badge request of a page reads these ids: they stay cached until an
+   * application is created, changed or deleted.
+   *
+   * @param  badgeName the badge identifier
+   * @param  urls      the drawer and/or portlet names declared by the plugin,
+   *                     possibly empty
+   * @return           the ids of the bound applications, in an unmodifiable
+   *                   list: the instance the cache holds
+   */
+  @Cacheable(cacheNames = APPLICATION_IDS_CACHE_NAME, key = BADGE_APPLICATION_IDS_KEY, sync = true)
+  public List<Long> getApplicationIdsByBadge(String badgeName, List<String> urls) {
+    return List.copyOf(CollectionUtils.isEmpty(urls) ? applicationDAO.getApplicationIdsByBadgeName(badgeName)
+                                                     : applicationDAO.getApplicationIdsByBadge(badgeName, urls));
   }
 
   public Application findSystemApplicationByUrl(String url) {

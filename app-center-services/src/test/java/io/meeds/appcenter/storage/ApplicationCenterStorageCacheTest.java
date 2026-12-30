@@ -76,6 +76,10 @@ class ApplicationCenterStorageCacheTest {
 
   private static final String      SETTING_NAME = "Untitled-12";
 
+  private static final String      BADGE_NAME   = "chatUnread";
+
+  private static final List<String> BADGE_URLS  = List.of("ChatDrawer");
+
   @MockitoBean
   private FileService              fileService;
 
@@ -236,6 +240,56 @@ class ApplicationCenterStorageCacheTest {
     verify(applicationDAO, times(1)).getApplicationIds();
   }
 
+  /**
+   * Fails on a badge reading its applications again: each page then costs one
+   * read per badge
+   */
+  @Test
+  void theApplicationsOfABadgeAreReadOnce() {
+    mockApplications(1L, 2L);
+    when(applicationDAO.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS)).thenReturn(List.of(1L));
+    when(applicationDAO.getApplicationIdsByBadgeName("mail")).thenReturn(List.of(2L));
+
+    assertEquals(List.of("App 1"), titlesOfBadge(BADGE_NAME, BADGE_URLS));
+    assertEquals(List.of("App 1"), titlesOfBadge(BADGE_NAME, BADGE_URLS));
+    assertEquals(List.of("App 2"), titlesOfBadge("mail", List.of()));
+    assertEquals(List.of("App 2"), titlesOfBadge("mail", List.of()));
+
+    verify(applicationDAO, times(1)).getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS);
+    verify(applicationDAO, times(1)).getApplicationIdsByBadgeName("mail");
+  }
+
+  @Test
+  void aBadgeWithNoApplicationIsReadOnceToo() {
+    assertEquals(List.of(), titlesOfBadge(BADGE_NAME, BADGE_URLS));
+    assertEquals(List.of(), titlesOfBadge(BADGE_NAME, BADGE_URLS));
+
+    verify(applicationDAO, times(1)).getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS);
+  }
+
+  /** A portlet installed since adds its url to those of the badge */
+  @Test
+  void aBadgeWithOtherUrlsIsReadAgain() {
+    mockApplications(1L, 2L);
+    List<String> urls = List.of("ChatDrawer", "ChatPortlet");
+    when(applicationDAO.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS)).thenReturn(List.of(1L));
+    when(applicationDAO.getApplicationIdsByBadge(BADGE_NAME, urls)).thenReturn(List.of(1L, 2L));
+
+    assertEquals(List.of("App 1"), titlesOfBadge(BADGE_NAME, BADGE_URLS));
+    assertEquals(List.of("App 1", "App 2"), titlesOfBadge(BADGE_NAME, urls));
+  }
+
+  /** Two badges can have the same urls, none by example: each keeps its own list */
+  @Test
+  void twoBadgesWithTheSameUrlsHaveTheirOwnApplications() {
+    mockApplications(1L, 2L);
+    when(applicationDAO.getApplicationIdsByBadgeName("mail")).thenReturn(List.of(1L));
+    when(applicationDAO.getApplicationIdsByBadgeName("agenda")).thenReturn(List.of(2L));
+
+    assertEquals(List.of("App 1"), titlesOfBadge("mail", List.of()));
+    assertEquals(List.of("App 2"), titlesOfBadge("agenda", List.of()));
+  }
+
   @Test
   void aKeywordSearchIsReadEachTime() {
     when(applicationDAO.getApplicationIds("app")).thenReturn(List.of(1L), List.of(2L));
@@ -328,6 +382,10 @@ class ApplicationCenterStorageCacheTest {
     assertEquals(List.of(1L, 2L), applicationCenterStorage.getApplicationIds(null));
   }
 
+  private List<String> titlesOfBadge(String badgeName, List<String> urls) {
+    return applicationCenterStorage.getApplicationsByBadge(badgeName, urls).stream().map(Application::getTitle).toList();
+  }
+
   private List<String> listedTitles() {
     return applicationCenterStorage.getApplications(null).stream().map(Application::getTitle).toList();
   }
@@ -337,9 +395,14 @@ class ApplicationCenterStorageCacheTest {
     assertEquals(List.of(ID), applicationCenterStorage.getApplicationIds(null));
     assertEquals(List.of(ID), applicationCenterStorage.getApplicationIds(null));
 
+    when(applicationDAO.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS)).thenReturn(List.of(ID), List.of(4L));
+    assertEquals(List.of(ID), applicationCenterStorage.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS));
+    assertEquals(List.of(ID), applicationCenterStorage.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS));
+
     write.execute();
 
     assertEquals(List.of(ID, 3L), applicationCenterStorage.getApplicationIds(null));
+    assertEquals(List.of(4L), applicationCenterStorage.getApplicationIdsByBadge(BADGE_NAME, BADGE_URLS));
   }
 
   private void mockSave() {
