@@ -87,7 +87,7 @@ class ApplicationCenterStorageKernelCacheTest {
       CacheService cacheService = mock(CacheService.class);
       doReturn(new ConcurrentFIFOExoCache<>(CACHE_NAME, 10)).when(cacheService).getCacheInstance(CACHE_NAME);
       doReturn(new ConcurrentFIFOExoCache<>(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME,
-                                            1)).when(cacheService)
+                                            10)).when(cacheService)
                                                .getCacheInstance(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME);
       return new KernelCacheManagerAdapter(cacheService, environment);
     }
@@ -112,14 +112,14 @@ class ApplicationCenterStorageKernelCacheTest {
   }
 
   /**
-   * A load of the sorted ids that reads before a write evicts them, and ends
+   * A load of the sorted ids that reads before a write clears the lists, and ends
    * after, keeps nothing. Fails without {@code sync = true}, which would keep
    * the former list.
    */
   @Test
-  void aLoadOfTheSortedIdsOverlappingAnEvictionIsNotKept() {
+  void aLoadOfTheSortedIdsOverlappingAChangeIsNotKept() {
     when(applicationDAO.getApplicationIds()).thenAnswer(invocation -> {
-      cacheManager.getCache(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME).evict("sortedByTitle");
+      cacheManager.getCache(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME).clear();
       return List.of(1L);
     }).thenReturn(List.of(2L));
 
@@ -127,6 +127,23 @@ class ApplicationCenterStorageKernelCacheTest {
     assertEquals(List.of(2L), applicationCenterStorage.getApplicationIds(null));
     assertEquals(List.of(2L), applicationCenterStorage.getApplicationIds(null));
     verify(applicationDAO, times(2)).getApplicationIds();
+  }
+
+  /**
+   * The same for the applications of a badge
+   */
+  @Test
+  void aLoadOfTheApplicationsOfABadgeOverlappingAChangeIsNotKept() {
+    List<String> urls = List.of("ChatDrawer");
+    when(applicationDAO.getApplicationIdsByBadge("chatUnread", urls)).thenAnswer(invocation -> {
+      cacheManager.getCache(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME).clear();
+      return List.of(1L);
+    }).thenReturn(List.of(2L));
+
+    assertEquals(List.of(1L), applicationCenterStorage.getApplicationIdsByBadge("chatUnread", urls));
+    assertEquals(List.of(2L), applicationCenterStorage.getApplicationIdsByBadge("chatUnread", urls));
+    assertEquals(List.of(2L), applicationCenterStorage.getApplicationIdsByBadge("chatUnread", urls));
+    verify(applicationDAO, times(2)).getApplicationIdsByBadge("chatUnread", urls);
   }
 
   private ApplicationEntity application(String title) {
