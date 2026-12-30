@@ -26,6 +26,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -85,6 +86,9 @@ class ApplicationCenterStorageKernelCacheTest {
     KernelCacheManagerAdapter cacheManager(Environment environment) {
       CacheService cacheService = mock(CacheService.class);
       doReturn(new ConcurrentFIFOExoCache<>(CACHE_NAME, 10)).when(cacheService).getCacheInstance(CACHE_NAME);
+      doReturn(new ConcurrentFIFOExoCache<>(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME,
+                                            1)).when(cacheService)
+                                               .getCacheInstance(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME);
       return new KernelCacheManagerAdapter(cacheService, environment);
     }
   }
@@ -105,6 +109,24 @@ class ApplicationCenterStorageKernelCacheTest {
     assertEquals("After", applicationCenterStorage.getApplication(ID).getTitle());
     assertEquals("After", applicationCenterStorage.getApplication(ID).getTitle());
     verify(applicationDAO, times(2)).findById(ID);
+  }
+
+  /**
+   * A load of the sorted ids that reads before a write evicts them, and ends
+   * after, keeps nothing. Fails without {@code sync = true}, which would keep
+   * the former list.
+   */
+  @Test
+  void aLoadOfTheSortedIdsOverlappingAnEvictionIsNotKept() {
+    when(applicationDAO.getApplicationIds()).thenAnswer(invocation -> {
+      cacheManager.getCache(ApplicationCenterStorage.APPLICATION_IDS_CACHE_NAME).evict("sortedByTitle");
+      return List.of(1L);
+    }).thenReturn(List.of(2L));
+
+    assertEquals(List.of(1L), applicationCenterStorage.getApplicationIds(null));
+    assertEquals(List.of(2L), applicationCenterStorage.getApplicationIds(null));
+    assertEquals(List.of(2L), applicationCenterStorage.getApplicationIds(null));
+    verify(applicationDAO, times(2)).getApplicationIds();
   }
 
   private ApplicationEntity application(String title) {
