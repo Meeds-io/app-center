@@ -98,6 +98,7 @@ import io.meeds.layout.model.PageTemplate;
 import io.meeds.layout.model.SectionTemplate;
 import io.meeds.layout.service.ContainerLayoutService;
 import io.meeds.layout.service.LayoutAclService;
+import io.meeds.layout.service.PageExtensionDataService;
 import io.meeds.layout.service.PageTemplateService;
 import io.meeds.layout.service.PortletInstanceService;
 import io.meeds.layout.service.SectionTemplateService;
@@ -117,8 +118,8 @@ import jakarta.persistence.EntityManagerFactory;
  * written through the copy service, over a window store held in memory: the
  * portal's storages need a kernel container.
  */
-@SpringBootTest(classes = { SectionTemplateService.class, PageTemplateService.class, SectionTemplateStorage.class,
-    PageTemplateStorage.class, MyApplicationsTemplateCopyUpgradePluginTest.JpaConfiguration.class })
+@SpringBootTest(classes = { SectionTemplateService.class, PageTemplateService.class, PageExtensionDataService.class,
+    SectionTemplateStorage.class, PageTemplateStorage.class, MyApplicationsTemplateCopyUpgradePluginTest.JpaConfiguration.class })
 class MyApplicationsTemplateCopyUpgradePluginTest {
 
   private static final Path        UPGRADE_CONFIGURATION =
